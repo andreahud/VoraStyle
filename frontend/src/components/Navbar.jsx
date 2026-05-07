@@ -38,7 +38,10 @@ export default function Navbar() {
         {/* Center: logo */}
         <Link to="/" data-testid="nav-logo" className="flex justify-center items-baseline gap-1.5">
           <span className="font-heading text-[26px] tracking-tight text-[#1A1A1A]">VoraStyle</span>
-          <span className="hidden sm:inline font-mono text-[9px] uppercase tracking-[0.3em] text-[#E03C31]">creative curation collective</span>
+          <span data-testid="nav-beta-tag" className="font-mono text-[8px] uppercase tracking-[0.25em] text-[#E03C31] border border-[#E03C31] px-1 py-[1px] leading-none translate-y-[-3px]">
+            Beta
+          </span>
+          <span className="hidden lg:inline font-mono text-[9px] uppercase tracking-[0.3em] text-[#595959] ml-1">creative curation collective</span>
         </Link>
 
         {/* Right: actions */}

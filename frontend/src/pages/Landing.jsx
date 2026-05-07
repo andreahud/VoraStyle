@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import api, { resolveImageUrl } from "@/lib/api";
 import SetCard from "@/components/SetCard";
+import BetaBanner from "@/components/BetaBanner";
 import { Plus, Sparkles, Search, ArrowRight } from "lucide-react";
 
 const CATS = ["all", "fashion", "interior"];
@@ -142,6 +143,7 @@ export default function Landing() {
 
   return (
     <div className="bg-[#FAFAFA] text-[#1A1A1A] min-h-screen">
+      <BetaBanner />
       {/* Hero — slim & functional */}
       <section className="bg-white border-b border-[#EFEFEF]">
         <div className="max-w-[1400px] mx-auto px-6 pt-10 pb-12 grid grid-cols-12 gap-10 items-center">
