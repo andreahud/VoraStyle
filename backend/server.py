@@ -935,6 +935,68 @@ async def admin_delete_set(set_id: str, _: dict = Depends(get_admin_user)):
     return {"ok": True}
 
 
+# ---- Admin / Products ----
+@api_router.get("/admin/products")
+async def admin_list_products(_: dict = Depends(get_admin_user),
+                              q: Optional[str] = None,
+                              category: Optional[str] = None,
+                              subcategory: Optional[str] = None,
+                              limit: int = 200):
+    query = {}
+    if q:
+        query["$or"] = [
+            {"title": {"$regex": q, "$options": "i"}},
+            {"brand": {"$regex": q, "$options": "i"}},
+        ]
+    if category and category != "all":
+        query["category"] = category
+    if subcategory and subcategory != "all":
+        query["subcategory"] = subcategory
+    items = await db.products.find(query, {"_id": 0}).sort("created_at", -1).limit(limit).to_list(limit)
+    return items
+
+
+class ProductPatchIn(BaseModel):
+    title: Optional[str] = None
+    brand: Optional[str] = None
+    price: Optional[str] = None
+    category: Optional[str] = None
+    subcategory: Optional[str] = None
+
+
+@api_router.patch("/admin/products/{product_id}")
+async def admin_patch_product(product_id: str, body: ProductPatchIn,
+                              _: dict = Depends(get_admin_user)):
+    p = await db.products.find_one({"id": product_id})
+    if not p:
+        raise HTTPException(status_code=404, detail="Product not found")
+    patch = {}
+    if body.title is not None:
+        patch["title"] = body.title.strip()[:120]
+    if body.brand is not None:
+        patch["brand"] = body.brand.strip()[:64]
+    if body.price is not None:
+        patch["price"] = body.price.strip()[:32]
+    if body.category is not None:
+        patch["category"] = normalise_category(body.category, default=p.get("category", "fashion"))
+    if body.subcategory is not None:
+        cat = patch.get("category", p.get("category", "fashion"))
+        patch["subcategory"] = normalise_subcategory(body.subcategory, cat)
+    if not patch:
+        raise HTTPException(status_code=400, detail="No fields to update")
+    await db.products.update_one({"id": product_id}, {"$set": patch})
+    updated = await db.products.find_one({"id": product_id}, {"_id": 0})
+    return updated
+
+
+@api_router.delete("/admin/products/{product_id}")
+async def admin_delete_product(product_id: str, _: dict = Depends(get_admin_user)):
+    res = await db.products.delete_one({"id": product_id})
+    if res.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Product not found")
+    return {"ok": True}
+
+
 @api_router.post("/admin/sets/{set_id}/feature")
 async def admin_toggle_feature(set_id: str, featured: bool, _: dict = Depends(get_admin_user)):
     res = await db.sets.update_one({"id": set_id}, {"$set": {"featured": featured}})

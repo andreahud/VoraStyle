@@ -2,12 +2,27 @@ import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import api, { formatApiError, resolveImageUrl } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
+import { CATEGORIES, getSubcats } from "@/lib/categories";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { Trash2, Shield, Star } from "lucide-react";
+import { Trash2, Shield, Star, Pencil, Search } from "lucide-react";
 
 const SectionLabel = ({ children }) => (
   <div className="font-mono text-[11px] uppercase tracking-[0.3em] text-[#E03C31] mb-3">{children}</div>
 );
+
+/* Reusable, OBVIOUSLY-interactive button class.
+ * Always shows pointer cursor, gives clear opacity feedback when disabled,
+ * and a hover state inverting the colour. */
+const adminBtn =
+  "px-2.5 py-1.5 border text-[10px] font-mono uppercase tracking-[0.2em] " +
+  "cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed " +
+  "inline-flex items-center justify-center gap-1";
+const btnDark    = `${adminBtn} border-[#1A1A1A] text-[#1A1A1A] hover:bg-[#1A1A1A] hover:text-white`;
+const btnRed     = `${adminBtn} border-[#E03C31] text-[#E03C31] hover:bg-[#E03C31] hover:text-white`;
+const btnRedFill = `${adminBtn} border-[#E03C31] bg-[#E03C31] text-white hover:bg-[#C02F25]`;
+const btnGhost   = `${adminBtn} border-[#E5E5E5] text-[#595959] hover:border-[#1A1A1A] hover:text-[#1A1A1A]`;
 
 function StatCard({ label, value, sub }) {
   return (
@@ -25,26 +40,44 @@ export default function Admin() {
   const [stats, setStats] = useState(null);
   const [users, setUsers] = useState([]);
   const [sets, setSets] = useState([]);
+  const [products, setProducts] = useState([]);
   const [busy, setBusy] = useState(false);
   const [selectedIds, setSelectedIds] = useState(new Set());
+  const [productQ, setProductQ] = useState("");
+  const [productCat, setProductCat] = useState("all");
+  const [productSub, setProductSub] = useState("all");
+  const [editing, setEditing] = useState(null); // product being edited
 
-  const loadAll = async () => {
+  const loadStats = async () => (await api.get("/admin/stats")).data;
+  const loadUsers = async () => (await api.get("/admin/users?limit=300")).data;
+  const loadSets  = async () => (await api.get("/admin/sets?limit=300")).data;
+  const loadProducts = async () => {
+    const params = new URLSearchParams();
+    if (productQ) params.set("q", productQ);
+    if (productCat !== "all") params.set("category", productCat);
+    if (productSub !== "all") params.set("subcategory", productSub);
+    params.set("limit", "300");
+    return (await api.get(`/admin/products?${params}`)).data;
+  };
+
+  const refreshAll = async () => {
     try {
-      const [s, u, st] = await Promise.all([
-        api.get("/admin/stats"),
-        api.get("/admin/users?limit=300"),
-        api.get("/admin/sets?limit=300"),
-      ]);
-      setStats(s.data); setUsers(u.data); setSets(st.data);
+      const [s, u, st, p] = await Promise.all([loadStats(), loadUsers(), loadSets(), loadProducts()]);
+      setStats(s); setUsers(u); setSets(st); setProducts(p);
       setSelectedIds(new Set());
-    } catch (e) {
-      toast.error(formatApiError(e));
-    }
+    } catch (e) { toast.error(formatApiError(e)); }
   };
 
   useEffect(() => {
-    if (!loading && user?.role === "admin") loadAll();
+    if (!loading && user?.role === "admin") refreshAll();
+    /* eslint-disable-next-line react-hooks/exhaustive-deps */
   }, [loading, user]);
+
+  // Re-fetch products when filters change (only after we have an admin)
+  useEffect(() => {
+    if (!loading && user?.role === "admin") loadProducts().then(setProducts).catch(() => {});
+    /* eslint-disable-next-line react-hooks/exhaustive-deps */
+  }, [productQ, productCat, productSub]);
 
   if (loading) return <div className="min-h-[60vh] flex items-center justify-center font-mono text-xs uppercase tracking-widest">Loading…</div>;
   if (!user) return <Navigate to="/login" replace />;
@@ -62,71 +95,74 @@ export default function Admin() {
     );
   }
 
+  // ---- User actions ----
   const setRole = async (id, role) => {
     setBusy(true);
-    try {
-      await api.post(`/admin/users/${id}/role?role=${role}`);
-      toast.success(`Role set to ${role}`);
-      await loadAll();
-    } catch (e) { toast.error(formatApiError(e)); }
+    try { await api.post(`/admin/users/${id}/role?role=${role}`); toast.success(`Role: ${role}`); setUsers(await loadUsers()); }
+    catch (e) { toast.error(formatApiError(e)); }
     finally { setBusy(false); }
   };
-
   const deleteUser = async (id, username) => {
-    if (!window.confirm(`Delete @${username} and all their sets? This cannot be undone.`)) return;
+    if (!window.confirm(`Delete @${username} and all their sets? Cannot be undone.`)) return;
     setBusy(true);
-    try {
-      await api.delete(`/admin/users/${id}`);
-      toast.success("User deleted");
-      await loadAll();
-    } catch (e) { toast.error(formatApiError(e)); }
+    try { await api.delete(`/admin/users/${id}`); toast.success("User deleted"); setUsers(await loadUsers()); }
+    catch (e) { toast.error(formatApiError(e)); }
     finally { setBusy(false); }
   };
-
   const bulkDelete = async () => {
     const ids = Array.from(selectedIds).filter(id => id !== user.id);
     if (ids.length === 0) { toast.error("Select at least one user"); return; }
-    if (!window.confirm(`Delete ${ids.length} user${ids.length === 1 ? "" : "s"} and all their content? This cannot be undone.`)) return;
+    if (!window.confirm(`Delete ${ids.length} user${ids.length === 1 ? "" : "s"} and all their content?`)) return;
     setBusy(true);
     try {
       const { data } = await api.post(`/admin/users/bulk-delete`, { user_ids: ids });
-      toast.success(`Deleted ${data.deleted} user${data.deleted === 1 ? "" : "s"}`);
-      await loadAll();
+      toast.success(`Deleted ${data.deleted}`);
+      setUsers(await loadUsers());
+      setSelectedIds(new Set());
     } catch (e) { toast.error(formatApiError(e)); }
     finally { setBusy(false); }
   };
-
-  const toggleSelect = (id) => {
-    setSelectedIds(prev => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      return next;
-    });
-  };
-
-  const selectAllVisible = () => {
-    const eligible = users.filter(u => u.id !== user.id).map(u => u.id);
-    setSelectedIds(new Set(eligible));
-  };
+  const toggleSelect = (id) => setSelectedIds(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  const selectAllVisible = () => setSelectedIds(new Set(users.filter(u => u.id !== user.id).map(u => u.id)));
   const clearSelection = () => setSelectedIds(new Set());
 
+  // ---- Set actions ----
   const deleteSet = async (id, title) => {
     if (!window.confirm(`Delete the set "${title}"?`)) return;
     setBusy(true);
-    try {
-      await api.delete(`/admin/sets/${id}`);
-      toast.success("Set deleted");
-      await loadAll();
-    } catch (e) { toast.error(formatApiError(e)); }
+    try { await api.delete(`/admin/sets/${id}`); toast.success("Set deleted"); setSets(await loadSets()); }
+    catch (e) { toast.error(formatApiError(e)); }
+    finally { setBusy(false); }
+  };
+  const toggleFeature = async (id, current) => {
+    setBusy(true);
+    try { await api.post(`/admin/sets/${id}/feature?featured=${!current}`); toast.success(!current ? "Featured" : "Unfeatured"); setSets(await loadSets()); }
+    catch (e) { toast.error(formatApiError(e)); }
     finally { setBusy(false); }
   };
 
-  const toggleFeature = async (id, current) => {
+  // ---- Product actions ----
+  const deleteProduct = async (id, title) => {
+    if (!window.confirm(`Delete "${title}"? This removes it from every set's library.`)) return;
+    setBusy(true);
+    try { await api.delete(`/admin/products/${id}`); toast.success("Product deleted"); setProducts(p => p.filter(x => x.id !== id)); }
+    catch (e) { toast.error(formatApiError(e)); }
+    finally { setBusy(false); }
+  };
+  const saveProductEdit = async () => {
+    if (!editing) return;
     setBusy(true);
     try {
-      await api.post(`/admin/sets/${id}/feature?featured=${!current}`);
-      toast.success(!current ? "Featured" : "Unfeatured");
-      await loadAll();
+      const { data } = await api.patch(`/admin/products/${editing.id}`, {
+        title: editing.title,
+        brand: editing.brand,
+        price: editing.price,
+        category: editing.category,
+        subcategory: editing.subcategory,
+      });
+      toast.success("Product updated");
+      setProducts(p => p.map(x => x.id === data.id ? data : x));
+      setEditing(null);
     } catch (e) { toast.error(formatApiError(e)); }
     finally { setBusy(false); }
   };
@@ -134,9 +170,12 @@ export default function Admin() {
   const tabBtn = (key, label) => (
     <button
       key={key}
+      type="button"
       data-testid={`admin-tab-${key}`}
       onClick={() => setTab(key)}
-      className={`px-4 py-2 font-mono text-[11px] uppercase tracking-[0.2em] border ${tab === key ? "bg-[#1A1A1A] text-white border-[#1A1A1A]" : "bg-white border-[#E5E5E5] hover:border-[#1A1A1A]"}`}
+      className={`px-4 py-2 font-mono text-[11px] uppercase tracking-[0.2em] border cursor-pointer transition-colors ${
+        tab === key ? "bg-[#1A1A1A] text-white border-[#1A1A1A]" : "bg-white border-[#E5E5E5] hover:border-[#1A1A1A]"
+      }`}
     >
       {label}
     </button>
@@ -153,9 +192,15 @@ export default function Admin() {
             <h1 className="font-heading text-5xl tracking-tight">VoraStyle Studio</h1>
             <p className="font-body text-[#595959] mt-2">Signed in as <strong>@{user.username}</strong> · role: <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#E03C31]">{user.role}</span></p>
           </div>
-          <div className="flex gap-2">{[["stats", "Stats"], ["users", `Users (${users.length})`], ["sets", `Sets (${sets.length})`]].map(([k, l]) => tabBtn(k, l))}</div>
+          <div className="flex flex-wrap gap-2">
+            {tabBtn("stats",    "Stats")}
+            {tabBtn("users",    `Users (${users.length})`)}
+            {tabBtn("products", `Products (${products.length})`)}
+            {tabBtn("sets",     `Sets (${sets.length})`)}
+          </div>
         </div>
 
+        {/* ---- Stats ---- */}
         {tab === "stats" && stats && (
           <div data-testid="admin-stats" className="space-y-8">
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
@@ -165,55 +210,33 @@ export default function Admin() {
               <StatCard label="Likes" value={stats.engagement.likes} sub={`${stats.engagement.comments} comments`} />
               <StatCard label="Donations" value={`$${stats.donations.total}`} sub={`${stats.donations.count} tips`} />
             </div>
-            <div className="bg-white border border-[#EFEFEF] p-6">
-              <SectionLabel>§ Engagement glance</SectionLabel>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mt-2">
-                <div><div className="font-heading text-3xl">{((stats.engagement.likes / Math.max(stats.sets, 1))).toFixed(1)}</div><div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959] mt-1">Likes / set</div></div>
-                <div><div className="font-heading text-3xl">{((stats.engagement.comments / Math.max(stats.sets, 1))).toFixed(1)}</div><div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959] mt-1">Comments / set</div></div>
-                <div><div className="font-heading text-3xl">{((stats.sets / Math.max(stats.users, 1))).toFixed(1)}</div><div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959] mt-1">Sets / user</div></div>
-                <div><div className="font-heading text-3xl">{stats.donations.count > 0 ? `$${(stats.donations.total / stats.donations.count).toFixed(2)}` : "$0"}</div><div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959] mt-1">Avg tip</div></div>
-              </div>
-            </div>
           </div>
         )}
 
+        {/* ---- Users ---- */}
         {tab === "users" && (
           <div data-testid="admin-users" className="bg-white border border-[#EFEFEF]">
-            {/* Bulk actions toolbar */}
             <div className="flex items-center justify-between gap-3 px-5 py-3 border-b border-[#EFEFEF] bg-[#FAFAFA] flex-wrap">
               <div className="flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">
-                <button data-testid="admin-users-select-all" onClick={selectAllVisible} className="hover:text-[#1A1A1A]">Select all</button>
+                <button type="button" data-testid="admin-users-select-all" onClick={selectAllVisible} className="cursor-pointer hover:text-[#1A1A1A]">Select all</button>
                 <span>·</span>
-                <button data-testid="admin-users-clear" onClick={clearSelection} className="hover:text-[#1A1A1A]">Clear</button>
+                <button type="button" data-testid="admin-users-clear" onClick={clearSelection} className="cursor-pointer hover:text-[#1A1A1A]">Clear</button>
                 <span className="ml-2 text-[#1A1A1A]">{selectedIds.size} selected</span>
               </div>
-              <button
-                data-testid="admin-users-bulk-delete"
-                disabled={busy || selectedIds.size === 0}
-                onClick={bulkDelete}
-                className="px-3 py-1.5 border border-[#E03C31] text-[#E03C31] text-[10px] font-mono uppercase tracking-[0.2em] hover:bg-[#E03C31] hover:text-white disabled:opacity-40 inline-flex items-center gap-1"
-              >
+              <button type="button" data-testid="admin-users-bulk-delete" disabled={busy || selectedIds.size === 0} onClick={bulkDelete} className={btnRed}>
                 <Trash2 className="w-3 h-3" /> Delete selected
               </button>
             </div>
 
-            <div className="grid grid-cols-[40px_1fr_1.2fr_110px_90px_80px_220px] gap-3 px-5 py-3 border-b border-[#EFEFEF] font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">
+            <div className="grid grid-cols-[40px_1fr_1.2fr_110px_90px_80px_240px] gap-3 px-5 py-3 border-b border-[#EFEFEF] font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">
               <div></div><div>Username</div><div>Email</div><div>Role</div><div>Plan</div><div>Sets</div><div>Actions</div>
             </div>
             {users.map((u) => {
               const isSelf = u.id === user.id;
               return (
-                <div key={u.id} className="grid grid-cols-[40px_1fr_1.2fr_110px_90px_80px_220px] gap-3 px-5 py-3 border-b border-[#EFEFEF] items-center text-sm">
+                <div key={u.id} className="grid grid-cols-[40px_1fr_1.2fr_110px_90px_80px_240px] gap-3 px-5 py-3 border-b border-[#EFEFEF] items-center text-sm">
                   <div>
-                    <input
-                      type="checkbox"
-                      data-testid={`admin-user-checkbox-${u.id}`}
-                      disabled={isSelf}
-                      checked={selectedIds.has(u.id)}
-                      onChange={() => toggleSelect(u.id)}
-                      className="w-4 h-4 accent-[#E03C31] disabled:opacity-30"
-                      aria-label={`Select ${u.username}`}
-                    />
+                    <input type="checkbox" data-testid={`admin-user-checkbox-${u.id}`} disabled={isSelf} checked={selectedIds.has(u.id)} onChange={() => toggleSelect(u.id)} className="w-4 h-4 accent-[#E03C31] cursor-pointer disabled:cursor-not-allowed disabled:opacity-30" />
                   </div>
                   <div className="font-body truncate">@{u.username}{isSelf && <span className="ml-2 font-mono text-[9px] uppercase tracking-[0.2em] text-[#E03C31]">(you)</span>}</div>
                   <div className="font-mono text-[11px] truncate">{u.email}</div>
@@ -222,41 +245,15 @@ export default function Admin() {
                   <div className="font-body">{u.sets_count}</div>
                   <div className="flex gap-1.5 flex-wrap">
                     {u.role !== "curator" && (
-                      <button
-                        data-testid={`make-curator-${u.id}`}
-                        disabled={busy}
-                        onClick={() => setRole(u.id, "curator")}
-                        className="px-2 py-1 border border-[#1A1A1A] text-[10px] font-mono uppercase tracking-[0.2em] hover:bg-[#1A1A1A] hover:text-white"
-                      >
-                        Curator
-                      </button>
+                      <button type="button" data-testid={`make-curator-${u.id}`} disabled={busy} onClick={() => setRole(u.id, "curator")} className={btnDark}>Curator</button>
                     )}
                     {u.role !== "admin" && (
-                      <button
-                        data-testid={`make-admin-${u.id}`}
-                        disabled={busy}
-                        onClick={() => setRole(u.id, "admin")}
-                        className="px-2 py-1 border border-[#E03C31] text-[#E03C31] text-[10px] font-mono uppercase tracking-[0.2em] hover:bg-[#E03C31] hover:text-white"
-                      >
-                        Admin
-                      </button>
+                      <button type="button" data-testid={`make-admin-${u.id}`} disabled={busy} onClick={() => setRole(u.id, "admin")} className={btnRed}>Admin</button>
                     )}
                     {(u.role === "admin" || u.role === "curator") && (
-                      <button
-                        data-testid={`demote-${u.id}`}
-                        disabled={busy || isSelf}
-                        onClick={() => setRole(u.id, "user")}
-                        className="px-2 py-1 border border-[#E5E5E5] text-[10px] font-mono uppercase tracking-[0.2em] text-[#595959] disabled:opacity-50"
-                      >
-                        Demote
-                      </button>
+                      <button type="button" data-testid={`demote-${u.id}`} disabled={busy || isSelf} onClick={() => setRole(u.id, "user")} className={btnGhost}>Demote</button>
                     )}
-                    <button
-                      data-testid={`del-user-${u.id}`}
-                      disabled={busy || isSelf}
-                      onClick={() => deleteUser(u.id, u.username)}
-                      className="px-2 py-1 border border-[#E03C31] text-[#E03C31] text-[10px] font-mono uppercase tracking-[0.2em] hover:bg-[#E03C31] hover:text-white disabled:opacity-50 inline-flex items-center gap-1"
-                    >
+                    <button type="button" data-testid={`del-user-${u.id}`} disabled={busy || isSelf} onClick={() => deleteUser(u.id, u.username)} className={btnRed} aria-label="Delete user">
                       <Trash2 className="w-3 h-3" />
                     </button>
                   </div>
@@ -267,6 +264,70 @@ export default function Admin() {
           </div>
         )}
 
+        {/* ---- Products ---- */}
+        {tab === "products" && (
+          <div data-testid="admin-products" className="space-y-4">
+            <div className="bg-white border border-[#EFEFEF] p-4 flex flex-wrap gap-3 items-center">
+              <div className="relative flex-1 min-w-[220px]">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#595959]" />
+                <Input
+                  data-testid="admin-products-search"
+                  placeholder="Search products by title or brand"
+                  value={productQ}
+                  onChange={(e) => setProductQ(e.target.value)}
+                  className="rounded-none border-[#E5E5E5] focus-visible:ring-0 focus-visible:border-[#1A1A1A] pl-10"
+                />
+              </div>
+              <select
+                data-testid="admin-products-category"
+                value={productCat}
+                onChange={(e) => { setProductCat(e.target.value); setProductSub("all"); }}
+                className="border border-[#E5E5E5] bg-white px-3 py-2 font-mono text-[10px] uppercase tracking-widest cursor-pointer hover:border-[#1A1A1A]"
+              >
+                <option value="all">All categories</option>
+                {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+              </select>
+              {productCat !== "all" && (
+                <select
+                  data-testid="admin-products-subcategory"
+                  value={productSub}
+                  onChange={(e) => setProductSub(e.target.value)}
+                  className="border border-[#E5E5E5] bg-white px-3 py-2 font-mono text-[10px] uppercase tracking-widest cursor-pointer hover:border-[#1A1A1A]"
+                >
+                  <option value="all">All sub-categories</option>
+                  {getSubcats(productCat).map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
+                </select>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+              {products.map((p) => (
+                <div key={p.id} data-testid={`admin-product-${p.id}`} className="bg-white border border-[#EFEFEF]">
+                  <div className="aspect-square bg-[#FAFAFA] overflow-hidden">
+                    <img src={resolveImageUrl(p.image_url)} alt={p.title} className="w-full h-full object-cover" />
+                  </div>
+                  <div className="p-2.5">
+                    <div className="text-[12px] font-body truncate">{p.title}</div>
+                    <div className="text-[9px] font-mono uppercase tracking-[0.2em] text-[#595959] truncate mt-0.5">
+                      {p.category}{p.subcategory ? ` · ${p.subcategory}` : ""}
+                    </div>
+                    <div className="flex gap-1 mt-2">
+                      <button type="button" data-testid={`edit-product-${p.id}`} disabled={busy} onClick={() => setEditing({ ...p, brand: p.brand || "", price: p.price || "", subcategory: p.subcategory || "" })} className={`flex-1 ${btnDark}`}>
+                        <Pencil className="w-3 h-3" /> Edit
+                      </button>
+                      <button type="button" data-testid={`del-product-${p.id}`} disabled={busy} onClick={() => deleteProduct(p.id, p.title)} className={btnRed} aria-label="Delete product">
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+              {products.length === 0 && <div className="col-span-full py-12 text-center font-body text-[#595959]">No products match.</div>}
+            </div>
+          </div>
+        )}
+
+        {/* ---- Sets ---- */}
         {tab === "sets" && (
           <div data-testid="admin-sets" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {sets.map((s) => (
@@ -279,10 +340,10 @@ export default function Admin() {
                   <div className="font-heading text-lg leading-tight truncate">{s.title}</div>
                   <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959] mt-1 truncate">@{s.author?.username || "?"} · {s.category} · {s.items?.length || 0} items</div>
                   <div className="flex gap-1 mt-2">
-                    <button data-testid={`feature-${s.id}`} disabled={busy} onClick={() => toggleFeature(s.id, s.featured)} className="flex-1 px-2 py-1.5 border border-[#1A1A1A] text-[10px] font-mono uppercase tracking-[0.2em] hover:bg-[#1A1A1A] hover:text-white inline-flex items-center justify-center gap-1">
+                    <button type="button" data-testid={`feature-${s.id}`} disabled={busy} onClick={() => toggleFeature(s.id, s.featured)} className={`flex-1 ${btnDark}`}>
                       <Star className={`w-3 h-3 ${s.featured ? "fill-current" : ""}`} /> {s.featured ? "Unfeature" : "Feature"}
                     </button>
-                    <button data-testid={`del-set-${s.id}`} disabled={busy} onClick={() => deleteSet(s.id, s.title)} className="px-2 py-1.5 border border-[#E03C31] text-[#E03C31] text-[10px] font-mono uppercase tracking-[0.2em] hover:bg-[#E03C31] hover:text-white inline-flex items-center gap-1">
+                    <button type="button" data-testid={`del-set-${s.id}`} disabled={busy} onClick={() => deleteSet(s.id, s.title)} className={btnRed}>
                       <Trash2 className="w-3 h-3" /> Delete
                     </button>
                   </div>
@@ -293,6 +354,67 @@ export default function Admin() {
           </div>
         )}
       </section>
+
+      {/* ---- Edit Product Dialog ---- */}
+      <Dialog open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
+        <DialogContent className="rounded-none border-[#E5E5E5]" data-testid="edit-product-dialog">
+          <DialogHeader>
+            <DialogTitle className="font-heading text-2xl">Edit product</DialogTitle>
+          </DialogHeader>
+          {editing && (
+            <div className="space-y-3">
+              <div className="aspect-video bg-[#FAFAFA] overflow-hidden">
+                <img src={resolveImageUrl(editing.image_url)} alt={editing.title} className="w-full h-full object-contain" />
+              </div>
+              <label className="block">
+                <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">Title</span>
+                <Input data-testid="edit-product-title" value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} className="rounded-none border-[#E5E5E5] mt-1" />
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">Brand</span>
+                  <Input data-testid="edit-product-brand" value={editing.brand} onChange={(e) => setEditing({ ...editing, brand: e.target.value })} className="rounded-none border-[#E5E5E5] mt-1" />
+                </label>
+                <label className="block">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">Price</span>
+                  <Input data-testid="edit-product-price" value={editing.price} onChange={(e) => setEditing({ ...editing, price: e.target.value })} className="rounded-none border-[#E5E5E5] mt-1" />
+                </label>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">Category</span>
+                  <select
+                    data-testid="edit-product-category"
+                    value={editing.category}
+                    onChange={(e) => setEditing({ ...editing, category: e.target.value, subcategory: "" })}
+                    className="w-full mt-1 border border-[#E5E5E5] bg-white px-2 py-2 font-mono text-[11px] uppercase tracking-widest cursor-pointer"
+                  >
+                    {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">Sub-category</span>
+                  <select
+                    data-testid="edit-product-subcategory"
+                    value={editing.subcategory}
+                    onChange={(e) => setEditing({ ...editing, subcategory: e.target.value })}
+                    className="w-full mt-1 border border-[#E5E5E5] bg-white px-2 py-2 font-mono text-[11px] uppercase tracking-widest cursor-pointer"
+                  >
+                    <option value="">— None —</option>
+                    {getSubcats(editing.category).map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
+                  </select>
+                </label>
+              </div>
+            </div>
+          )}
+          <DialogFooter className="mt-4 gap-2">
+            <button type="button" data-testid="edit-product-cancel" onClick={() => setEditing(null)} className={btnGhost}>Cancel</button>
+            <button type="button" data-testid="edit-product-save" disabled={busy} onClick={saveProductEdit} className={btnRedFill}>
+              {busy ? "Saving…" : "Save changes"}
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

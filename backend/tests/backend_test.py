@@ -610,6 +610,163 @@ def test_backfill_legacy_dummyjson_subcategories(s):
         f"{[(p.get('id'), p.get('subcategory')) for p in bad[:5]]}"
 
 
+# =====================================================================
+# Iteration 7 — Admin product CRUD: list/filter, patch, delete
+# =====================================================================
+
+def _create_admin_product(admin_s, title="TEST_AdminProd", category="fashion",
+                          subcategory="dresses",
+                          image_url="https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=600"):
+    """Helper: create a product via clip-image and return its dict."""
+    payload = {
+        "image_url": image_url,
+        "source_url": "https://example.com/p",
+        "title": title,
+        "brand": "TestBrand",
+        "price": "$10",
+        "category": category,
+        "subcategory": subcategory,
+    }
+    r = admin_s.post(f"{API}/products/clip-image", json=payload, timeout=30)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_admin_products_requires_admin(temp_user):
+    """Non-admin must get 403 from /api/admin/products."""
+    sess = requests.Session()
+    r = sess.get(f"{API}/admin/products",
+                 headers=auth(temp_user["token"]), timeout=20)
+    assert r.status_code == 403, r.text
+
+
+def test_admin_products_unauth():
+    r = requests.get(f"{API}/admin/products", timeout=20)
+    assert r.status_code == 401
+
+
+def test_admin_products_filters_q_category_subcategory(admin_s):
+    """admin/products with q + category + subcategory returns only matching items."""
+    # Seed two products in different cats so we can verify filtering.
+    p1 = _create_admin_product(admin_s, title="TEST_AdminFilterDress",
+                               category="fashion", subcategory="dresses")
+    p2 = _create_admin_product(admin_s, title="TEST_AdminFilterLamp",
+                               category="interior", subcategory="lighting")
+
+    # fashion/dresses + q
+    r = admin_s.get(
+        f"{API}/admin/products?q=TEST_AdminFilterDress&category=fashion&subcategory=dresses&limit=200",
+        timeout=30)
+    assert r.status_code == 200, r.text
+    items = r.json()
+    assert any(p["id"] == p1["id"] for p in items), \
+        "Filtered admin list must include the seeded fashion/dresses item"
+    for p in items:
+        assert p["category"] == "fashion"
+        assert p.get("subcategory") == "dresses"
+    # interior lamp should NOT be in this filtered response
+    assert not any(p["id"] == p2["id"] for p in items)
+
+    # interior/lighting + q
+    r2 = admin_s.get(
+        f"{API}/admin/products?q=TEST_AdminFilterLamp&category=interior&subcategory=lighting&limit=200",
+        timeout=30)
+    assert r2.status_code == 200, r2.text
+    items2 = r2.json()
+    assert any(p["id"] == p2["id"] for p in items2)
+    for p in items2:
+        assert p["category"] == "interior"
+        assert p.get("subcategory") == "lighting"
+
+
+def test_admin_patch_product_updates_fields(admin_s):
+    p = _create_admin_product(admin_s, title="TEST_AdminPatchOrig",
+                              category="fashion", subcategory="dresses")
+    pid = p["id"]
+    body = {
+        "title": "TEST_AdminPatchUpdated",
+        "brand": "PatchedBrand",
+        "price": "$555",
+        "category": "interior",
+        "subcategory": "furniture",
+    }
+    r = admin_s.patch(f"{API}/admin/products/{pid}", json=body, timeout=20)
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert data["id"] == pid
+    assert data["title"] == "TEST_AdminPatchUpdated"
+    assert data["brand"] == "PatchedBrand"
+    assert data["price"] == "$555"
+    assert data["category"] == "interior"
+    assert data["subcategory"] == "furniture"
+
+    # Re-GET via filtered admin list to confirm persistence
+    r2 = admin_s.get(
+        f"{API}/admin/products?q=TEST_AdminPatchUpdated&category=interior&subcategory=furniture&limit=50",
+        timeout=20)
+    assert r2.status_code == 200
+    found = next((x for x in r2.json() if x["id"] == pid), None)
+    assert found is not None, "Updated product not found via subsequent GET"
+    assert found["category"] == "interior"
+    assert found["subcategory"] == "furniture"
+    assert found["title"] == "TEST_AdminPatchUpdated"
+
+
+def test_admin_patch_product_invalid_subcategory_coerces_to_empty(admin_s):
+    """PATCH with invalid subcategory must silently coerce to ''."""
+    p = _create_admin_product(admin_s, title="TEST_AdminPatchBadSub",
+                              category="fashion", subcategory="dresses")
+    pid = p["id"]
+    r = admin_s.patch(f"{API}/admin/products/{pid}",
+                      json={"subcategory": "not_a_real_sub"}, timeout=20)
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert data["subcategory"] == "", \
+        f"Invalid subcategory should be silently dropped to '', got {data['subcategory']!r}"
+    # Category should remain fashion (we didn't touch it)
+    assert data["category"] == "fashion"
+
+
+def test_admin_patch_product_empty_body_400(admin_s):
+    p = _create_admin_product(admin_s, title="TEST_AdminPatchEmpty",
+                              category="fashion", subcategory="tops")
+    pid = p["id"]
+    r = admin_s.patch(f"{API}/admin/products/{pid}", json={}, timeout=20)
+    assert r.status_code == 400, r.text
+    detail = (r.json().get("detail") or "").lower()
+    assert "no fields" in detail
+
+
+def test_admin_delete_product_removes_it(admin_s):
+    p = _create_admin_product(admin_s, title="TEST_AdminDeleteMe",
+                              category="fashion", subcategory="shoes")
+    pid = p["id"]
+
+    # Confirm it exists in admin list first
+    r0 = admin_s.get(f"{API}/admin/products?q=TEST_AdminDeleteMe&limit=50", timeout=20)
+    assert r0.status_code == 200
+    assert any(x["id"] == pid for x in r0.json())
+
+    r = admin_s.delete(f"{API}/admin/products/{pid}", timeout=20)
+    assert r.status_code == 200, r.text
+    assert r.json().get("ok") is True
+
+    # Subsequent admin list shouldn't include it
+    r2 = admin_s.get(f"{API}/admin/products?q=TEST_AdminDeleteMe&limit=50", timeout=20)
+    assert r2.status_code == 200
+    assert not any(x["id"] == pid for x in r2.json()), \
+        "Deleted product still present in admin list"
+
+    # Subsequent PATCH must 404
+    r3 = admin_s.patch(f"{API}/admin/products/{pid}",
+                       json={"title": "TEST_ShouldNotExist"}, timeout=20)
+    assert r3.status_code == 404
+
+    # Subsequent DELETE must 404
+    r4 = admin_s.delete(f"{API}/admin/products/{pid}", timeout=20)
+    assert r4.status_code == 404
+
+
 # ---- Cleanup: admin removes any leftover TEST_* users ----
 def test_zz_cleanup_temp_test_users(admin_s):
     # Also delete test products created by this run (via admin product delete if available;
