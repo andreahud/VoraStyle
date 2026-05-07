@@ -670,6 +670,28 @@ async def root():
     return {"ok": True, "service": "moodly"}
 
 
+# ---------- Clipper extension download ----------
+@api_router.get("/clipper/download")
+async def download_clipper():
+    """Stream a zip of /app/extension/ so users can install the VoraStyle Clipper
+    as an unpacked Chrome extension without needing GitHub."""
+    import zipfile, io
+    ext_dir = Path("/app/extension")
+    if not ext_dir.exists():
+        raise HTTPException(status_code=404, detail="Extension files not found")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for path in ext_dir.rglob("*"):
+            if path.is_file():
+                zf.write(path, arcname=str(path.relative_to(ext_dir)))
+    buf.seek(0)
+    return FastAPIResponse(
+        content=buf.read(),
+        media_type="application/zip",
+        headers={"Content-Disposition": 'attachment; filename="vorastyle-clipper.zip"'},
+    )
+
+
 # ---------- Seed ----------
 SAMPLE_PRODUCTS = [
     # ---------- Fashion: dresses & tops ----------

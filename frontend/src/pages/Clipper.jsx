@@ -1,6 +1,9 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { ChevronRight, Chrome, MousePointer2, Plus, Sparkles, Lock, Globe, Zap } from "lucide-react";
+import { BACKEND_URL } from "@/lib/api";
+import { ChevronRight, Chrome, MousePointer2, Plus, Sparkles, Lock, Globe, Zap, Download, FolderOpen, ToggleRight, Settings2 } from "lucide-react";
+
+const DOWNLOAD_URL = `${BACKEND_URL}/api/clipper/download`;
 
 const SectionLabel = ({ children }) => (
   <div className="font-mono text-[11px] uppercase tracking-[0.3em] text-[#E03C31] mb-3">{children}</div>
@@ -28,19 +31,24 @@ export default function Clipper() {
             <div className="flex flex-wrap gap-3 mt-7">
               <a
                 data-testid="clipper-install-btn"
-                href="https://github.com/"
-                target="_blank"
-                rel="noreferrer"
+                href={DOWNLOAD_URL}
+                download="vorastyle-clipper.zip"
                 className="inline-flex items-center gap-2 px-5 py-3 bg-[#E03C31] hover:bg-[#C02F25] text-white font-mono text-[12px] uppercase tracking-[0.18em]"
               >
-                <Chrome className="w-3.5 h-3.5" /> Install Clipper
+                <Download className="w-3.5 h-3.5" /> Download Clipper (ZIP)
+              </a>
+              <a
+                href="#install"
+                className="inline-flex items-center gap-2 px-5 py-3 border border-[#1A1A1A] hover:bg-[#1A1A1A] hover:text-white font-mono text-[12px] uppercase tracking-[0.18em] transition-colors"
+              >
+                <Chrome className="w-3.5 h-3.5" /> How to install
               </a>
               <Link
                 data-testid="clipper-back-products"
                 to="/products"
-                className="inline-flex items-center gap-2 px-5 py-3 border border-[#1A1A1A] hover:bg-[#1A1A1A] hover:text-white font-mono text-[12px] uppercase tracking-[0.18em] transition-colors"
+                className="self-center font-mono text-[10px] uppercase tracking-[0.2em] underline underline-offset-4 ml-1 text-[#595959]"
               >
-                Back to library
+                Back to library →
               </Link>
             </div>
             <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">
@@ -103,6 +111,93 @@ export default function Clipper() {
               <p className="font-body text-sm text-[#595959] mt-2 leading-relaxed">{d}</p>
             </div>
           ))}
+        </div>
+      </section>
+
+      {/* How to install */}
+      <section id="install" className="bg-white border-t border-[#EFEFEF]">
+        <div className="max-w-[1100px] mx-auto px-6 py-16">
+          <div className="grid grid-cols-12 gap-10">
+            <div className="col-span-12 lg:col-span-4">
+              <SectionLabel>◇ Install in 60 seconds</SectionLabel>
+              <h2 className="font-heading text-4xl tracking-tight leading-[1.05]">
+                How to install <span className="italic">the Clipper</span>.
+              </h2>
+              <p className="font-body text-[#595959] mt-4 leading-relaxed">
+                Until we ship to the Chrome Web Store, the Clipper installs as an unpacked extension via Chrome's Developer Mode. Five steps, no command line, no account.
+              </p>
+              <a
+                data-testid="install-download-2"
+                href={DOWNLOAD_URL}
+                download="vorastyle-clipper.zip"
+                className="mt-6 inline-flex items-center gap-2 px-5 py-3 bg-[#E03C31] hover:bg-[#C02F25] text-white font-mono text-[12px] uppercase tracking-[0.18em]"
+              >
+                <Download className="w-3.5 h-3.5" /> Download ZIP
+              </a>
+              <div className="mt-3 font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">
+                ~14 KB · Manifest V3 · Source visible
+              </div>
+            </div>
+
+            <div className="col-span-12 lg:col-span-8 space-y-3">
+              {[
+                {
+                  n: "01",
+                  icon: <Download className="w-4 h-4" />,
+                  title: "Download the ZIP",
+                  body: <>Click <strong>Download Clipper (ZIP)</strong> above. Save it anywhere on your computer.</>,
+                },
+                {
+                  n: "02",
+                  icon: <FolderOpen className="w-4 h-4" />,
+                  title: "Unzip the file",
+                  body: <>Double-click <code className="font-mono text-[12px] bg-[#F5F5F3] px-1.5">vorastyle-clipper.zip</code> to extract it. You'll get a folder with <code className="font-mono text-[12px] bg-[#F5F5F3] px-1.5">manifest.json</code>, <code className="font-mono text-[12px] bg-[#F5F5F3] px-1.5">background.js</code>, and friends inside.</>,
+                },
+                {
+                  n: "03",
+                  icon: <Settings2 className="w-4 h-4" />,
+                  title: "Open Chrome Extensions",
+                  body: <>In Chrome / Edge / Brave / Arc, paste <code className="font-mono text-[12px] bg-[#F5F5F3] px-1.5">chrome://extensions</code> into the address bar and press Enter.</>,
+                },
+                {
+                  n: "04",
+                  icon: <ToggleRight className="w-4 h-4" />,
+                  title: "Enable Developer mode",
+                  body: <>Flip the <strong>Developer mode</strong> toggle in the top-right corner of the extensions page.</>,
+                },
+                {
+                  n: "05",
+                  icon: <FolderOpen className="w-4 h-4" />,
+                  title: "Load unpacked → pick the folder",
+                  body: <>Click <strong>Load unpacked</strong> (top-left), select the unzipped <code className="font-mono text-[12px] bg-[#F5F5F3] px-1.5">vorastyle-clipper</code> folder, and you're done. Pin the icon to your toolbar.</>,
+                },
+                {
+                  n: "06",
+                  icon: <Sparkles className="w-4 h-4" />,
+                  title: "Sign in & clip",
+                  body: <>Click the toolbar icon → enter your VoraStyle email + password → right-click any image on any retailer → <em>Clip image to VoraStyle</em>.</>,
+                },
+              ].map((s) => (
+                <div key={s.n} className="grid grid-cols-[64px_36px_1fr] items-start gap-4 bg-[#FAFAFA] border border-[#EFEFEF] p-4 sm:p-5">
+                  <div className="font-mono text-[#E03C31] text-[12px] tracking-[0.2em] pt-0.5">{s.n}</div>
+                  <div className="w-9 h-9 bg-white border border-[#1A1A1A] flex items-center justify-center text-[#1A1A1A]">
+                    {s.icon}
+                  </div>
+                  <div>
+                    <div className="font-heading text-xl">{s.title}</div>
+                    <div className="font-body text-sm text-[#595959] mt-1 leading-relaxed">{s.body}</div>
+                  </div>
+                </div>
+              ))}
+
+              <div className="bg-[#1A1A1A] text-white p-5 mt-4">
+                <div className="font-mono text-[10px] uppercase tracking-[0.25em] text-[#E03C31]">⚠ Note</div>
+                <div className="font-body text-sm mt-2 leading-relaxed">
+                  Chrome will show a yellow "Developer mode extensions" banner — that's normal for unpacked extensions and goes away once we ship the public Web Store build. Source is plain JavaScript: feel free to inspect <code className="font-mono text-[12px] bg-white/10 px-1.5">background.js</code> before installing.
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -245,8 +340,8 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
             One install. <br />Every retailer<br /> becomes <span className="italic">your library</span>.
           </h2>
           <div className="flex flex-col gap-3 max-w-sm">
-            <a href="https://github.com/" target="_blank" rel="noreferrer" className="px-5 py-4 bg-[#E03C31] hover:bg-[#C02F25] text-white font-mono text-[12px] uppercase tracking-[0.18em] inline-flex items-center justify-center gap-2">
-              <Chrome className="w-4 h-4" /> Install Clipper
+            <a href={DOWNLOAD_URL} download="vorastyle-clipper.zip" className="px-5 py-4 bg-[#E03C31] hover:bg-[#C02F25] text-white font-mono text-[12px] uppercase tracking-[0.18em] inline-flex items-center justify-center gap-2">
+              <Download className="w-4 h-4" /> Download Clipper (ZIP)
             </a>
             <Link to="/editor" className="px-5 py-4 bg-transparent border border-white text-white hover:bg-white hover:text-[#1A1A1A] font-mono text-[12px] uppercase tracking-[0.18em] text-center transition-colors">
               Open canvas

@@ -84,11 +84,11 @@ export default function Products() {
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-2">
-            <Link data-testid="clipper-install" to="/clipper" className="px-4 py-2.5 bg-[#E03C31] hover:bg-[#C02F25] text-white font-mono text-[11px] uppercase tracking-[0.18em] inline-flex items-center justify-center">
-              Install Clipper
-            </Link>
+            <a data-testid="clipper-install" href={`${process.env.REACT_APP_BACKEND_URL}/api/clipper/download`} download="vorastyle-clipper.zip" className="px-4 py-2.5 bg-[#E03C31] hover:bg-[#C02F25] text-white font-mono text-[11px] uppercase tracking-[0.18em] inline-flex items-center justify-center gap-1.5">
+              ⬇ Download ZIP
+            </a>
             <Link data-testid="clipper-docs" to="/clipper" className="px-4 py-2.5 bg-transparent border border-white text-white hover:bg-white hover:text-[#1A1A1A] font-mono text-[11px] uppercase tracking-[0.18em] inline-flex items-center justify-center transition-colors">
-              Architecture
+              How to install
             </Link>
           </div>
         </div>
