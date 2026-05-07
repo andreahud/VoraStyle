@@ -7,10 +7,12 @@ import Landing from "@/pages/Landing";
 import Login from "@/pages/Login";
 import Register from "@/pages/Register";
 import Discover from "@/pages/Discover";
+import Products from "@/pages/Products";
 import Editor from "@/pages/Editor";
 import SetDetail from "@/pages/SetDetail";
 import Profile from "@/pages/Profile";
 import Pricing from "@/pages/Pricing";
+import Support from "@/pages/Support";
 import ProtectedRoute from "@/components/ProtectedRoute";
 
 function App() {
@@ -24,11 +26,13 @@ function App() {
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route path="/discover" element={<Discover />} />
+            <Route path="/products" element={<Products />} />
             <Route path="/editor" element={<ProtectedRoute><Editor /></ProtectedRoute>} />
             <Route path="/editor/:id" element={<ProtectedRoute><Editor /></ProtectedRoute>} />
             <Route path="/sets/:id" element={<SetDetail />} />
             <Route path="/users/:id" element={<Profile />} />
             <Route path="/pricing" element={<Pricing />} />
+            <Route path="/support" element={<Support />} />
           </Routes>
           <Toaster position="bottom-right" />
         </AuthProvider>

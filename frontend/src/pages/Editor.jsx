@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { Search, X, RotateCw, ArrowUp, ArrowDown, Trash2, Link2, Upload, ChevronLeft } from "lucide-react";
+import { Search, X, RotateCw, ArrowUp, ArrowDown, Trash2, Link2, Upload, ChevronLeft, Sparkles, FlipHorizontal, FlipVertical } from "lucide-react";
 
 const CATS = ["all", "fashion", "interior"];
 
@@ -73,6 +73,7 @@ export default function Editor() {
       product_id: p.id, image_url: p.image_url,
       x: 80 + Math.random() * 60, y: 60 + Math.random() * 40,
       width: 180, height: 180, rotation: 0,
+      flipped_x: false, flipped_y: false,
       z_index: items.length + 1,
     };
     setItems((prev) => [...prev, newItem]);
@@ -91,6 +92,7 @@ export default function Editor() {
       id: `it-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       product_id: p.id, image_url: p.image_url,
       x, y, width: 180, height: 180, rotation: 0,
+      flipped_x: false, flipped_y: false,
       z_index: items.length + 1,
     };
     setItems((prev) => [...prev, newItem]);
@@ -146,6 +148,20 @@ export default function Editor() {
   const removeItem = (itemId) => { setItems((prev) => prev.filter((i) => i.id !== itemId)); if (selectedId === itemId) setSelectedId(null); };
   const bringForward = (itemId) => updateItem(itemId, { z_index: Math.max(...items.map((i) => i.z_index || 0)) + 1 });
   const sendBack = (itemId) => updateItem(itemId, { z_index: Math.min(...items.map((i) => i.z_index || 0)) - 1 });
+
+  const [removingBg, setRemovingBg] = useState(false);
+  const removeBg = async (item) => {
+    if (!item) return;
+    setRemovingBg(true);
+    toast.loading("Removing background…", { id: "rmbg" });
+    try {
+      const { data } = await api.post("/images/remove-bg", { image_url: item.image_url });
+      updateItem(item.id, { image_url: data.image_url });
+      toast.success("Background removed", { id: "rmbg" });
+    } catch (e) {
+      toast.error("Could not remove background", { id: "rmbg" });
+    } finally { setRemovingBg(false); }
+  };
 
   const clipFromUrl = async () => {
     if (!clipUrl) return;
@@ -309,7 +325,10 @@ export default function Editor() {
             className="relative mx-auto my-8 bg-white border border-[#E5E5E5]"
             style={{ width: 800, height: 800 }}
           >
-            {items.map((it) => (
+            {items.map((it) => {
+              const sx = it.flipped_x ? -1 : 1;
+              const sy = it.flipped_y ? -1 : 1;
+              return (
               <div
                 key={it.id}
                 data-testid={`canvas-item-${it.id}`}
@@ -318,7 +337,7 @@ export default function Editor() {
                 className={`absolute select-none ${selectedId === it.id ? "outline outline-2 outline-[#E03C31]" : ""}`}
                 style={{
                   left: it.x, top: it.y, width: it.width, height: it.height,
-                  transform: `rotate(${it.rotation}deg)`, zIndex: it.z_index,
+                  transform: `rotate(${it.rotation}deg) scale(${sx}, ${sy})`, zIndex: it.z_index,
                   cursor: "move",
                 }}
               >
@@ -332,10 +351,11 @@ export default function Editor() {
                   <div
                     onMouseDown={(e) => onResizeStart(e, it)}
                     className="absolute -bottom-1.5 -right-1.5 w-4 h-4 bg-[#E03C31] cursor-se-resize"
+                    style={{ transform: `scale(${sx}, ${sy})` }}
                   />
                 )}
               </div>
-            ))}
+            );})}
             {items.length === 0 && (
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                 <div className="text-center">
@@ -371,7 +391,17 @@ export default function Editor() {
                 <Button data-testid="layer-down" onClick={() => sendBack(selected.id)} variant="outline" className="rounded-none text-xs font-mono uppercase tracking-widest border-[#1A1A1A]"><ArrowDown className="w-3 h-3 mr-1" /> Back</Button>
                 <Button data-testid="rotate-90" onClick={() => updateItem(selected.id, { rotation: (selected.rotation + 15) % 360 })} variant="outline" className="rounded-none text-xs font-mono uppercase tracking-widest border-[#1A1A1A]"><RotateCw className="w-3 h-3 mr-1" /> Rotate</Button>
                 <Button data-testid="delete-item" onClick={() => removeItem(selected.id)} variant="outline" className="rounded-none text-xs font-mono uppercase tracking-widest text-[#E03C31] border-[#E03C31]"><Trash2 className="w-3 h-3 mr-1" /> Delete</Button>
+                <Button data-testid="flip-h" onClick={() => updateItem(selected.id, { flipped_x: !selected.flipped_x })} variant="outline" className={`rounded-none text-xs font-mono uppercase tracking-widest border-[#1A1A1A] ${selected.flipped_x ? "bg-[#1A1A1A] text-white" : ""}`}><FlipHorizontal className="w-3 h-3 mr-1" /> Flip H</Button>
+                <Button data-testid="flip-v" onClick={() => updateItem(selected.id, { flipped_y: !selected.flipped_y })} variant="outline" className={`rounded-none text-xs font-mono uppercase tracking-widest border-[#1A1A1A] ${selected.flipped_y ? "bg-[#1A1A1A] text-white" : ""}`}><FlipVertical className="w-3 h-3 mr-1" /> Flip V</Button>
               </div>
+              <Button
+                data-testid="remove-bg"
+                onClick={() => removeBg(selected)}
+                disabled={removingBg}
+                className="rounded-none w-full bg-[#E03C31] hover:bg-[#C02F25] text-white text-xs font-mono uppercase tracking-widest py-3"
+              >
+                <Sparkles className="w-3 h-3 mr-1.5" /> {removingBg ? "Removing…" : "Remove background"}
+              </Button>
             </div>
           ) : (
             <div className="text-xs font-body text-[#595959]">Select an item on the canvas to edit it.</div>

@@ -1,7 +1,7 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
-import { Search } from "lucide-react";
+import { Search, Coffee } from "lucide-react";
 
 export default function Navbar() {
   const { user, logout } = useAuth();
@@ -16,16 +16,26 @@ export default function Navbar() {
       <div className="max-w-7xl mx-auto px-4 sm:px-8 h-16 flex items-center justify-between">
         <Link to="/" data-testid="nav-logo" className="flex items-baseline gap-1.5">
           <span className="font-heading text-2xl tracking-tight text-[#1A1A1A]">Moodly</span>
-          <span className="font-mono text-[10px] uppercase tracking-[0.25em] text-[#E03C31]">·ed</span>
+          <span className="font-mono text-[10px] uppercase tracking-[0.25em] text-[#E03C31]">style+space</span>
         </Link>
 
-        <div className="hidden md:flex items-center gap-8 font-body text-sm">
+        <div className="hidden md:flex items-center gap-7 font-body text-sm">
           <Link data-testid="nav-discover" to="/discover" className="hover:text-[#E03C31] transition-colors">Discover</Link>
-          <Link data-testid="nav-editor" to="/editor" className="hover:text-[#E03C31] transition-colors">Create</Link>
-          <Link data-testid="nav-pricing" to="/pricing" className="hover:text-[#E03C31] transition-colors">Pricing</Link>
+          <Link data-testid="nav-products" to="/products" className="hover:text-[#E03C31] transition-colors">Products</Link>
+          <Link data-testid="nav-support" to="/support" className="hover:text-[#E03C31] transition-colors">Support</Link>
         </div>
 
         <div className="flex items-center gap-3">
+          <Link to="/support" data-testid="nav-tip" className="hidden sm:inline-flex">
+            <Button variant="outline" className="rounded-none border-[#E03C31] text-[#E03C31] hover:bg-[#E03C31] hover:text-white px-3 py-2 h-9 text-xs uppercase tracking-widest font-mono">
+              <Coffee className="w-3.5 h-3.5 mr-1.5" /> Tip
+            </Button>
+          </Link>
+          <Link to="/editor" data-testid="nav-create">
+            <Button className="rounded-none bg-[#1A1A1A] hover:bg-[#333] text-white font-body px-4 py-2 h-9 text-xs uppercase tracking-widest font-mono">
+              + Create Set
+            </Button>
+          </Link>
           <button
             data-testid="nav-search"
             onClick={() => navigate("/discover")}

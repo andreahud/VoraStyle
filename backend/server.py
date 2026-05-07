@@ -75,6 +75,10 @@ class ClipUrlIn(BaseModel):
     url: str
 
 
+class RemoveBgIn(BaseModel):
+    image_url: str
+
+
 class CanvasItem(BaseModel):
     product_id: str
     image_url: str
@@ -84,6 +88,8 @@ class CanvasItem(BaseModel):
     height: float
     rotation: float = 0
     z_index: int = 1
+    flipped_x: bool = False
+    flipped_y: bool = False
 
 
 class SetIn(BaseModel):
@@ -97,6 +103,11 @@ class SetIn(BaseModel):
 
 class CommentIn(BaseModel):
     text: str
+
+
+class DonationIn(BaseModel):
+    amount: float
+    message: Optional[str] = ""
 
 
 # ---------- Auth helpers ----------
@@ -371,6 +382,55 @@ async def serve_file(path: str):
         raise HTTPException(status_code=404, detail=f"Not found: {e}")
 
 
+# ---------- Image tools ----------
+_rembg_session = None
+
+def _get_rembg_session():
+    global _rembg_session
+    if _rembg_session is None:
+        from rembg import new_session
+        _rembg_session = new_session("u2netp")  # smaller, faster model
+    return _rembg_session
+
+
+@api_router.post("/images/remove-bg")
+async def remove_bg(body: RemoveBgIn, user: dict = Depends(get_current_user)):
+    """Download an image (URL or relative /api/files/...), remove background, upload PNG, return new URL."""
+    from rembg import remove as rembg_remove
+    from PIL import Image
+
+    src = body.image_url
+    try:
+        if src.startswith("/api/files/"):
+            data, _ = get_object(src.replace("/api/files/", "", 1))
+        elif src.startswith("http"):
+            r = requests.get(src, timeout=30,
+                             headers={"User-Agent": "Mozilla/5.0 (Moodly)"})
+            r.raise_for_status()
+            data = r.content
+        else:
+            raise HTTPException(status_code=400, detail="Invalid image URL")
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Could not fetch image: {e}")
+
+    try:
+        out = rembg_remove(data, session=_get_rembg_session())
+        # Re-encode as PNG
+        img = Image.open(BytesIO(out)).convert("RGBA")
+        buf = BytesIO()
+        img.save(buf, format="PNG", optimize=True)
+        png = buf.getvalue()
+    except Exception as e:
+        logger.exception("rembg failed")
+        raise HTTPException(status_code=500, detail=f"Background removal failed: {e}")
+
+    path = f"{APP_NAME}/cutouts/{user['id']}/{uuid.uuid4()}.png"
+    result = put_object(path, png, "image/png")
+    return {"image_url": f"/api/files/{result['path']}"}
+
+
 # ---------- Sets ----------
 async def _enrich_set(s: dict, current_user: Optional[dict] = None) -> dict:
     s.pop("_id", None)
@@ -523,21 +583,47 @@ async def follow(user_id: str, user: dict = Depends(get_current_user)):
 @api_router.get("/subscription/plans")
 async def plans():
     return [
-        {"id": "free", "name": "Free", "price": 0, "period": "month",
-         "features": ["Up to 5 sets", "Browse community", "Basic editor"]},
-        {"id": "plus", "name": "Plus", "price": 4.99, "period": "month",
-         "features": ["Unlimited sets", "Advanced editor tools", "Priority web clipper", "No ads"]},
-        {"id": "pro", "name": "Pro", "price": 9.99, "period": "month",
-         "features": ["Everything in Plus", "Custom domains", "Analytics", "Early access features", "Brand collabs"]},
+        {"id": "free", "name": "Free", "price": 0, "period": "forever",
+         "features": ["Unlimited sets", "All editor tools", "Background removal", "Web clipper", "Community feed"]},
+        {"id": "atelier", "name": "Atelier (coming later)", "price": 0, "period": "tbd",
+         "features": ["Custom domain", "Set analytics", "Brand collabs", "Early-access tools"]},
     ]
 
 
 @api_router.post("/subscription/upgrade")
 async def upgrade(plan_id: str, user: dict = Depends(get_current_user)):
-    if plan_id not in ("free", "plus", "pro"):
+    if plan_id not in ("free", "atelier"):
         raise HTTPException(status_code=400, detail="Invalid plan")
     await db.users.update_one({"id": user["id"]}, {"$set": {"plan": plan_id}})
     return {"plan": plan_id, "ok": True, "mock": True}
+
+
+# ---------- Donations (Buy Me a Coffee–style) ----------
+@api_router.post("/donations")
+async def create_donation(body: DonationIn, request: Request):
+    cu = await get_optional_user(request)
+    doc = {
+        "id": str(uuid.uuid4()),
+        "amount": body.amount,
+        "message": body.message or "",
+        "user_id": cu["id"] if cu else None,
+        "username": cu["username"] if cu else "anonymous",
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "mock": True,
+    }
+    await db.donations.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+
+@api_router.get("/donations/stats")
+async def donation_stats():
+    total = 0.0
+    count = 0
+    async for d in db.donations.find({}, {"_id": 0, "amount": 1}):
+        total += float(d.get("amount", 0))
+        count += 1
+    return {"total": round(total, 2), "count": count, "currency": "USD", "mock": True}
 
 
 # ---------- Health ----------
@@ -548,22 +634,81 @@ async def root():
 
 # ---------- Seed ----------
 SAMPLE_PRODUCTS = [
+    # ---------- Fashion: dresses & tops ----------
+    {"title": "Editorial White Dress", "image_url": "https://images.unsplash.com/photo-1766299233598-76fee044482e?w=600", "brand": "Atelier", "price": "$420", "category": "fashion"},
+    {"title": "Black Slip Dress", "image_url": "https://images.unsplash.com/photo-1771591393474-1c32da40db7d?w=600", "brand": "Noir", "price": "$380", "category": "fashion"},
+    {"title": "Silk Blouse", "image_url": "https://images.unsplash.com/photo-1564257631407-4deb1f99d992?w=600", "brand": "COS", "price": "$210", "category": "fashion"},
+    {"title": "Cashmere Sweater", "image_url": "https://images.unsplash.com/photo-1576566588028-4147f3842f27?w=600", "brand": "Acne Studios", "price": "$520", "category": "fashion"},
+    {"title": "Linen Shirt", "image_url": "https://images.unsplash.com/photo-1602810318383-e386cc2a3ccf?w=600", "brand": "Uniqlo", "price": "$60", "category": "fashion"},
+    {"title": "Wool Blazer", "image_url": "https://images.unsplash.com/photo-1591047139829-d91aecb6caea?w=600", "brand": "The Row", "price": "$1,290", "category": "fashion"},
+    {"title": "Wrap Coat", "image_url": "https://images.unsplash.com/photo-1539533018447-63fcce2678e3?w=600", "brand": "Toteme", "price": "$890", "category": "fashion"},
+    {"title": "Trench Coat", "image_url": "https://images.unsplash.com/photo-1591369822096-ffd140ec948f?w=600", "brand": "Burberry", "price": "$1,990", "category": "fashion"},
+
+    # ---------- Fashion: bottoms ----------
+    {"title": "Pleated Trousers", "image_url": "https://images.unsplash.com/photo-1594633312681-425c7b97ccd1?w=600", "brand": "COS", "price": "$135", "category": "fashion"},
+    {"title": "Wide Leg Jeans", "image_url": "https://images.unsplash.com/photo-1542272604-787c3835535d?w=600", "brand": "Levi's", "price": "$120", "category": "fashion"},
+    {"title": "Pleated Mini Skirt", "image_url": "https://images.unsplash.com/photo-1583496661160-fb5886a13d44?w=600", "brand": "Sandro", "price": "$310", "category": "fashion"},
+    {"title": "Tailored Shorts", "image_url": "https://images.unsplash.com/photo-1605908502724-9093a79a1b39?w=600", "brand": "Massimo Dutti", "price": "$95", "category": "fashion"},
+
+    # ---------- Fashion: shoes ----------
+    {"title": "White Sneakers", "image_url": "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=600", "brand": "Common Projects", "price": "$410", "category": "fashion"},
+    {"title": "Black Loafers", "image_url": "https://images.unsplash.com/photo-1638247025967-b4e38f787b76?w=600", "brand": "Gucci", "price": "$890", "category": "fashion"},
+    {"title": "Strappy Heels", "image_url": "https://images.unsplash.com/photo-1543163521-1bf539c55dd2?w=600", "brand": "Manolo Blahnik", "price": "$745", "category": "fashion"},
+    {"title": "Leather Boots", "image_url": "https://images.unsplash.com/photo-1608256246200-53e635b5b65f?w=600", "brand": "R.M. Williams", "price": "$595", "category": "fashion"},
+    {"title": "Ballet Flats", "image_url": "https://images.unsplash.com/photo-1518049362265-d5b2a6b00b37?w=600", "brand": "Repetto", "price": "$320", "category": "fashion"},
+
+    # ---------- Fashion: bags & accessories ----------
+    {"title": "Leather Handbag", "image_url": "https://images.unsplash.com/photo-1584917865442-de89df76afd3?w=600", "brand": "Maison", "price": "$890", "category": "fashion"},
+    {"title": "Mini Top Handle Bag", "image_url": "https://images.unsplash.com/photo-1591561954557-26941169b49e?w=600", "brand": "Jacquemus", "price": "$650", "category": "fashion"},
+    {"title": "Crossbody Bag", "image_url": "https://images.unsplash.com/photo-1548036328-c9fa89d128fa?w=600", "brand": "Coach", "price": "$395", "category": "fashion"},
+    {"title": "Canvas Tote", "image_url": "https://images.unsplash.com/photo-1597633544424-f5b8fea59f06?w=600", "brand": "Marni", "price": "$280", "category": "fashion"},
+    {"title": "Vintage Sunglasses", "image_url": "https://images.unsplash.com/photo-1572635196237-14b3f281503f?w=600", "brand": "Ray-Ban", "price": "$180", "category": "fashion"},
+    {"title": "Cat-Eye Sunglasses", "image_url": "https://images.unsplash.com/photo-1577803645773-f96470509666?w=600", "brand": "Saint Laurent", "price": "$420", "category": "fashion"},
+    {"title": "Silk Scarf", "image_url": "https://images.unsplash.com/photo-1601924994987-69e26d50dc26?w=600", "brand": "Hermès", "price": "$340", "category": "fashion"},
+    {"title": "Wool Beret", "image_url": "https://images.unsplash.com/photo-1576871337622-98d48d1cf531?w=600", "brand": "Maison Michel", "price": "$220", "category": "fashion"},
+    {"title": "Leather Belt", "image_url": "https://images.unsplash.com/photo-1624222247344-550fb60583dc?w=600", "brand": "Anderson's", "price": "$165", "category": "fashion"},
+
+    # ---------- Fashion: jewellery ----------
+    {"title": "Gold Hoop Earrings", "image_url": "https://images.unsplash.com/photo-1535632787350-4e68ef0ac584?w=600", "brand": "Aurora", "price": "$120", "category": "fashion"},
+    {"title": "Pearl Necklace", "image_url": "https://images.unsplash.com/photo-1599643478518-a784e5dc4c8f?w=600", "brand": "Mejuri", "price": "$240", "category": "fashion"},
+    {"title": "Gold Chain Bracelet", "image_url": "https://images.unsplash.com/photo-1611591437281-460bfbe1220a?w=600", "brand": "Tiffany & Co.", "price": "$380", "category": "fashion"},
+    {"title": "Stacking Rings", "image_url": "https://images.unsplash.com/photo-1605100804763-247f67b3557e?w=600", "brand": "Catbird", "price": "$150", "category": "fashion"},
+    {"title": "Wristwatch", "image_url": "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600", "brand": "Cartier", "price": "$3,200", "category": "fashion"},
+
+    # ---------- Interior: seating ----------
     {"title": "Minimalist White Chair", "image_url": "https://images.unsplash.com/photo-1547587091-f883cf8f0c12?w=600", "brand": "MUJI", "price": "$249", "category": "interior"},
     {"title": "Modern Living Room", "image_url": "https://images.unsplash.com/photo-1760072513442-9872656c1b07?w=600", "brand": "Studio", "price": "$1,890", "category": "interior"},
-    {"title": "Editorial White Dress", "image_url": "https://images.unsplash.com/photo-1766299233598-76fee044482e?w=600", "brand": "Atelier", "price": "$420", "category": "fashion"},
-    {"title": "Black Dress Look", "image_url": "https://images.unsplash.com/photo-1771591393474-1c32da40db7d?w=600", "brand": "Noir", "price": "$380", "category": "fashion"},
-    {"title": "Leather Handbag", "image_url": "https://images.unsplash.com/photo-1584917865442-de89df76afd3?w=600", "brand": "Maison", "price": "$890", "category": "fashion"},
-    {"title": "Gold Hoop Earrings", "image_url": "https://images.unsplash.com/photo-1535632787350-4e68ef0ac584?w=600", "brand": "Aurora", "price": "$120", "category": "fashion"},
-    {"title": "White Sneakers", "image_url": "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=600", "brand": "Common Projects", "price": "$410", "category": "fashion"},
-    {"title": "Vintage Sunglasses", "image_url": "https://images.unsplash.com/photo-1572635196237-14b3f281503f?w=600", "brand": "Ray-Ban", "price": "$180", "category": "fashion"},
-    {"title": "Silk Scarf", "image_url": "https://images.unsplash.com/photo-1601924994987-69e26d50dc26?w=600", "brand": "Hermès", "price": "$340", "category": "fashion"},
-    {"title": "Ceramic Vase", "image_url": "https://images.unsplash.com/photo-1493663284031-b7e3aefcae8e?w=600", "brand": "HAY", "price": "$78", "category": "interior"},
     {"title": "Linen Sofa", "image_url": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=600", "brand": "Article", "price": "$1,299", "category": "interior"},
-    {"title": "Brass Floor Lamp", "image_url": "https://images.unsplash.com/photo-1513506003901-1e6a229e2d15?w=600", "brand": "Flos", "price": "$580", "category": "interior"},
-    {"title": "Wool Throw Blanket", "image_url": "https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?w=600", "brand": "Tekla", "price": "$210", "category": "interior"},
+    {"title": "Lounge Chair", "image_url": "https://images.unsplash.com/photo-1506439773649-6e0eb8cfb237?w=600", "brand": "Eames", "price": "$2,495", "category": "interior"},
+    {"title": "Velvet Armchair", "image_url": "https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?w=600", "brand": "&Tradition", "price": "$1,650", "category": "interior"},
+    {"title": "Wooden Dining Chair", "image_url": "https://images.unsplash.com/photo-1499933374294-4584851497cc?w=600", "brand": "Hans Wegner", "price": "$890", "category": "interior"},
+
+    # ---------- Interior: tables ----------
     {"title": "Wooden Coffee Table", "image_url": "https://images.unsplash.com/photo-1532372576444-dda954194ad0?w=600", "brand": "Muji", "price": "$640", "category": "interior"},
-    {"title": "Pleated Trousers", "image_url": "https://images.unsplash.com/photo-1594633312681-425c7b97ccd1?w=600", "brand": "COS", "price": "$135", "category": "fashion"},
-    {"title": "Cashmere Sweater", "image_url": "https://images.unsplash.com/photo-1576566588028-4147f3842f27?w=600", "brand": "Acne Studios", "price": "$520", "category": "fashion"},
+    {"title": "Marble Side Table", "image_url": "https://images.unsplash.com/photo-1565374395542-0ce18882c857?w=600", "brand": "CB2", "price": "$420", "category": "interior"},
+    {"title": "Round Dining Table", "image_url": "https://images.unsplash.com/photo-1604578762246-41134e37f9cc?w=600", "brand": "Saarinen", "price": "$2,890", "category": "interior"},
+
+    # ---------- Interior: lighting ----------
+    {"title": "Brass Floor Lamp", "image_url": "https://images.unsplash.com/photo-1513506003901-1e6a229e2d15?w=600", "brand": "Flos", "price": "$580", "category": "interior"},
+    {"title": "Pendant Lamp", "image_url": "https://images.unsplash.com/photo-1524634126442-357e0eac3c14?w=600", "brand": "Louis Poulsen", "price": "$890", "category": "interior"},
+    {"title": "Table Lamp", "image_url": "https://images.unsplash.com/photo-1507473885765-e6ed057f782c?w=600", "brand": "Gubi", "price": "$320", "category": "interior"},
+
+    # ---------- Interior: textiles ----------
+    {"title": "Wool Throw Blanket", "image_url": "https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?w=600", "brand": "Tekla", "price": "$210", "category": "interior"},
+    {"title": "Linen Bedding Set", "image_url": "https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?w=600", "brand": "Parachute", "price": "$340", "category": "interior"},
+    {"title": "Persian Area Rug", "image_url": "https://images.unsplash.com/photo-1600166898405-da9535204843?w=600", "brand": "Beni Ourain", "price": "$1,490", "category": "interior"},
+    {"title": "Velvet Cushion", "image_url": "https://images.unsplash.com/photo-1584100936595-c0654b55a2e2?w=600", "brand": "HAY", "price": "$95", "category": "interior"},
+
+    # ---------- Interior: decor ----------
+    {"title": "Ceramic Vase", "image_url": "https://images.unsplash.com/photo-1493663284031-b7e3aefcae8e?w=600", "brand": "HAY", "price": "$78", "category": "interior"},
+    {"title": "Sculptural Vase", "image_url": "https://images.unsplash.com/photo-1578500494198-246f612d3b3d?w=600", "brand": "Ferm Living", "price": "$145", "category": "interior"},
+    {"title": "Indoor Plant", "image_url": "https://images.unsplash.com/photo-1485955900006-10f4d324d411?w=600", "brand": "The Sill", "price": "$65", "category": "interior"},
+    {"title": "Monstera Deliciosa", "image_url": "https://images.unsplash.com/photo-1614594975525-e45190c55d0b?w=600", "brand": "Plant Co.", "price": "$120", "category": "interior"},
+    {"title": "Abstract Art Print", "image_url": "https://images.unsplash.com/photo-1547891654-e66ed7ebb968?w=600", "brand": "Atelier Cph", "price": "$180", "category": "interior"},
+    {"title": "Mirror with Frame", "image_url": "https://images.unsplash.com/photo-1618220179428-22790b461013?w=600", "brand": "Menu", "price": "$420", "category": "interior"},
+    {"title": "Candle Set", "image_url": "https://images.unsplash.com/photo-1602178141046-4fbed59be1ec?w=600", "brand": "Diptyque", "price": "$240", "category": "interior"},
+    {"title": "Wooden Bowl", "image_url": "https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?w=600", "brand": "Ferm", "price": "$55", "category": "interior"},
+    {"title": "Coffee Table Books", "image_url": "https://images.unsplash.com/photo-1535905557558-afc4877a26fc?w=600", "brand": "Phaidon", "price": "$95", "category": "interior"},
 ]
 
 
@@ -617,10 +762,11 @@ async def seed():
             "created_at": datetime.now(timezone.utc).isoformat(),
         })
 
-    # products
-    if await db.products.count_documents({}) == 0:
-        admin_user = await db.users.find_one({"email": admin_email})
-        for p in SAMPLE_PRODUCTS:
+    # products — upsert by title so new seed entries show up across restarts
+    admin_user = await db.users.find_one({"email": admin_email})
+    for p in SAMPLE_PRODUCTS:
+        existing = await db.products.find_one({"title": p["title"]})
+        if not existing:
             await db.products.insert_one({
                 "id": str(uuid.uuid4()),
                 **p,

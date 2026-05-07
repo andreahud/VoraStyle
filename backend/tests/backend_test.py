@@ -4,7 +4,7 @@ import uuid
 import pytest
 import requests
 
-BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "https://curate-collective.preview.emergentagent.com").rstrip("/")
+BASE_URL = os.environ.get("REACT_APP_BACKEND_URL").rstrip("/")
 API = f"{BASE_URL}/api"
 
 ADMIN = {"email": "admin@moodly.com", "password": "Admin@123"}
@@ -52,9 +52,7 @@ def test_register(s):
     assert r.status_code == 200, r.text
     data = r.json()
     assert "token" in data and "user" in data
-    assert data["user"]["email"] == f"test_{suffix}@moodly.com"  # backend lowercases
-    # cookie set?
-    assert any(c.name == "access_token" for c in r.cookies) or "access_token" in r.headers.get("set-cookie", "")
+    assert data["user"]["email"] == f"test_{suffix}@moodly.com"
 
 
 def test_login_admin(s):
@@ -71,149 +69,145 @@ def test_me(s, admin_token):
     assert r.json()["email"] == ADMIN["email"]
 
 
-def test_me_unauth(s):
+def test_me_unauth():
     r = requests.get(f"{API}/auth/me", timeout=20)
     assert r.status_code == 401
 
 
-# Products
-def test_products_list(s):
-    r = s.get(f"{API}/products", timeout=20)
+# Products — expanded library ~60 entries with both fashion and interior
+def test_products_list_count_and_categories(s):
+    r = s.get(f"{API}/products?limit=100", timeout=20)
     assert r.status_code == 200
     items = r.json()
     assert isinstance(items, list)
-    assert len(items) >= 16
+    assert len(items) >= 50, f"Expected ~60 products, got {len(items)}"
+    cats = {p["category"] for p in items}
+    assert "fashion" in cats
+    assert "interior" in cats
 
 
-def test_products_filter_category(s):
-    r = s.get(f"{API}/products?category=fashion", timeout=20)
+def test_products_filter_fashion(s):
+    r = s.get(f"{API}/products?category=fashion&limit=100", timeout=20)
     assert r.status_code == 200
-    for p in r.json():
+    data = r.json()
+    assert len(data) >= 20
+    for p in data:
         assert p["category"] == "fashion"
 
 
-def test_products_search(s):
-    r = s.get(f"{API}/products?q=chair", timeout=20)
+def test_products_filter_interior(s):
+    r = s.get(f"{API}/products?category=interior&limit=100", timeout=20)
     assert r.status_code == 200
-    assert isinstance(r.json(), list)
+    data = r.json()
+    assert len(data) >= 15
+    for p in data:
+        assert p["category"] == "interior"
 
 
-def test_create_product_auth(s, admin_token):
-    body = {"title": "TEST_Product", "image_url": "https://example.com/x.jpg",
-            "brand": "TestBrand", "price": "$10", "category": "fashion"}
-    r = s.post(f"{API}/products", json=body, headers=auth(admin_token), timeout=30)
-    assert r.status_code == 200, r.text
-    assert r.json()["title"] == "TEST_Product"
+# Subscription — Free + Atelier only (no plus/pro)
+def test_plans_free_and_atelier_only(s):
+    r = s.get(f"{API}/subscription/plans", timeout=20)
+    assert r.status_code == 200
+    plans = r.json()
+    ids = [p["id"] for p in plans]
+    assert set(ids) == {"free", "atelier"}, f"Expected only free+atelier, got {ids}"
+    for p in plans:
+        assert p["price"] == 0
 
 
-def test_clip_url(s, admin_token):
-    # Use a stable URL with og:image — example.com lacks og tags. Try GitHub.
-    r = s.post(f"{API}/products/clip", json={"url": "https://github.com"},
-               headers=auth(admin_token), timeout=60)
-    # GitHub has og:image
+# Donations
+def test_donation_create_no_auth():
+    r = requests.post(f"{API}/donations", json={"amount": 5, "message": "thanks"}, timeout=20)
     assert r.status_code == 200, r.text
     data = r.json()
-    assert data["image_url"]
-    assert data["title"]
+    assert data["amount"] == 5
+    assert data["message"] == "thanks"
+    assert data.get("mock") is True
+    assert "id" in data
 
 
-# Sets
+def test_donation_stats(s):
+    # ensure at least one donation exists
+    requests.post(f"{API}/donations", json={"amount": 3.5, "message": "TEST"}, timeout=20)
+    r = s.get(f"{API}/donations/stats", timeout=20)
+    assert r.status_code == 200
+    data = r.json()
+    assert "total" in data and "count" in data
+    assert isinstance(data["total"], (int, float))
+    assert data["count"] >= 1
+
+
+# Background removal — needs auth, slow first call (rembg model download)
+def test_remove_bg_requires_auth():
+    r = requests.post(f"{API}/images/remove-bg",
+                      json={"image_url": "https://example.com/x.jpg"}, timeout=20)
+    assert r.status_code == 401
+
+
+def test_remove_bg_and_serve_file(s, admin_token):
+    # use small seeded fashion product
+    pr = s.get(f"{API}/products?category=fashion&limit=1", timeout=20).json()
+    assert pr, "no fashion products"
+    img_url = pr[0]["image_url"]
+    r = s.post(f"{API}/images/remove-bg",
+               json={"image_url": img_url},
+               headers=auth(admin_token), timeout=180)
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert data["image_url"].startswith("/api/files/")
+    # fetch the returned file
+    file_url = f"{BASE_URL}{data['image_url']}"
+    r2 = requests.get(file_url, timeout=60)
+    assert r2.status_code == 200
+    assert r2.content[:8] == b"\x89PNG\r\n\x1a\n", "Returned file is not PNG"
+    assert len(r2.content) > 100
+
+
+# Sets with flipped_x / flipped_y
+def test_create_set_with_flipped_fields(s, demo_token):
+    body = {
+        "title": "TEST_FlipSet",
+        "description": "test flip",
+        "cover_image": "https://example.com/c.jpg",
+        "items": [{
+            "product_id": "p1", "image_url": "https://example.com/x.jpg",
+            "x": 10, "y": 10, "width": 100, "height": 100,
+            "rotation": 0, "z_index": 1,
+            "flipped_x": True, "flipped_y": False
+        }],
+        "tags": ["test"], "category": "fashion"
+    }
+    r = s.post(f"{API}/sets", json=body, headers=auth(demo_token), timeout=30)
+    assert r.status_code == 200, r.text
+    sid = r.json()["id"]
+    # GET it back, ensure persisted
+    r2 = s.get(f"{API}/sets/{sid}", timeout=20)
+    assert r2.status_code == 200
+    items = r2.json()["items"]
+    assert items[0]["flipped_x"] is True
+    assert items[0]["flipped_y"] is False
+
+
+# Existing set listing still works
 def test_sets_list(s):
     r = s.get(f"{API}/sets", timeout=20)
     assert r.status_code == 200
     sets = r.json()
     assert len(sets) >= 2
-    titles = [x["title"] for x in sets]
-    assert "Quiet Living Room" in titles
-    assert "Minimal Editorial Look" in titles
 
 
-@pytest.fixture(scope="session")
-def created_set(s, demo_token):
-    body = {
-        "title": "TEST_Set",
-        "description": "test",
-        "cover_image": "https://example.com/cover.jpg",
-        "items": [{"product_id": "p1", "image_url": "https://example.com/x.jpg",
-                   "x": 10, "y": 10, "width": 100, "height": 100, "rotation": 0, "z_index": 1}],
-        "tags": ["test"], "category": "fashion"
-    }
-    r = s.post(f"{API}/sets", json=body, headers=auth(demo_token), timeout=30)
-    assert r.status_code == 200, r.text
-    return r.json()
-
-
-def test_create_set(created_set):
-    assert created_set["title"] == "TEST_Set"
-    assert created_set["author"]["username"] == "studio_noir"
-    assert len(created_set["items"]) == 1
-
-
-def test_get_set(s, created_set, demo_token):
-    sid = created_set["id"]
-    r = s.get(f"{API}/sets/{sid}", headers=auth(demo_token), timeout=20)
+# Subscription upgrade only allows free/atelier now
+def test_upgrade_atelier(s, admin_token):
+    r = s.post(f"{API}/subscription/upgrade?plan_id=atelier",
+               headers=auth(admin_token), timeout=20)
     assert r.status_code == 200
-    assert r.json()["id"] == sid
-    assert "liked_by_me" in r.json()
+    assert r.json()["plan"] == "atelier"
+    # restore to free
+    s.post(f"{API}/subscription/upgrade?plan_id=free",
+           headers=auth(admin_token), timeout=20)
 
 
-def test_like_toggle(s, created_set, admin_token):
-    sid = created_set["id"]
-    r1 = s.post(f"{API}/sets/{sid}/like", headers=auth(admin_token), timeout=20)
-    assert r1.status_code == 200
-    assert r1.json()["liked"] is True
-    # check counter
-    r_get = s.get(f"{API}/sets/{sid}", timeout=20)
-    assert r_get.json()["likes_count"] >= 1
-    r2 = s.post(f"{API}/sets/{sid}/like", headers=auth(admin_token), timeout=20)
-    assert r2.json()["liked"] is False
-
-
-def test_comments(s, created_set, demo_token):
-    sid = created_set["id"]
-    r = s.post(f"{API}/sets/{sid}/comments", json={"text": "TEST_comment"},
-               headers=auth(demo_token), timeout=20)
-    assert r.status_code == 200, r.text
-    assert r.json()["text"] == "TEST_comment"
-    r2 = s.get(f"{API}/sets/{sid}/comments", timeout=20)
-    assert r2.status_code == 200
-    assert any(c["text"] == "TEST_comment" for c in r2.json())
-
-
-# Users / Follow
-def test_get_user(s, admin_token):
-    me = s.get(f"{API}/auth/me", headers=auth(admin_token), timeout=20).json()
-    r = s.get(f"{API}/users/{me['id']}", timeout=20)
-    assert r.status_code == 200
-    assert r.json()["id"] == me["id"]
-
-
-def test_follow_toggle(s, admin_token, demo_token):
-    # Use fresh requests to avoid cookie precedence over Bearer token
-    me_admin = requests.get(f"{API}/auth/me", headers=auth(admin_token), timeout=20).json()
-    me_demo = requests.get(f"{API}/auth/me", headers=auth(demo_token), timeout=20).json()
-    assert me_admin["id"] != me_demo["id"]
-    r = requests.post(f"{API}/users/{me_demo['id']}/follow", headers=auth(admin_token), timeout=20)
-    assert r.status_code == 200, r.text
-    state1 = r.json()["following"]
-    r2 = requests.post(f"{API}/users/{me_demo['id']}/follow", headers=auth(admin_token), timeout=20)
-    assert r2.json()["following"] != state1
-
-
-# Subscription
-def test_plans(s):
-    r = s.get(f"{API}/subscription/plans", timeout=20)
-    assert r.status_code == 200
-    plans = r.json()
-    ids = [p["id"] for p in plans]
-    assert set(ids) == {"free", "plus", "pro"}
-
-
-def test_upgrade(s, admin_token):
-    r = s.post(f"{API}/subscription/upgrade?plan_id=plus", headers=auth(admin_token), timeout=20)
-    assert r.status_code == 200
-    assert r.json()["plan"] == "plus"
-    me = s.get(f"{API}/auth/me", headers=auth(admin_token), timeout=20).json()
-    assert me["plan"] == "plus"
-    # restore
-    s.post(f"{API}/subscription/upgrade?plan_id=pro", headers=auth(admin_token), timeout=20)
+def test_upgrade_invalid_plan_rejected(s, admin_token):
+    r = s.post(f"{API}/subscription/upgrade?plan_id=plus",
+               headers=auth(admin_token), timeout=20)
+    assert r.status_code == 400

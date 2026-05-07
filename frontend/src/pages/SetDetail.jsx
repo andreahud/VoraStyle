@@ -46,7 +46,10 @@ export default function SetDetail() {
       </Link>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
         <div className="md:col-span-2 border border-[#E5E5E5] bg-white relative" style={{ aspectRatio: "1 / 1" }} data-testid="set-canvas-view">
-          {set.items.map((it, i) => (
+          {set.items.map((it, i) => {
+            const sx = it.flipped_x ? -1 : 1;
+            const sy = it.flipped_y ? -1 : 1;
+            return (
             <img
               key={i}
               src={resolveImageUrl(it.image_url)}
@@ -57,11 +60,11 @@ export default function SetDetail() {
                 top: `${(it.y / 800) * 100}%`,
                 width: `${(it.width / 800) * 100}%`,
                 height: `${(it.height / 800) * 100}%`,
-                transform: `rotate(${it.rotation}deg)`,
+                transform: `rotate(${it.rotation}deg) scale(${sx}, ${sy})`,
                 zIndex: it.z_index,
               }}
             />
-          ))}
+          );})}
         </div>
 
         <div>

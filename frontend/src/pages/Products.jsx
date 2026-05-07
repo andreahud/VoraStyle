@@ -1,0 +1,160 @@
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import api, { resolveImageUrl } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Search, Link2, Plus, Upload } from "lucide-react";
+import { toast } from "sonner";
+
+const CATS = ["all", "fashion", "interior"];
+
+export default function Products() {
+  const nav = useNavigate();
+  const { user } = useAuth();
+  const [products, setProducts] = useState([]);
+  const [q, setQ] = useState("");
+  const [cat, setCat] = useState("all");
+  const [clipUrl, setClipUrl] = useState("");
+  const [clipping, setClipping] = useState(false);
+
+  const load = async () => {
+    const params = new URLSearchParams();
+    if (q) params.set("q", q);
+    if (cat !== "all") params.set("category", cat);
+    params.set("limit", "100");
+    const { data } = await api.get(`/products?${params.toString()}`);
+    setProducts(data);
+  };
+
+  useEffect(() => { const t = setTimeout(load, 200); return () => clearTimeout(t); /* eslint-disable-line */ }, [q, cat]);
+
+  const clip = async () => {
+    if (!user) { toast.error("Login to clip products"); return nav("/login"); }
+    if (!clipUrl) return;
+    setClipping(true);
+    try {
+      const { data } = await api.post("/products/clip", { url: clipUrl });
+      toast.success(`Clipped: ${data.title}`);
+      setClipUrl("");
+      load();
+    } catch {
+      toast.error("Could not extract product from that URL");
+    } finally { setClipping(false); }
+  };
+
+  const onUpload = async (file) => {
+    if (!user) { toast.error("Login to upload"); return nav("/login"); }
+    if (!file) return;
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("title", file.name.replace(/\.[^.]+$/, ""));
+    fd.append("category", cat === "all" ? "fashion" : cat);
+    try {
+      await api.post("/products/upload", fd, { headers: { "Content-Type": "multipart/form-data" } });
+      toast.success("Uploaded");
+      load();
+    } catch {
+      toast.error("Upload failed");
+    }
+  };
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-8 py-12">
+      <div className="border-b border-[#E5E5E5] pb-8 mb-8">
+        <div className="flex items-end justify-between flex-wrap gap-4">
+          <div>
+            <div className="font-mono text-xs uppercase tracking-[0.3em] text-[#E03C31] mb-3">⌗ Library</div>
+            <h1 className="font-heading text-5xl sm:text-6xl tracking-tight">Products</h1>
+            <p className="font-body text-[#595959] mt-3 max-w-xl">Every product clipped by the community. Use them in your sets.</p>
+          </div>
+          <Button data-testid="products-create-set" onClick={() => nav("/editor")} className="rounded-none bg-[#E03C31] hover:bg-[#C02F25] text-white px-6 py-6">
+            <Plus className="w-4 h-4 mr-2" /> Create a Set
+          </Button>
+        </div>
+
+        <div className="mt-8 flex flex-col lg:flex-row gap-4 lg:items-center lg:justify-between">
+          <div className="flex gap-2 flex-wrap">
+            {CATS.map((c) => (
+              <button
+                key={c}
+                data-testid={`products-filter-${c}`}
+                onClick={() => setCat(c)}
+                className={`px-4 py-2 font-mono text-[10px] uppercase tracking-widest border ${cat === c ? "bg-[#1A1A1A] text-white border-[#1A1A1A]" : "bg-white text-[#1A1A1A] border-[#E5E5E5] hover:border-[#1A1A1A]"}`}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+          <div className="flex gap-3 flex-wrap items-center">
+            <div className="relative flex-1 min-w-[220px]">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#595959]" />
+              <Input
+                data-testid="products-search"
+                placeholder="Search products"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                className="rounded-none border-[#E5E5E5] focus-visible:ring-0 focus-visible:border-[#1A1A1A] pl-10 py-5"
+              />
+            </div>
+            <Dialog>
+              <DialogTrigger asChild>
+                <Button data-testid="products-clip-btn" variant="outline" className="rounded-none border-[#1A1A1A] text-xs font-mono uppercase tracking-widest py-5 px-4">
+                  <Link2 className="w-3.5 h-3.5 mr-2" /> Clip URL
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="rounded-none border-[#E5E5E5]">
+                <DialogHeader>
+                  <DialogTitle className="font-heading text-2xl">Clip from any URL</DialogTitle>
+                </DialogHeader>
+                <div className="space-y-3">
+                  <Input
+                    data-testid="products-clip-input"
+                    placeholder="https://shop.example.com/product/..."
+                    value={clipUrl}
+                    onChange={(e) => setClipUrl(e.target.value)}
+                    className="rounded-none border-[#E5E5E5] focus-visible:ring-0"
+                  />
+                  <Button data-testid="products-clip-submit" onClick={clip} disabled={clipping} className="rounded-none w-full bg-[#1A1A1A]">
+                    {clipping ? "Clipping…" : "Clip product"}
+                  </Button>
+                  <p className="text-xs font-mono text-[#595959]">We extract the product image, title, brand and price from the page.</p>
+                </div>
+              </DialogContent>
+            </Dialog>
+            <label className="cursor-pointer">
+              <input data-testid="products-upload" type="file" accept="image/*" className="hidden" onChange={(e) => onUpload(e.target.files[0])} />
+              <span className="inline-flex items-center px-4 py-2.5 border border-[#1A1A1A] text-xs font-mono uppercase tracking-widest hover:bg-[#F5F5F3]">
+                <Upload className="w-3.5 h-3.5 mr-2" /> Upload
+              </span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      {products.length === 0 ? (
+        <div className="font-body text-[#595959] py-20 text-center" data-testid="products-empty">No products found.</div>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+          {products.map((p) => (
+            <div key={p.id} data-testid={`product-tile-${p.id}`} className="group border border-[#E5E5E5] bg-white">
+              <div className="aspect-square bg-[#F5F5F3] overflow-hidden">
+                <img src={resolveImageUrl(p.image_url)} alt={p.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+              </div>
+              <div className="p-3">
+                <div className="text-sm font-body truncate">{p.title}</div>
+                <div className="text-[10px] font-mono uppercase tracking-widest text-[#595959] truncate mt-1">
+                  {p.brand} {p.price && `· ${p.price}`}
+                </div>
+                <Button data-testid={`product-use-${p.id}`} onClick={() => nav("/editor")} className="rounded-none w-full mt-3 bg-[#1A1A1A] hover:bg-[#333] text-white text-[10px] font-mono uppercase tracking-widest py-3">
+                  <Plus className="w-3 h-3 mr-1.5" /> Use in a Set
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
