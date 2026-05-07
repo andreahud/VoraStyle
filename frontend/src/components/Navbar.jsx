@@ -31,7 +31,7 @@ export default function Navbar() {
           {navItem("/", "Home", "nav-home")}
           {navItem("/discover", "Sets", "nav-discover")}
           {navItem("/editor", "Create", "nav-create-link")}
-          {navItem("/products", "Shop", "nav-products")}
+          {navItem("/products", "The Clipper", "nav-products")}
         </div>
         <div className="md:hidden" />
 

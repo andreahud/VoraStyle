@@ -7,15 +7,13 @@ import { Plus, Sparkles, Search, ArrowRight } from "lucide-react";
 const CATS = ["all", "fashion", "interior"];
 
 /* Curated hero example: a hand-picked Black · White · Red collage that bridges
-   fashion + interior. No random items, fixed clean layout, drag to rearrange. */
+   fashion + interior. 5 items in a tidy 3+2 grid — no overlaps. */
 const CURATED_BWR = [
-  // Fashion + interior, all in the Black · White · Red palette
-  { src: "https://images.unsplash.com/photo-1771591393474-1c32da40db7d?w=600&auto=format", x: 36,  y: 52,  w: 168, h: 220, label: "B/W · Editorial" },
-  { src: "https://images.unsplash.com/photo-1547587091-f883cf8f0c12?w=600&auto=format", x: 232, y: 70,  w: 180, h: 180, label: "Eames Chair" },
-  { src: "https://images.unsplash.com/photo-1493663284031-b7e3aefcae8e?w=600&auto=format", x: 444, y: 40,  w: 120, h: 150, label: "Ceramic Vase" },
-  { src: "https://images.unsplash.com/photo-1543163521-1bf539c55dd2?w=600&auto=format", x: 80,  y: 296, w: 150, h: 110, label: "Red Heel" },
-  { src: "https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?w=600&auto=format", x: 256, y: 270, w: 170, h: 140, label: "Velvet Armchair" },
-  { src: "https://images.unsplash.com/photo-1547891654-e66ed7ebb968?w=600&auto=format", x: 460, y: 220, w: 130, h: 180, label: "Abstract Print" },
+  { src: "https://images.unsplash.com/photo-1771591393474-1c32da40db7d?w=600&auto=format", x: 24,  y: 30,  w: 170, h: 200, label: "B/W · Editorial",  fit: "cover",   bg: "#F5F5F3" },
+  { src: "https://images.unsplash.com/photo-1547587091-f883cf8f0c12?w=600&auto=format", x: 232, y: 38,  w: 168, h: 168, label: "Eames Chair",     fit: "contain", bg: "#FFFFFF" },
+  { src: "https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?w=600&auto=format", x: 436, y: 30,  w: 170, h: 200, label: "Velvet Armchair", fit: "contain", bg: "#FFFFFF" },
+  { src: "https://images.unsplash.com/photo-1572635196237-14b3f281503f?w=600&auto=format", x: 132, y: 240, w: 170, h: 170, label: "Black Sunglasses",  fit: "contain", bg: "#FFFFFF" },
+  { src: "https://images.unsplash.com/photo-1493663284031-b7e3aefcae8e?w=600&auto=format", x: 340, y: 240, w: 170, h: 170, label: "Ceramic Vase",   fit: "contain", bg: "#FFFFFF" },
 ];
 
 function HeroCollage() {
@@ -50,7 +48,7 @@ function HeroCollage() {
           <span className="w-2 h-2 bg-[#1A1A1A]"></span> Black
           <span className="w-2 h-2 bg-white border border-[#1A1A1A] ml-2"></span> White
           <span className="w-2 h-2 bg-[#E03C31] ml-2"></span> Red
-          <span className="text-[#595959] ml-3">— a curated example set</span>
+          <span className="text-[#595959] ml-3">— curated example</span>
         </div>
         <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#E03C31]">● live · drag</div>
       </div>
@@ -59,48 +57,63 @@ function HeroCollage() {
         ref={ref}
         className="relative w-full h-[440px] bg-white border border-[#1A1A1A] overflow-hidden select-none"
       >
-        {/* Vertical hairline = editorial grid feel */}
-        <div className="absolute top-0 bottom-0 left-1/3 w-px bg-[#1A1A1A]/8 pointer-events-none" />
-        <div className="absolute top-0 bottom-0 left-2/3 w-px bg-[#1A1A1A]/8 pointer-events-none" />
+        {/* Vertical hairlines for editorial grid */}
+        <div className="absolute top-0 bottom-0 left-1/3 w-px bg-[#1A1A1A]/[0.06] pointer-events-none" />
+        <div className="absolute top-0 bottom-0 left-2/3 w-px bg-[#1A1A1A]/[0.06] pointer-events-none" />
+
         {items.map((it) => (
           <div
             key={it.id}
             data-testid={`hero-item-${it.id}`}
             onMouseDown={(e) => onDown(e, it.id)}
             className="absolute cursor-grab active:cursor-grabbing"
-            style={{ left: it.x, top: it.y, width: it.w, height: it.h, zIndex: it.z }}
+            style={{
+              left: it.x, top: it.y, width: it.w, height: it.h, zIndex: it.z,
+              background: it.bg,
+              boxShadow: "0 1px 8px rgba(0,0,0,0.05)",
+            }}
           >
             <img
               src={it.src}
               alt={it.label}
               draggable={false}
               onError={(e) => {
-                const fb = it.label?.toLowerCase().includes("red") ? "#E03C31" : it.label?.toLowerCase().includes("black") || it.label?.toLowerCase().includes("editorial") || it.label?.toLowerCase().includes("print") ? "#1A1A1A" : "#F5F5F3";
+                const tone = (it.label || "").toLowerCase();
+                const fb = tone.includes("velvet") || tone.includes("red") ? "#E03C31"
+                  : (tone.includes("editorial") || tone.includes("print")) ? "#1A1A1A"
+                  : "#F5F5F3";
                 const txt = fb === "#F5F5F3" ? "#1A1A1A" : "#FFFFFF";
                 e.currentTarget.style.display = "none";
-                if (e.currentTarget.parentElement) {
-                  e.currentTarget.parentElement.style.background = fb;
-                  e.currentTarget.parentElement.style.color = txt;
-                  e.currentTarget.parentElement.style.fontFamily = "'JetBrains Mono', monospace";
-                  e.currentTarget.parentElement.style.fontSize = "10px";
-                  e.currentTarget.parentElement.style.letterSpacing = "0.2em";
-                  e.currentTarget.parentElement.style.textTransform = "uppercase";
-                  e.currentTarget.parentElement.style.display = "flex";
-                  e.currentTarget.parentElement.style.alignItems = "center";
-                  e.currentTarget.parentElement.style.justifyContent = "center";
-                  e.currentTarget.parentElement.style.textAlign = "center";
-                  e.currentTarget.parentElement.style.padding = "12px";
-                  e.currentTarget.parentElement.textContent = it.label;
+                const parent = e.currentTarget.parentElement;
+                if (parent) {
+                  Object.assign(parent.style, {
+                    background: fb, color: txt,
+                    fontFamily: "'JetBrains Mono', monospace",
+                    fontSize: "10px", letterSpacing: "0.2em",
+                    textTransform: "uppercase",
+                    display: "flex", alignItems: "center", justifyContent: "center",
+                    textAlign: "center", padding: "12px",
+                  });
+                  parent.textContent = it.label;
                 }
               }}
-              className="w-full h-full object-cover pointer-events-none"
+              className="w-full h-full pointer-events-none"
+              style={{ objectFit: it.fit }}
             />
           </div>
         ))}
-        {/* Set credit */}
-        <div className="absolute bottom-3 left-3 font-heading text-[15px] leading-tight">
-          <div>"Black · White · Red"</div>
-          <div className="font-mono text-[9px] uppercase tracking-[0.25em] text-[#595959] mt-0.5">By @vorastyle_studio · 1,284 ♥</div>
+      </div>
+
+      {/* Caption — outside the canvas so it never overlaps items */}
+      <div className="mt-4 flex items-end justify-between gap-4">
+        <div>
+          <div className="font-heading text-[18px] leading-tight">"Black · White · Red"</div>
+          <div className="font-mono text-[9px] uppercase tracking-[0.25em] text-[#595959] mt-1">
+            Fashion + Interior · 5 items · By @vorastyle_studio
+          </div>
+        </div>
+        <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959] text-right">
+          ♥ 1,284 · 84 saves
         </div>
       </div>
     </div>
@@ -256,8 +269,8 @@ export default function Landing() {
           <div className="flex gap-6 font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">
             <Link to="/discover">Sets</Link>
             <Link to="/editor">Create</Link>
-            <Link to="/products">Shop</Link>
-            <Link to="/clipper">Clipper</Link>
+            <Link to="/products">The Clipper</Link>
+            <Link to="/clipper">Extension</Link>
             <Link to="/support">Tip</Link>
           </div>
           <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">
