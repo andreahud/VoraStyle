@@ -266,22 +266,6 @@ export default function Landing() {
         </div>
       </section>
 
-      <footer className="bg-white border-t border-[#EFEFEF]">
-        <div className="max-w-[1400px] mx-auto px-6 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div className="font-heading text-xl">VoraStyle</div>
-          <div className="flex gap-6 font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">
-            <Link to="/discover">Sets</Link>
-            <Link to="/editor">Create</Link>
-            <Link to="/products">The Clipper</Link>
-            <Link to="/clipper">Extension</Link>
-            <Link to="/support">Tip</Link>
-            <Link to="/contact">Contact</Link>
-          </div>
-          <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">
-            © 2026 · Style + Space
-          </div>
-        </div>
-      </footer>
     </div>
   );
 }

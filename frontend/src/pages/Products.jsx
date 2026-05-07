@@ -16,6 +16,7 @@ export default function Products() {
   const [products, setProducts] = useState([]);
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("all");
+  const [scope, setScope] = useState("all"); // "all" | "mine"
   const [clipUrl, setClipUrl] = useState("");
   const [clipping, setClipping] = useState(false);
 
@@ -23,12 +24,13 @@ export default function Products() {
     const params = new URLSearchParams();
     if (q) params.set("q", q);
     if (cat !== "all") params.set("category", cat);
-    params.set("limit", "100");
+    if (scope === "mine" && user) params.set("mine", "true");
+    params.set("limit", "200");
     const { data } = await api.get(`/products?${params.toString()}`);
     setProducts(data);
   };
 
-  useEffect(() => { const t = setTimeout(load, 200); return () => clearTimeout(t); /* eslint-disable-line */ }, [q, cat]);
+  useEffect(() => { const t = setTimeout(load, 200); return () => clearTimeout(t); /* eslint-disable-line */ }, [q, cat, scope, user]);
 
   const clip = async () => {
     if (!user) { toast.error("Login to clip products"); return nav("/login"); }
@@ -38,9 +40,12 @@ export default function Products() {
       const { data } = await api.post("/products/clip", { url: clipUrl });
       toast.success(`Clipped: ${data.title}`);
       setClipUrl("");
+      // Switch to "Mine" so the user immediately sees what they just clipped
+      setScope("mine");
       load();
-    } catch {
-      toast.error("Could not extract product from that URL");
+    } catch (e) {
+      const msg = e?.response?.data?.detail || "Could not extract product from that URL";
+      toast.error(msg);
     } finally { setClipping(false); }
   };
 
@@ -54,6 +59,7 @@ export default function Products() {
     try {
       await api.post("/products/upload", fd, { headers: { "Content-Type": "multipart/form-data" } });
       toast.success("Uploaded");
+      setScope("mine");
       load();
     } catch {
       toast.error("Upload failed");
@@ -94,7 +100,26 @@ export default function Products() {
         </div>
 
         <div className="mt-8 flex flex-col lg:flex-row gap-4 lg:items-center lg:justify-between">
-          <div className="flex gap-2 flex-wrap">
+          <div className="flex gap-2 flex-wrap items-center">
+            {/* Scope toggle: All vs Mine */}
+            {user && (
+              <div className="flex border border-[#E5E5E5] mr-2" data-testid="products-scope-toggle">
+                <button
+                  data-testid="products-scope-all"
+                  onClick={() => setScope("all")}
+                  className={`px-3 py-2 font-mono text-[10px] uppercase tracking-widest border-r border-[#E5E5E5] ${scope === "all" ? "bg-[#1A1A1A] text-white" : "bg-white text-[#1A1A1A] hover:bg-[#F5F5F3]"}`}
+                >
+                  Everyone
+                </button>
+                <button
+                  data-testid="products-scope-mine"
+                  onClick={() => setScope("mine")}
+                  className={`px-3 py-2 font-mono text-[10px] uppercase tracking-widest ${scope === "mine" ? "bg-[#E03C31] text-white" : "bg-white text-[#1A1A1A] hover:bg-[#F5F5F3]"}`}
+                >
+                  My Library
+                </button>
+              </div>
+            )}
             {CATS.map((c) => (
               <button
                 key={c}
@@ -153,7 +178,11 @@ export default function Products() {
       </div>
 
       {products.length === 0 ? (
-        <div className="font-body text-[#595959] py-20 text-center" data-testid="products-empty">No products found.</div>
+        <div className="font-body text-[#595959] py-20 text-center" data-testid="products-empty">
+          {scope === "mine"
+            ? "Your library is empty. Use the Clip URL button or the browser extension to add items."
+            : "No products found."}
+        </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
           {products.map((p) => (

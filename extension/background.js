@@ -6,7 +6,7 @@
  *  - Show desktop notification on success/failure
  */
 
-const DEFAULT_API = "https://curate-collective.preview.emergentagent.com";
+const DEFAULT_API = "https://vorastyle.com";
 
 async function getConfig() {
   const { vs_api, vs_token } = await chrome.storage.local.get(["vs_api", "vs_token"]);

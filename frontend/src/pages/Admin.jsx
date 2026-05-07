@@ -2,9 +2,8 @@ import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import api, { formatApiError, resolveImageUrl } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
-import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { Users, Layers, Package, Heart, Trash2, Shield, Star } from "lucide-react";
+import { Trash2, Shield, Star } from "lucide-react";
 
 const SectionLabel = ({ children }) => (
   <div className="font-mono text-[11px] uppercase tracking-[0.3em] text-[#E03C31] mb-3">{children}</div>
@@ -27,6 +26,7 @@ export default function Admin() {
   const [users, setUsers] = useState([]);
   const [sets, setSets] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [selectedIds, setSelectedIds] = useState(new Set());
 
   const loadAll = async () => {
     try {
@@ -36,6 +36,7 @@ export default function Admin() {
         api.get("/admin/sets?limit=300"),
       ]);
       setStats(s.data); setUsers(u.data); setSets(st.data);
+      setSelectedIds(new Set());
     } catch (e) {
       toast.error(formatApiError(e));
     }
@@ -54,7 +55,7 @@ export default function Admin() {
           <Shield className="w-8 h-8 text-[#E03C31] mx-auto" />
           <h2 className="font-heading text-3xl mt-4">Admin only</h2>
           <p className="font-body text-sm text-[#595959] mt-3">
-            You're signed in as <strong>@{user.username}</strong> but this page is for admins only. Ask an admin to promote your account, or set <code className="font-mono text-[12px] bg-[#F5F5F3] px-1">OWNER_EMAIL</code> on the server.
+            You're signed in as <strong>@{user.username}</strong> but this page is for admins only.
           </p>
         </div>
       </div>
@@ -81,6 +82,33 @@ export default function Admin() {
     } catch (e) { toast.error(formatApiError(e)); }
     finally { setBusy(false); }
   };
+
+  const bulkDelete = async () => {
+    const ids = Array.from(selectedIds).filter(id => id !== user.id);
+    if (ids.length === 0) { toast.error("Select at least one user"); return; }
+    if (!window.confirm(`Delete ${ids.length} user${ids.length === 1 ? "" : "s"} and all their content? This cannot be undone.`)) return;
+    setBusy(true);
+    try {
+      const { data } = await api.post(`/admin/users/bulk-delete`, { user_ids: ids });
+      toast.success(`Deleted ${data.deleted} user${data.deleted === 1 ? "" : "s"}`);
+      await loadAll();
+    } catch (e) { toast.error(formatApiError(e)); }
+    finally { setBusy(false); }
+  };
+
+  const toggleSelect = (id) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const selectAllVisible = () => {
+    const eligible = users.filter(u => u.id !== user.id).map(u => u.id);
+    setSelectedIds(new Set(eligible));
+  };
+  const clearSelection = () => setSelectedIds(new Set());
 
   const deleteSet = async (id, title) => {
     if (!window.confirm(`Delete the set "${title}"?`)) return;
@@ -113,6 +141,8 @@ export default function Admin() {
       {label}
     </button>
   );
+
+  const roleBadgeColor = (r) => r === "admin" ? "text-[#E03C31]" : r === "curator" ? "text-[#1A1A1A]" : "text-[#595959]";
 
   return (
     <div className="bg-[#FAFAFA] min-h-screen">
@@ -149,28 +179,90 @@ export default function Admin() {
 
         {tab === "users" && (
           <div data-testid="admin-users" className="bg-white border border-[#EFEFEF]">
-            <div className="grid grid-cols-[1fr_1fr_120px_120px_120px_180px] gap-4 px-5 py-3 border-b border-[#EFEFEF] font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">
-              <div>Username</div><div>Email</div><div>Role</div><div>Plan</div><div>Sets</div><div>Actions</div>
-            </div>
-            {users.map((u) => (
-              <div key={u.id} className="grid grid-cols-[1fr_1fr_120px_120px_120px_180px] gap-4 px-5 py-3 border-b border-[#EFEFEF] items-center text-sm">
-                <div className="font-body truncate">@{u.username}</div>
-                <div className="font-mono text-[11px] truncate">{u.email}</div>
-                <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#E03C31]">{u.role}</div>
-                <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">{u.plan}</div>
-                <div className="font-body">{u.sets_count}</div>
-                <div className="flex gap-2">
-                  {u.role !== "admin" ? (
-                    <button data-testid={`promote-${u.id}`} disabled={busy} onClick={() => setRole(u.id, "admin")} className="px-2 py-1 border border-[#1A1A1A] text-[10px] font-mono uppercase tracking-[0.2em] hover:bg-[#1A1A1A] hover:text-white">Promote</button>
-                  ) : (
-                    <button data-testid={`demote-${u.id}`} disabled={busy || u.id === user.id} onClick={() => setRole(u.id, "user")} className="px-2 py-1 border border-[#E5E5E5] text-[10px] font-mono uppercase tracking-[0.2em] text-[#595959] disabled:opacity-50">Demote</button>
-                  )}
-                  <button data-testid={`del-user-${u.id}`} disabled={busy || u.id === user.id} onClick={() => deleteUser(u.id, u.username)} className="px-2 py-1 border border-[#E03C31] text-[#E03C31] text-[10px] font-mono uppercase tracking-[0.2em] hover:bg-[#E03C31] hover:text-white disabled:opacity-50 inline-flex items-center gap-1">
-                    <Trash2 className="w-3 h-3" /> Delete
-                  </button>
-                </div>
+            {/* Bulk actions toolbar */}
+            <div className="flex items-center justify-between gap-3 px-5 py-3 border-b border-[#EFEFEF] bg-[#FAFAFA] flex-wrap">
+              <div className="flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">
+                <button data-testid="admin-users-select-all" onClick={selectAllVisible} className="hover:text-[#1A1A1A]">Select all</button>
+                <span>·</span>
+                <button data-testid="admin-users-clear" onClick={clearSelection} className="hover:text-[#1A1A1A]">Clear</button>
+                <span className="ml-2 text-[#1A1A1A]">{selectedIds.size} selected</span>
               </div>
-            ))}
+              <button
+                data-testid="admin-users-bulk-delete"
+                disabled={busy || selectedIds.size === 0}
+                onClick={bulkDelete}
+                className="px-3 py-1.5 border border-[#E03C31] text-[#E03C31] text-[10px] font-mono uppercase tracking-[0.2em] hover:bg-[#E03C31] hover:text-white disabled:opacity-40 inline-flex items-center gap-1"
+              >
+                <Trash2 className="w-3 h-3" /> Delete selected
+              </button>
+            </div>
+
+            <div className="grid grid-cols-[40px_1fr_1.2fr_110px_90px_80px_220px] gap-3 px-5 py-3 border-b border-[#EFEFEF] font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">
+              <div></div><div>Username</div><div>Email</div><div>Role</div><div>Plan</div><div>Sets</div><div>Actions</div>
+            </div>
+            {users.map((u) => {
+              const isSelf = u.id === user.id;
+              return (
+                <div key={u.id} className="grid grid-cols-[40px_1fr_1.2fr_110px_90px_80px_220px] gap-3 px-5 py-3 border-b border-[#EFEFEF] items-center text-sm">
+                  <div>
+                    <input
+                      type="checkbox"
+                      data-testid={`admin-user-checkbox-${u.id}`}
+                      disabled={isSelf}
+                      checked={selectedIds.has(u.id)}
+                      onChange={() => toggleSelect(u.id)}
+                      className="w-4 h-4 accent-[#E03C31] disabled:opacity-30"
+                      aria-label={`Select ${u.username}`}
+                    />
+                  </div>
+                  <div className="font-body truncate">@{u.username}{isSelf && <span className="ml-2 font-mono text-[9px] uppercase tracking-[0.2em] text-[#E03C31]">(you)</span>}</div>
+                  <div className="font-mono text-[11px] truncate">{u.email}</div>
+                  <div className={`font-mono text-[10px] uppercase tracking-[0.2em] ${roleBadgeColor(u.role)}`}>{u.role || "user"}</div>
+                  <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">{u.plan}</div>
+                  <div className="font-body">{u.sets_count}</div>
+                  <div className="flex gap-1.5 flex-wrap">
+                    {u.role !== "curator" && (
+                      <button
+                        data-testid={`make-curator-${u.id}`}
+                        disabled={busy}
+                        onClick={() => setRole(u.id, "curator")}
+                        className="px-2 py-1 border border-[#1A1A1A] text-[10px] font-mono uppercase tracking-[0.2em] hover:bg-[#1A1A1A] hover:text-white"
+                      >
+                        Curator
+                      </button>
+                    )}
+                    {u.role !== "admin" && (
+                      <button
+                        data-testid={`make-admin-${u.id}`}
+                        disabled={busy}
+                        onClick={() => setRole(u.id, "admin")}
+                        className="px-2 py-1 border border-[#E03C31] text-[#E03C31] text-[10px] font-mono uppercase tracking-[0.2em] hover:bg-[#E03C31] hover:text-white"
+                      >
+                        Admin
+                      </button>
+                    )}
+                    {(u.role === "admin" || u.role === "curator") && (
+                      <button
+                        data-testid={`demote-${u.id}`}
+                        disabled={busy || isSelf}
+                        onClick={() => setRole(u.id, "user")}
+                        className="px-2 py-1 border border-[#E5E5E5] text-[10px] font-mono uppercase tracking-[0.2em] text-[#595959] disabled:opacity-50"
+                      >
+                        Demote
+                      </button>
+                    )}
+                    <button
+                      data-testid={`del-user-${u.id}`}
+                      disabled={busy || isSelf}
+                      onClick={() => deleteUser(u.id, u.username)}
+                      className="px-2 py-1 border border-[#E03C31] text-[#E03C31] text-[10px] font-mono uppercase tracking-[0.2em] hover:bg-[#E03C31] hover:text-white disabled:opacity-50 inline-flex items-center gap-1"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
             {users.length === 0 && <div className="px-5 py-8 text-center font-body text-[#595959]">No users.</div>}
           </div>
         )}

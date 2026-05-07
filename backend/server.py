@@ -298,7 +298,9 @@ async def me(user: dict = Depends(get_current_user)):
 
 # ---------- Products ----------
 @api_router.get("/products")
-async def list_products(q: Optional[str] = None, category: Optional[str] = None, limit: int = 60):
+async def list_products(q: Optional[str] = None, category: Optional[str] = None,
+                        limit: int = 60, mine: bool = False,
+                        user: Optional[dict] = Depends(get_optional_user)):
     query = {}
     if q:
         query["$or"] = [
@@ -307,6 +309,10 @@ async def list_products(q: Optional[str] = None, category: Optional[str] = None,
         ]
     if category and category != "all":
         query["category"] = category
+    if mine:
+        if not user:
+            raise HTTPException(status_code=401, detail="Sign in to view your library")
+        query["added_by"] = user["id"]
     items = await db.products.find(query, {"_id": 0}).sort("created_at", -1).limit(limit).to_list(limit)
     return items
 
@@ -331,43 +337,139 @@ async def create_product(body: ProductIn, user: dict = Depends(get_current_user)
 
 @api_router.post("/products/clip")
 async def clip_url(body: ClipUrlIn, user: dict = Depends(get_current_user)):
-    """Simple web clipper: extracts og:image, og:title, og:price from any URL."""
+    """Server-side web clipper. Extracts product image, title, brand and price
+    from any retailer URL using a layered strategy: og: tags → twitter: tags
+    → JSON-LD Product schema → largest reasonable <img> on the page.
+    Spoofs a real Chrome User-Agent + Accept-Language so retailers like
+    Talbots, Nordstrom, etc. don't return a bot wall."""
+    headers = {
+        "User-Agent": (
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/121.0.0.0 Safari/537.36"
+        ),
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9",
+        "Cache-Control": "no-cache",
+    }
     try:
-        r = requests.get(body.url, timeout=15,
-                         headers={"User-Agent": "Mozilla/5.0 (Moodly Clipper)"})
+        r = requests.get(body.url, timeout=20, headers=headers, allow_redirects=True)
+        if r.status_code >= 400:
+            raise HTTPException(status_code=400, detail=f"Retailer returned HTTP {r.status_code}")
         html = r.text
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Failed to fetch URL: {e}")
 
-    import re
+    import re, json as _json
+    from urllib.parse import urljoin
+
     def og(prop):
         m = re.search(rf'<meta[^>]*property=["\']{prop}["\'][^>]*content=["\']([^"\']+)["\']', html, re.I)
         if m:
             return m.group(1)
         m = re.search(rf'<meta[^>]*content=["\']([^"\']+)["\'][^>]*property=["\']{prop}["\']', html, re.I)
+        if m:
+            return m.group(1)
+        m = re.search(rf'<meta[^>]*name=["\']{prop}["\'][^>]*content=["\']([^"\']+)["\']', html, re.I)
         return m.group(1) if m else ""
 
-    image = og("og:image") or og("twitter:image")
-    title = og("og:title") or og("twitter:title")
+    def jsonld_product():
+        """Walk every <script type='application/ld+json'> for a Product."""
+        for raw in re.findall(r'<script[^>]*type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', html, re.I | re.S):
+            try:
+                data = _json.loads(raw.strip())
+            except Exception:
+                continue
+            candidates = data if isinstance(data, list) else [data]
+            for d in candidates:
+                if not isinstance(d, dict):
+                    continue
+                # @graph wrapper used by some CMSs
+                graph = d.get("@graph")
+                if isinstance(graph, list):
+                    candidates.extend(graph)
+                t = d.get("@type")
+                if t == "Product" or (isinstance(t, list) and "Product" in t):
+                    img = d.get("image")
+                    if isinstance(img, list) and img:
+                        img = img[0]
+                    if isinstance(img, dict):
+                        img = img.get("url") or img.get("@id")
+                    offers = d.get("offers") or {}
+                    if isinstance(offers, list):
+                        offers = offers[0] if offers else {}
+                    price = ""
+                    if isinstance(offers, dict):
+                        price = str(offers.get("price") or offers.get("priceSpecification", {}).get("price") or "")
+                    return {
+                        "image": img if isinstance(img, str) else "",
+                        "title": d.get("name") or "",
+                        "brand": (d.get("brand") or {}).get("name") if isinstance(d.get("brand"), dict) else (d.get("brand") or ""),
+                        "price": price,
+                    }
+        return {}
+
+    def biggest_img():
+        """Fallback: pick the largest <img> URL by attribute size."""
+        best_url, best_score = "", 0
+        for m in re.finditer(r'<img[^>]+>', html, re.I):
+            tag = m.group(0)
+            src = re.search(r'(?:data-src|data-zoom-image|data-large_image|src)=["\']([^"\']+)["\']', tag, re.I)
+            if not src:
+                continue
+            url = src.group(1)
+            if url.startswith("data:"):
+                continue
+            w = re.search(r'width=["\']?(\d+)', tag, re.I)
+            h = re.search(r'height=["\']?(\d+)', tag, re.I)
+            score = (int(w.group(1)) if w else 200) * (int(h.group(1)) if h else 200)
+            if score > best_score:
+                best_score = score
+                best_url = url
+        return best_url
+
+    ld = jsonld_product()
+    image = og("og:image") or og("twitter:image") or ld.get("image") or biggest_img()
+    title = og("og:title") or og("twitter:title") or ld.get("title") or ""
     if not title:
         m = re.search(r"<title>([^<]+)</title>", html, re.I)
         title = m.group(1) if m else "Untitled"
-    price = og("product:price:amount") or og("og:price:amount") or ""
-    site = og("og:site_name") or ""
+    price = (og("product:price:amount") or og("og:price:amount")
+             or ld.get("price") or "")
+    site = og("og:site_name") or ld.get("brand") or ""
 
-    if not image:
-        raise HTTPException(status_code=400, detail="No image found at this URL")
+    if image and image.startswith("//"):
+        image = "https:" + image
+    elif image and image.startswith("/"):
+        image = urljoin(body.url, image)
+
+    if not image or not image.startswith("http"):
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Couldn't extract a product image from that URL. "
+                "Some retailers (Talbots, Zara, Nordstrom, Shein…) render images via JavaScript "
+                "and block server-side scrapes. Use the VoraStyle browser extension instead — "
+                "right-click any image on the product page and choose “Clip image to VoraStyle”."
+            ),
+        )
+
+    # Best-effort category guess from URL
+    cat = "interior" if any(k in body.url.lower() for k in ["/home", "/decor", "interior", "furniture", "living"]) else "fashion"
 
     doc = {
         "id": str(uuid.uuid4()),
         "title": title.strip()[:120],
         "image_url": image,
         "source_url": body.url,
-        "price": price,
-        "brand": site,
-        "category": "fashion",
+        "price": str(price)[:32],
+        "brand": str(site)[:64],
+        "category": cat,
         "added_by": user["id"],
         "created_at": datetime.now(timezone.utc).isoformat(),
+        "via": "url-clip",
     }
     await db.products.insert_one(doc)
     doc.pop("_id", None)
@@ -739,6 +841,28 @@ async def admin_delete_user(user_id: str, admin: dict = Depends(get_admin_user))
     await db.follows.delete_many({"$or": [{"follower_id": user_id}, {"followee_id": user_id}]})
     await db.users.delete_one({"id": user_id})
     return {"ok": True}
+
+
+class BulkDeleteUsersIn(BaseModel):
+    user_ids: List[str]
+
+
+@api_router.post("/admin/users/bulk-delete")
+async def admin_bulk_delete_users(body: BulkDeleteUsersIn, admin: dict = Depends(get_admin_user)):
+    """Delete many users at once (admin can't delete themselves)."""
+    ids = [uid for uid in body.user_ids if uid and uid != admin["id"]]
+    if not ids:
+        raise HTTPException(status_code=400, detail="No valid user ids supplied")
+    # Cascade
+    await db.sets.delete_many({"author_id": {"$in": ids}})
+    await db.likes.delete_many({"user_id": {"$in": ids}})
+    await db.comments.delete_many({"user_id": {"$in": ids}})
+    await db.follows.delete_many({"$or": [
+        {"follower_id": {"$in": ids}},
+        {"followee_id": {"$in": ids}},
+    ]})
+    res = await db.users.delete_many({"id": {"$in": ids}})
+    return {"ok": True, "deleted": res.deleted_count}
 
 
 @api_router.get("/admin/sets")

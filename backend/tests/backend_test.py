@@ -273,3 +273,196 @@ def test_upgrade_invalid_plan_rejected(s, admin_token):
     r = s.post(f"{API}/subscription/upgrade?plan_id=plus",
                headers=auth(admin_token), timeout=20)
     assert r.status_code == 400
+
+
+# =====================================================================
+# Iteration 5 — mine=true, clip-url helpful error, curator role,
+# admin bulk-delete (success / self-filter / empty-list / non-admin 403)
+# =====================================================================
+
+def _register_user(prefix="temp"):
+    """Register a fresh user via a throwaway session so cookies don't leak
+    into the shared admin session (cookie auth takes priority over Bearer)."""
+    suffix = uuid.uuid4().hex[:8]
+    email = f"TEST_{prefix}_{suffix}@vorastyle.com"
+    username = f"TEST_{prefix}_{suffix}"
+    password = f"{prefix.capitalize()}@1234"
+    r = requests.post(f"{API}/auth/register",
+                      json={"email": email, "password": password, "username": username},
+                      timeout=30)
+    assert r.status_code == 200, r.text
+    data = r.json()
+    return {
+        "id": data["user"]["id"], "email": email, "password": password,
+        "token": data["token"], "username": username,
+    }
+
+
+@pytest.fixture(scope="session")
+def temp_user():
+    """Fresh non-admin user (registered via isolated session)."""
+    return _register_user("temp")
+
+
+# ---- GET /api/products?mine=true ----
+def test_products_mine_requires_auth():
+    # Use bare requests so the shared session's cookies don't auth us.
+    r = requests.get(f"{API}/products?mine=true", timeout=20)
+    assert r.status_code == 401
+
+
+def test_products_mine_only_returns_user_items(temp_user):
+    # Use isolated session — cookie auth would otherwise leak from prior tests.
+    sess = requests.Session()
+    headers = auth(temp_user["token"])
+
+    r = sess.get(f"{API}/products?mine=true", headers=headers, timeout=20)
+    assert r.status_code == 200
+    initial = r.json()
+    assert isinstance(initial, list)
+
+    payload = {
+        "image_url": "https://images.unsplash.com/photo-1503342217505-b0a15ec3261c?w=600",
+        "source_url": "https://example.com/page-mine",
+        "title": "TEST_MineItem",
+        "category": "fashion",
+    }
+    r2 = sess.post(f"{API}/products/clip-image", json=payload, headers=headers, timeout=30)
+    assert r2.status_code == 200, r2.text
+    new_id = r2.json()["id"]
+
+    r3 = sess.get(f"{API}/products?mine=true", headers=headers, timeout=20)
+    assert r3.status_code == 200
+    mine = r3.json()
+    assert any(p["id"] == new_id for p in mine), "Newly clipped item not in mine=true list"
+    for p in mine:
+        assert p.get("added_by") == temp_user["id"], \
+            f"mine=true returned item not owned by user: added_by={p.get('added_by')}"
+
+    r4 = requests.get(f"{API}/products?limit=500", timeout=30)
+    assert r4.status_code == 200
+    assert len(r4.json()) > len(mine), "mine=true returned same/more items as global"
+
+
+def test_products_global_still_mixed(s):
+    """Without mine, /api/products returns the global library sorted desc by created_at."""
+    r = s.get(f"{API}/products?limit=500", timeout=30)
+    assert r.status_code == 200
+    items = r.json()
+    assert len(items) >= 50
+    # multiple distinct added_by values (mixed users / system seed)
+    owners = {p.get("added_by") for p in items}
+    assert len(owners) >= 2, f"Expected multiple owners in global library, got {owners}"
+    # sorted desc by created_at
+    times = [p.get("created_at") for p in items if p.get("created_at")]
+    assert times == sorted(times, reverse=True), "Global products not sorted by created_at desc"
+
+
+# ---- POST /api/products/clip helpful error on JS-only retailer ----
+def test_clip_url_helpful_error_on_js_retailer(admin_s):
+    r = admin_s.post(f"{API}/products/clip",
+                     json={"url": "https://example.com/"}, timeout=30)
+    assert r.status_code == 400, r.text
+    detail = (r.json().get("detail") or "").lower()
+    assert "extension" in detail, f"Helpful error should mention extension; got: {detail}"
+
+
+@pytest.fixture(scope="session")
+def admin_s(admin_token):
+    """A session dedicated to admin operations — never collects non-admin cookies."""
+    sess = requests.Session()
+    sess.headers.update({"Authorization": f"Bearer {admin_token}"})
+    return sess
+
+
+# ---- POST /api/admin/users/{id}/role?role=curator ----
+def test_admin_set_role_curator(admin_s, temp_user):
+    r = admin_s.post(f"{API}/admin/users/{temp_user['id']}/role?role=curator", timeout=20)
+    assert r.status_code == 200, r.text
+    assert r.json()["role"] == "curator"
+    r2 = admin_s.get(f"{API}/admin/users", timeout=20)
+    assert r2.status_code == 200
+    found = next((u for u in r2.json() if u["id"] == temp_user["id"]), None)
+    assert found is not None
+    assert found.get("role") == "curator"
+
+
+def test_admin_set_role_invalid_rejected(admin_s, temp_user):
+    r = admin_s.post(f"{API}/admin/users/{temp_user['id']}/role?role=superuser", timeout=20)
+    assert r.status_code == 400
+
+
+# ---- POST /api/admin/users/bulk-delete ----
+def test_bulk_delete_empty_400(admin_s):
+    r = admin_s.post(f"{API}/admin/users/bulk-delete", json={"user_ids": []}, timeout=20)
+    assert r.status_code == 400
+
+
+def test_bulk_delete_non_admin_403():
+    plain = _register_user("plain")
+    r = requests.post(f"{API}/admin/users/bulk-delete",
+                      json={"user_ids": [plain["id"]]},
+                      headers=auth(plain["token"]), timeout=20)
+    assert r.status_code == 403, r.text
+
+
+def test_bulk_delete_filters_self_and_cascades(admin_s):
+    """Admin can delete several users in one call; their own id is silently filtered;
+    cascades remove their sets/likes/comments/follows."""
+    created = [_register_user("bulk") for _ in range(2)]
+
+    # User 0 creates a set so we can verify cascade
+    body = {
+        "title": "TEST_BulkSet",
+        "description": "to be cascaded",
+        "cover_image": "https://example.com/c.jpg",
+        "items": [{
+            "product_id": "p1", "image_url": "https://example.com/x.jpg",
+            "x": 0, "y": 0, "width": 50, "height": 50,
+            "rotation": 0, "z_index": 1,
+        }],
+        "tags": ["bulk"], "category": "fashion",
+    }
+    rs = requests.post(f"{API}/sets", json=body,
+                       headers=auth(created[0]["token"]), timeout=30)
+    assert rs.status_code == 200, rs.text
+    set_id = rs.json()["id"]
+
+    rme = admin_s.get(f"{API}/auth/me", timeout=20)
+    assert rme.status_code == 200
+    admin_id = rme.json()["id"]
+
+    r = admin_s.post(f"{API}/admin/users/bulk-delete",
+                     json={"user_ids": [admin_id, created[0]["id"], created[1]["id"]]},
+                     timeout=30)
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert data["ok"] is True
+    assert data["deleted"] == 2, f"Expected 2 deleted (admin filtered), got {data}"
+
+    r_me_admin = admin_s.get(f"{API}/auth/me", timeout=20)
+    assert r_me_admin.status_code == 200
+    assert r_me_admin.json()["id"] == admin_id
+
+    rl = admin_s.get(f"{API}/admin/users", timeout=20)
+    assert rl.status_code == 200
+    remaining_ids = {u["id"] for u in rl.json()}
+    assert created[0]["id"] not in remaining_ids
+    assert created[1]["id"] not in remaining_ids
+
+    rg = requests.get(f"{API}/sets/{set_id}", timeout=20)
+    assert rg.status_code == 404, f"Set should have cascaded, got {rg.status_code}"
+
+
+# ---- Cleanup: admin removes any leftover TEST_* users ----
+def test_zz_cleanup_temp_test_users(admin_s):
+    rl = admin_s.get(f"{API}/admin/users", timeout=20)
+    assert rl.status_code == 200
+    leftovers = [u["id"] for u in rl.json()
+                 if (u.get("email") or "").lower().startswith(
+                     ("test_temp_", "test_plain_", "test_bulk_"))]
+    if not leftovers:
+        return
+    r = admin_s.post(f"{API}/admin/users/bulk-delete",
+                     json={"user_ids": leftovers}, timeout=30)
+    assert r.status_code == 200, r.text

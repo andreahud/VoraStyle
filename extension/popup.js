@@ -2,7 +2,7 @@
  * Handles: sign-in (stores JWT in chrome.storage.local), session check,
  * sign-out, "Clip current page" trigger, library deep-link.
  */
-const DEFAULT_API = "https://curate-collective.preview.emergentagent.com";
+const DEFAULT_API = "https://vorastyle.com";
 
 const $ = (id) => document.getElementById(id);
 const signedOut = $("signed-out");
