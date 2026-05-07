@@ -6,23 +6,27 @@ import { Plus, Sparkles, Search, ArrowRight } from "lucide-react";
 
 const CATS = ["all", "fashion", "interior"];
 
-function MiniDemo({ products }) {
+/* Curated hero example: a hand-picked Black · White · Red collage that bridges
+   fashion + interior. No random items, fixed clean layout, drag to rearrange. */
+const CURATED_BWR = [
+  // Fashion + interior, all in the Black · White · Red palette
+  { src: "https://images.unsplash.com/photo-1771591393474-1c32da40db7d?w=600&auto=format", x: 36,  y: 52,  w: 168, h: 220, label: "B/W · Editorial" },
+  { src: "https://images.unsplash.com/photo-1547587091-f883cf8f0c12?w=600&auto=format", x: 232, y: 70,  w: 180, h: 180, label: "Eames Chair" },
+  { src: "https://images.unsplash.com/photo-1493663284031-b7e3aefcae8e?w=600&auto=format", x: 444, y: 40,  w: 120, h: 150, label: "Ceramic Vase" },
+  { src: "https://images.unsplash.com/photo-1543163521-1bf539c55dd2?w=600&auto=format", x: 80,  y: 296, w: 150, h: 110, label: "Red Heel" },
+  { src: "https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?w=600&auto=format", x: 256, y: 270, w: 170, h: 140, label: "Velvet Armchair" },
+  { src: "https://images.unsplash.com/photo-1547891654-e66ed7ebb968?w=600&auto=format", x: 460, y: 220, w: 130, h: 180, label: "Abstract Print" },
+];
+
+function HeroCollage() {
   const ref = useRef(null);
-  const [items, setItems] = useState([]);
+  const [items, setItems] = useState(() => CURATED_BWR.map((it, i) => ({ ...it, id: `bwr-${i}`, z: i + 1 })));
   const drag = useRef(null);
 
-  useEffect(() => {
-    if (!products?.length) return;
-    const picks = products.slice(0, 5);
-    const layout = [
-      { x: 50, y: 60, w: 130, h: 130, r: -4 },
-      { x: 200, y: 30, w: 160, h: 160, r: 3 },
-      { x: 380, y: 70, w: 130, h: 130, r: -2 },
-      { x: 100, y: 230, w: 150, h: 150, r: 5 },
-      { x: 280, y: 220, w: 160, h: 160, r: -3 },
-    ];
-    setItems(picks.map((p, i) => ({ id: `d-${i}`, image_url: p.image_url, ...layout[i % layout.length], z: i + 1 })));
-  }, [products]);
+  useEffect(() => () => {
+    window.removeEventListener("mousemove", onMove);
+    window.removeEventListener("mouseup", onUp);
+  }, []); // eslint-disable-line
 
   const onDown = (e, id) => {
     const it = items.find((x) => x.id === id);
@@ -39,19 +43,47 @@ function MiniDemo({ products }) {
   const onUp = () => { drag.current = null; window.removeEventListener("mousemove", onMove); window.removeEventListener("mouseup", onUp); };
 
   return (
-    <div ref={ref} className="relative w-full h-[420px] bg-white border border-[#EFEFEF] overflow-hidden select-none">
-      <div className="absolute top-3 left-3 font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">◆ untitled set · drag me</div>
-      <div className="absolute top-3 right-3 font-mono text-[10px] uppercase tracking-[0.2em] text-[#E03C31]">● live</div>
-      {items.map((it) => (
-        <div
-          key={it.id}
-          onMouseDown={(e) => onDown(e, it.id)}
-          className="absolute cursor-grab active:cursor-grabbing"
-          style={{ left: it.x, top: it.y, width: it.w, height: it.h, transform: `rotate(${it.r}deg)`, zIndex: it.z }}
-        >
-          <img src={resolveImageUrl(it.image_url)} alt="" draggable={false} className="w-full h-full object-contain pointer-events-none" />
+    <div className="relative">
+      {/* Ticker */}
+      <div className="flex items-center justify-between mb-3">
+        <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.2em] text-[#1A1A1A]">
+          <span className="w-2 h-2 bg-[#1A1A1A]"></span> Black
+          <span className="w-2 h-2 bg-white border border-[#1A1A1A] ml-2"></span> White
+          <span className="w-2 h-2 bg-[#E03C31] ml-2"></span> Red
+          <span className="text-[#595959] ml-3">— a curated example set</span>
         </div>
-      ))}
+        <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#E03C31]">● live · drag</div>
+      </div>
+
+      <div
+        ref={ref}
+        className="relative w-full h-[440px] bg-white border border-[#1A1A1A] overflow-hidden select-none"
+      >
+        {/* Vertical hairline = editorial grid feel */}
+        <div className="absolute top-0 bottom-0 left-1/3 w-px bg-[#1A1A1A]/8 pointer-events-none" />
+        <div className="absolute top-0 bottom-0 left-2/3 w-px bg-[#1A1A1A]/8 pointer-events-none" />
+        {items.map((it) => (
+          <div
+            key={it.id}
+            data-testid={`hero-item-${it.id}`}
+            onMouseDown={(e) => onDown(e, it.id)}
+            className="absolute cursor-grab active:cursor-grabbing"
+            style={{ left: it.x, top: it.y, width: it.w, height: it.h, zIndex: it.z }}
+          >
+            <img
+              src={it.src}
+              alt={it.label}
+              draggable={false}
+              className="w-full h-full object-cover pointer-events-none"
+            />
+          </div>
+        ))}
+        {/* Set credit */}
+        <div className="absolute bottom-3 left-3 font-heading text-[15px] leading-tight">
+          <div>"Black · White · Red"</div>
+          <div className="font-mono text-[9px] uppercase tracking-[0.25em] text-[#595959] mt-0.5">By @vorastyle_studio · 1,284 ♥</div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -83,33 +115,34 @@ export default function Landing() {
         <div className="max-w-[1400px] mx-auto px-6 pt-10 pb-12 grid grid-cols-12 gap-10 items-center">
           <div className="col-span-12 lg:col-span-5">
             <div className="font-mono text-[11px] uppercase tracking-[0.3em] text-[#E03C31] mb-4 inline-flex items-center gap-2">
-              <Sparkles className="w-3 h-3" /> Polyvore, modernised · free forever
+              <Sparkles className="w-3 h-3" /> Creative Curation Collective · free forever
             </div>
             <h1 className="font-heading font-medium text-5xl sm:text-6xl tracking-tight leading-[0.98]">
-              Make sets. <span className="italic">Style</span> your<br /> world.
+              Curate <span className="italic">style</span>.<br />
+              Curate <span className="italic">space</span>.
             </h1>
             <p className="font-body text-[15px] text-[#595959] mt-5 max-w-md leading-relaxed">
-              A free creative canvas for fashion <em>and</em> interior moodboards — with AI background removal, a web clipper, and a community feed.
+              VoraStyle is a free creative canvas for fashion <em>and</em> interior moodboards — with AI background removal, a web clipper, and a community feed. The modernised Polyvore, built for the way curators actually work.
             </p>
             <div className="flex flex-wrap gap-3 mt-7">
               <button
                 data-testid="hero-cta-primary"
                 onClick={() => nav("/editor")}
-                className="inline-flex items-center gap-2 px-5 py-3 bg-[#1A1A1A] hover:bg-[#333] text-white font-mono text-[12px] uppercase tracking-[0.18em]"
+                className="inline-flex items-center gap-2 px-6 py-3.5 bg-[#E03C31] hover:bg-[#C02F25] text-white font-mono text-[12px] uppercase tracking-[0.18em]"
               >
                 <Plus className="w-3.5 h-3.5" /> Create a Set
               </button>
               <Link
                 to="/products"
                 data-testid="hero-cta-products"
-                className="inline-flex items-center gap-2 px-5 py-3 border border-[#1A1A1A] hover:bg-[#1A1A1A] hover:text-white font-mono text-[12px] uppercase tracking-[0.18em] transition-colors"
+                className="inline-flex items-center gap-2 px-6 py-3.5 border border-[#1A1A1A] hover:bg-[#1A1A1A] hover:text-white font-mono text-[12px] uppercase tracking-[0.18em] transition-colors"
               >
                 Shop items <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </div>
           </div>
           <div className="col-span-12 lg:col-span-7">
-            <MiniDemo products={products} />
+            <HeroCollage />
           </div>
         </div>
       </section>
@@ -200,7 +233,7 @@ export default function Landing() {
 
       <footer className="bg-white border-t border-[#EFEFEF]">
         <div className="max-w-[1400px] mx-auto px-6 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div className="font-heading text-xl">Moodly</div>
+          <div className="font-heading text-xl">VoraStyle</div>
           <div className="flex gap-6 font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">
             <Link to="/discover">Sets</Link>
             <Link to="/editor">Create</Link>

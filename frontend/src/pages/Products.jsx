@@ -74,6 +74,25 @@ export default function Products() {
           </Button>
         </div>
 
+        {/* Browser extension promo */}
+        <div className="mt-8 grid grid-cols-1 md:grid-cols-[1fr_auto] gap-6 items-center bg-[#1A1A1A] text-white p-5 sm:p-6 border border-[#1A1A1A]">
+          <div>
+            <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#E03C31] mb-2">◇ New · v0.1 · MV3</div>
+            <h3 className="font-heading text-2xl sm:text-3xl tracking-tight">VoraStyle Clipper · browser extension</h3>
+            <p className="font-body text-sm text-white/70 mt-2 max-w-2xl leading-relaxed">
+              Right-click any image on any retailer, choose <em>Clip image to VoraStyle</em>, and the product lands in your library — ready to drag onto a canvas. Chrome/Edge/Brave today, Safari + Firefox in the works.
+            </p>
+          </div>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <a data-testid="clipper-install" href="https://github.com/" target="_blank" rel="noreferrer" className="px-4 py-2.5 bg-[#E03C31] hover:bg-[#C02F25] text-white font-mono text-[11px] uppercase tracking-[0.18em] inline-flex items-center justify-center">
+              Install Clipper
+            </a>
+            <a data-testid="clipper-docs" href="/extension/ARCHITECTURE.md" target="_blank" rel="noreferrer" className="px-4 py-2.5 bg-transparent border border-white text-white hover:bg-white hover:text-[#1A1A1A] font-mono text-[11px] uppercase tracking-[0.18em] inline-flex items-center justify-center transition-colors">
+              Architecture
+            </a>
+          </div>
+        </div>
+
         <div className="mt-8 flex flex-col lg:flex-row gap-4 lg:items-center lg:justify-between">
           <div className="flex gap-2 flex-wrap">
             {CATS.map((c) => (

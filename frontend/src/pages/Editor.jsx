@@ -199,7 +199,7 @@ export default function Editor() {
         <button data-testid="editor-back" onClick={() => nav("/")} className="flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.18em] hover:text-[#E03C31]">
           <ChevronLeft className="w-3.5 h-3.5" /> Exit
         </button>
-        <div className="font-heading text-lg ml-1">Moodly</div>
+        <div className="font-heading text-lg ml-1">VoraStyle</div>
         <div className="h-5 w-px bg-[#E5E5E5] mx-1" />
         <Input
           data-testid="set-title-input"

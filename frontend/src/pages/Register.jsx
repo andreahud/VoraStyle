@@ -59,7 +59,7 @@ export default function Register() {
         <h2 className="font-heading text-5xl mt-6 leading-tight">Compose<br/>your first<br/><span className="italic">mood</span>.</h2>
         <p className="font-body text-white/60 mt-8 max-w-sm">Free forever for up to 5 sets. Upgrade any time.</p>
         <div className="absolute bottom-8 left-12 font-mono text-[10px] uppercase tracking-[0.3em] text-white/40">
-          MOODLY · 2026 © EDITORIAL
+          VORASTYLE · 2026 © COLLECTIVE
         </div>
       </div>
     </div>

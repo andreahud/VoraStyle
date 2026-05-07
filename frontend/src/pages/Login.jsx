@@ -33,7 +33,7 @@ export default function Login() {
         <h2 className="font-heading text-5xl mt-6 leading-tight">Welcome<br/>back to<br/>your studio.</h2>
         <p className="font-body text-white/60 mt-8 max-w-sm">Pick up where you left off. Your sets, your saved products, your community.</p>
         <div className="absolute bottom-8 left-12 font-mono text-[10px] uppercase tracking-[0.3em] text-white/40">
-          MOODLY · 2026 © EDITORIAL
+          VORASTYLE · 2026 © COLLECTIVE
         </div>
       </div>
       <form onSubmit={submit} className="p-8 sm:p-16 flex flex-col justify-center max-w-md mx-auto w-full">

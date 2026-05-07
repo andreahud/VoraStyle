@@ -74,16 +74,78 @@ def test_me_unauth():
     assert r.status_code == 401
 
 
-# Products — expanded library ~60 entries with both fashion and interior
+# Products — expanded library ~138 entries (61 hand-seeded + ~77 from DummyJSON)
 def test_products_list_count_and_categories(s):
-    r = s.get(f"{API}/products?limit=100", timeout=20)
+    r = s.get(f"{API}/products?limit=500", timeout=30)
     assert r.status_code == 200
     items = r.json()
     assert isinstance(items, list)
-    assert len(items) >= 50, f"Expected ~60 products, got {len(items)}"
+    assert len(items) >= 100, f"Expected ~138 products, got {len(items)}"
     cats = {p["category"] for p in items}
     assert "fashion" in cats
     assert "interior" in cats
+
+
+def test_products_dummyjson_present(s):
+    """At least some products should have via:'dummyjson' tag from public API seed."""
+    r = s.get(f"{API}/products?limit=500", timeout=30)
+    assert r.status_code == 200
+    items = r.json()
+    dj = [p for p in items if p.get("via") == "dummyjson"]
+    assert len(dj) >= 20, f"Expected >=20 dummyjson products, got {len(dj)}"
+    # subcategory field present on dummyjson entries
+    assert any("subcategory" in p for p in dj)
+
+
+def test_products_search_microwave(s):
+    """DummyJSON kitchen item should be searchable."""
+    r = s.get(f"{API}/products?q=Microwave", timeout=20)
+    assert r.status_code == 200
+    items = r.json()
+    assert len(items) >= 1, f"Expected at least 1 Microwave result, got {len(items)}"
+
+
+# clip-image endpoint (browser extension)
+def test_clip_image_unauth():
+    r = requests.post(f"{API}/products/clip-image",
+                      json={"image_url": "https://example.com/img.jpg"}, timeout=20)
+    assert r.status_code == 401
+
+
+def test_clip_image_invalid_url(s, admin_token):
+    # empty
+    r = s.post(f"{API}/products/clip-image",
+               json={"image_url": ""}, headers=auth(admin_token), timeout=20)
+    assert r.status_code == 400, r.text
+    # non-http
+    r = s.post(f"{API}/products/clip-image",
+               json={"image_url": "ftp://foo/bar.jpg"}, headers=auth(admin_token), timeout=20)
+    assert r.status_code == 400, r.text
+
+
+def test_clip_image_success(s, admin_token):
+    payload = {
+        "image_url": "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=600",
+        "source_url": "https://example.com/page",
+        "title": "TEST_ClippedItem",
+        "brand": "TestBrand",
+        "price": "$99",
+        "category": "fashion",
+    }
+    r = s.post(f"{API}/products/clip-image", json=payload,
+               headers=auth(admin_token), timeout=30)
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert data["title"] == "TEST_ClippedItem"
+    assert data["image_url"] == payload["image_url"]
+    assert data["category"] == "fashion"
+    assert data.get("via") == "extension"
+    assert "id" in data
+    # GET to verify persistence
+    r2 = s.get(f"{API}/products?q=TEST_ClippedItem", timeout=20)
+    assert r2.status_code == 200
+    items = r2.json()
+    assert any(p.get("title") == "TEST_ClippedItem" for p in items)
 
 
 def test_products_filter_fashion(s):

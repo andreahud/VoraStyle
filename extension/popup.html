@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>VoraStyle Clipper</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&family=Playfair+Display:wght@500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <span class="logo">VoraStyle</span>
+        <span class="tag">creative · curation · collective</span>
+      </div>
+    </header>
+
+    <section id="signed-out" class="hidden">
+      <h2>Sign in to clip</h2>
+      <p class="muted">Use your VoraStyle credentials. Clips will land directly in your library.</p>
+      <label>API base
+        <input id="api" type="url" placeholder="https://curate-collective.preview.emergentagent.com" />
+      </label>
+      <label>Email
+        <input id="email" type="email" placeholder="you@vorastyle.com" />
+      </label>
+      <label>Password
+        <input id="password" type="password" placeholder="••••••••" />
+      </label>
+      <button id="login-btn" class="primary">Sign in</button>
+      <p class="error" id="login-err"></p>
+    </section>
+
+    <section id="signed-in" class="hidden">
+      <h2 id="hello">@user</h2>
+      <p class="muted">Right-click any image on the web and choose <em>Clip image to VoraStyle</em>.</p>
+      <div class="actions">
+        <button id="clip-page" class="primary">Clip current page</button>
+        <button id="open-lib" class="secondary">Open library</button>
+        <button id="logout" class="link">Sign out</button>
+      </div>
+      <p class="status" id="status"></p>
+    </section>
+
+    <footer>
+      <span>v0.1.0 · MV3</span>
+      <a id="docs" href="#" target="_blank">Docs ↗</a>
+    </footer>
+    <script src="popup.js"></script>
+  </body>
+</html>

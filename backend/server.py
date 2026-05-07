@@ -75,6 +75,15 @@ class ClipUrlIn(BaseModel):
     url: str
 
 
+class ClipImageIn(BaseModel):
+    image_url: str
+    source_url: Optional[str] = ""
+    title: Optional[str] = ""
+    brand: Optional[str] = ""
+    price: Optional[str] = ""
+    category: Optional[str] = "fashion"
+
+
 class RemoveBgIn(BaseModel):
     image_url: str
 
@@ -339,6 +348,35 @@ async def clip_url(body: ClipUrlIn, user: dict = Depends(get_current_user)):
         "category": "fashion",
         "added_by": user["id"],
         "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    await db.products.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+
+@api_router.post("/products/clip-image")
+async def clip_image(body: ClipImageIn, user: dict = Depends(get_current_user)):
+    """Direct image clip — primarily used by the VoraStyle browser extension when
+    a user right-clicks a specific <img> element on an external page.
+    Accepts the image URL, the page URL, and any metadata the extension can
+    extract from the page (og tags, microdata, schema.org)."""
+    if not body.image_url or not body.image_url.startswith("http"):
+        raise HTTPException(status_code=400, detail="Valid http(s) image_url required")
+
+    title = (body.title or "").strip()[:120] or "Clipped item"
+    cat = body.category if body.category in ("fashion", "interior") else "fashion"
+
+    doc = {
+        "id": str(uuid.uuid4()),
+        "title": title,
+        "image_url": body.image_url,
+        "source_url": body.source_url or "",
+        "price": (body.price or "")[:32],
+        "brand": (body.brand or "")[:64],
+        "category": cat,
+        "added_by": user["id"],
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "via": "extension",
     }
     await db.products.insert_one(doc)
     doc.pop("_id", None)
@@ -774,6 +812,49 @@ async def seed():
                 "added_by": admin_user["id"],
                 "created_at": datetime.now(timezone.utc).isoformat(),
             })
+
+    # Bulk-import from DummyJSON (free public API) — adds ~120 real products
+    # across fashion + home categories, dramatically widening the library.
+    if await db.products.count_documents({"via": "dummyjson"}) == 0:
+        DUMMY_CATEGORIES = {
+            # category_slug : our_category
+            "mens-shirts": "fashion", "mens-shoes": "fashion", "mens-watches": "fashion",
+            "womens-bags": "fashion", "womens-dresses": "fashion", "womens-jewellery": "fashion",
+            "womens-shoes": "fashion", "womens-watches": "fashion", "tops": "fashion",
+            "sunglasses": "fashion",
+            "furniture": "interior", "home-decoration": "interior",
+            "kitchen-accessories": "interior",
+        }
+        for slug, our_cat in DUMMY_CATEGORIES.items():
+            try:
+                resp = requests.get(
+                    f"https://dummyjson.com/products/category/{slug}?limit=20",
+                    timeout=15,
+                )
+                if resp.status_code != 200:
+                    continue
+                for p in resp.json().get("products", []):
+                    if not p.get("thumbnail"):
+                        continue
+                    title = (p.get("title") or "").strip()[:120]
+                    existing = await db.products.find_one({"title": title})
+                    if existing:
+                        continue
+                    await db.products.insert_one({
+                        "id": str(uuid.uuid4()),
+                        "title": title,
+                        "image_url": p.get("thumbnail"),
+                        "source_url": "",
+                        "price": f"${p.get('price')}" if p.get("price") else "",
+                        "brand": (p.get("brand") or "").strip()[:64] or "DummyJSON",
+                        "category": our_cat,
+                        "subcategory": slug,
+                        "added_by": admin_user["id"],
+                        "via": "dummyjson",
+                        "created_at": datetime.now(timezone.utc).isoformat(),
+                    })
+            except Exception as e:
+                logger.warning(f"DummyJSON seed for {slug} failed: {e}")
 
     # sample sets — create a richer feed
     if await db.sets.count_documents({}) < 4:

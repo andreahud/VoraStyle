@@ -42,7 +42,7 @@ export default function Support() {
             Support<br /> the <span className="italic">collective</span>.
           </h1>
           <p className="font-body text-lg text-[#595959] mt-6 max-w-xl leading-relaxed">
-            Moodly is free to use — every feature, every category, no ads. If the canvas helps you create, drop a tip in the jar so we can keep the servers humming and the community open.
+            VoraStyle is free to use — every feature, every category, no ads. If the canvas helps you create, drop a tip in the jar so we can keep the servers humming and the community open.
           </p>
         </div>
         <div className="col-span-12 md:col-span-5">
@@ -107,7 +107,7 @@ export default function Support() {
           <div className="font-mono text-xs uppercase tracking-[0.3em] text-[#1A1A1A] mb-3 inline-flex items-center gap-2">
             <Lock className="w-3.5 h-3.5" /> Coming later · 2026
           </div>
-          <h3 className="font-heading text-3xl sm:text-4xl tracking-tight">Moodly Atelier <span className="italic text-[#595959]">(membership)</span></h3>
+          <h3 className="font-heading text-3xl sm:text-4xl tracking-tight">VoraStyle Atelier <span className="italic text-[#595959]">(membership)</span></h3>
           <p className="font-body text-[#595959] mt-3 leading-relaxed max-w-2xl">
             We're sketching a future <em>Atelier</em> tier with custom domains, set analytics, brand collabs and earlier access to new editor tools.
             Right now <strong>every existing feature is and will remain free</strong> — Atelier is purely additive.
