@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import api, { resolveImageUrl } from "@/lib/api";
-import ProductCard from "@/components/ProductCard";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { Search, X, RotateCw, ArrowUp, ArrowDown, Trash2, Link2, Upload, ChevronLeft, Sparkles, FlipHorizontal, FlipVertical } from "lucide-react";
+import {
+  Search, RotateCw, ArrowUp, ArrowDown, Trash2, Link2, Upload, ChevronLeft,
+  Sparkles, FlipHorizontal, FlipVertical, Plus, X
+} from "lucide-react";
 
 const CATS = ["all", "fashion", "interior"];
+
+const baseBtn = "inline-flex items-center justify-center gap-1 px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.18em] border transition-colors";
 
 export default function Editor() {
   const { user } = useAuth();
@@ -28,56 +31,56 @@ export default function Editor() {
   const [clipUrl, setClipUrl] = useState("");
   const [clipping, setClipping] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [removingBg, setRemovingBg] = useState(false);
   const fileInputRef = useRef(null);
   const canvasRef = useRef(null);
   const dragState = useRef(null);
 
-  // Load existing set if editing
+  // Load existing
   useEffect(() => {
-    if (id) {
-      api.get(`/sets/${id}`).then(({ data }) => {
-        setTitle(data.title); setDescription(data.description || "");
-        setSetCategory(data.category || "fashion");
-        setTags((data.tags || []).join(", "));
-        setItems((data.items || []).map((it, i) => ({ ...it, id: `it-${i}-${Math.random().toString(36).slice(2, 8)}` })));
-      }).catch(() => {});
-    }
+    if (!id) return;
+    api.get(`/sets/${id}`).then(({ data }) => {
+      setTitle(data.title); setDescription(data.description || "");
+      setSetCategory(data.category || "fashion");
+      setTags((data.tags || []).join(", "));
+      setItems((data.items || []).map((it, i) => ({ ...it, id: `it-${i}-${Math.random().toString(36).slice(2, 8)}` })));
+    }).catch(() => {});
   }, [id]);
 
   const loadProducts = async () => {
     const params = new URLSearchParams();
     if (q) params.set("q", q);
     if (cat !== "all") params.set("category", cat);
+    params.set("limit", "120");
     const { data } = await api.get(`/products?${params.toString()}`);
     setProducts(data);
   };
   useEffect(() => { const t = setTimeout(loadProducts, 200); return () => clearTimeout(t); /* eslint-disable-line */ }, [q, cat]);
 
-  // Keyboard
+  // delete via key
   useEffect(() => {
-    const handler = (e) => {
+    const h = (e) => {
       if (!selectedId) return;
+      if (document.activeElement?.tagName === "INPUT" || document.activeElement?.tagName === "TEXTAREA") return;
       if (e.key === "Delete" || e.key === "Backspace") {
-        if (document.activeElement?.tagName === "INPUT" || document.activeElement?.tagName === "TEXTAREA") return;
-        setItems((prev) => prev.filter((i) => i.id !== selectedId));
-        setSelectedId(null);
+        setItems((p) => p.filter((i) => i.id !== selectedId)); setSelectedId(null);
       }
     };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
   }, [selectedId]);
 
+  const newItem = (p, x, y) => ({
+    id: `it-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    product_id: p.id, image_url: p.image_url,
+    x, y, width: 180, height: 180, rotation: 0,
+    flipped_x: false, flipped_y: false,
+    z_index: items.length + 1,
+  });
+
   const addProduct = (p) => {
-    const newItem = {
-      id: `it-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      product_id: p.id, image_url: p.image_url,
-      x: 80 + Math.random() * 60, y: 60 + Math.random() * 40,
-      width: 180, height: 180, rotation: 0,
-      flipped_x: false, flipped_y: false,
-      z_index: items.length + 1,
-    };
-    setItems((prev) => [...prev, newItem]);
-    setSelectedId(newItem.id);
+    const it = newItem(p, 80 + Math.random() * 60, 60 + Math.random() * 40);
+    setItems((prev) => [...prev, it]); setSelectedId(it.id);
   };
 
   const onCanvasDrop = (e) => {
@@ -86,79 +89,54 @@ export default function Editor() {
     if (!data) return;
     const p = JSON.parse(data);
     const rect = canvasRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left - 90;
-    const y = e.clientY - rect.top - 90;
-    const newItem = {
-      id: `it-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      product_id: p.id, image_url: p.image_url,
-      x, y, width: 180, height: 180, rotation: 0,
-      flipped_x: false, flipped_y: false,
-      z_index: items.length + 1,
-    };
-    setItems((prev) => [...prev, newItem]);
-    setSelectedId(newItem.id);
+    const it = newItem(p, e.clientX - rect.left - 90, e.clientY - rect.top - 90);
+    setItems((prev) => [...prev, it]); setSelectedId(it.id);
   };
 
   const onItemDragStart = (e, item) => {
     e.stopPropagation();
     setSelectedId(item.id);
     const rect = canvasRef.current.getBoundingClientRect();
-    dragState.current = {
-      mode: "move", id: item.id,
-      offsetX: e.clientX - rect.left - item.x,
-      offsetY: e.clientY - rect.top - item.y,
-    };
-    window.addEventListener("mousemove", onDragMove);
-    window.addEventListener("mouseup", onDragEnd);
+    dragState.current = { mode: "move", id: item.id, ox: e.clientX - rect.left - item.x, oy: e.clientY - rect.top - item.y };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
   };
-
   const onResizeStart = (e, item) => {
     e.stopPropagation();
-    dragState.current = {
-      mode: "resize", id: item.id,
-      startX: e.clientX, startY: e.clientY,
-      startW: item.width, startH: item.height,
-    };
-    window.addEventListener("mousemove", onDragMove);
-    window.addEventListener("mouseup", onDragEnd);
+    dragState.current = { mode: "resize", id: item.id, sx: e.clientX, sy: e.clientY, sw: item.width, sh: item.height };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
   };
-
-  const onDragMove = (e) => {
+  const onMove = (e) => {
     const ds = dragState.current; if (!ds) return;
     const rect = canvasRef.current.getBoundingClientRect();
     if (ds.mode === "move") {
-      const x = e.clientX - rect.left - ds.offsetX;
-      const y = e.clientY - rect.top - ds.offsetY;
-      setItems((prev) => prev.map((i) => i.id === ds.id ? { ...i, x, y } : i));
-    } else if (ds.mode === "resize") {
-      const dx = e.clientX - ds.startX; const dy = e.clientY - ds.startY;
-      const delta = Math.max(dx, dy);
-      const w = Math.max(40, ds.startW + delta);
-      const h = Math.max(40, ds.startH + delta);
-      setItems((prev) => prev.map((i) => i.id === ds.id ? { ...i, width: w, height: h } : i));
+      setItems((p) => p.map((i) => i.id === ds.id ? { ...i, x: e.clientX - rect.left - ds.ox, y: e.clientY - rect.top - ds.oy } : i));
+    } else {
+      const d = Math.max(e.clientX - ds.sx, e.clientY - ds.sy);
+      setItems((p) => p.map((i) => i.id === ds.id ? { ...i, width: Math.max(40, ds.sw + d), height: Math.max(40, ds.sh + d) } : i));
     }
   };
-  const onDragEnd = () => {
+  const onUp = () => {
     dragState.current = null;
-    window.removeEventListener("mousemove", onDragMove);
-    window.removeEventListener("mouseup", onDragEnd);
+    window.removeEventListener("mousemove", onMove);
+    window.removeEventListener("mouseup", onUp);
   };
 
-  const updateItem = (itemId, patch) => setItems((prev) => prev.map((i) => i.id === itemId ? { ...i, ...patch } : i));
-  const removeItem = (itemId) => { setItems((prev) => prev.filter((i) => i.id !== itemId)); if (selectedId === itemId) setSelectedId(null); };
-  const bringForward = (itemId) => updateItem(itemId, { z_index: Math.max(...items.map((i) => i.z_index || 0)) + 1 });
-  const sendBack = (itemId) => updateItem(itemId, { z_index: Math.min(...items.map((i) => i.z_index || 0)) - 1 });
+  const update = (itemId, patch) => setItems((p) => p.map((i) => i.id === itemId ? { ...i, ...patch } : i));
+  const remove = (itemId) => { setItems((p) => p.filter((i) => i.id !== itemId)); if (selectedId === itemId) setSelectedId(null); };
+  const front = (itemId) => update(itemId, { z_index: Math.max(...items.map((i) => i.z_index || 0)) + 1 });
+  const back = (itemId) => update(itemId, { z_index: Math.min(...items.map((i) => i.z_index || 0)) - 1 });
 
-  const [removingBg, setRemovingBg] = useState(false);
   const removeBg = async (item) => {
     if (!item) return;
     setRemovingBg(true);
     toast.loading("Removing background…", { id: "rmbg" });
     try {
       const { data } = await api.post("/images/remove-bg", { image_url: item.image_url });
-      updateItem(item.id, { image_url: data.image_url });
+      update(item.id, { image_url: data.image_url });
       toast.success("Background removed", { id: "rmbg" });
-    } catch (e) {
+    } catch {
       toast.error("Could not remove background", { id: "rmbg" });
     } finally { setRemovingBg(false); }
   };
@@ -168,29 +146,21 @@ export default function Editor() {
     setClipping(true);
     try {
       const { data } = await api.post("/products/clip", { url: clipUrl });
-      toast.success(`Clipped: ${data.title}`);
-      setClipUrl("");
-      loadProducts();
-      addProduct(data);
-    } catch (e) {
-      toast.error("Failed to clip URL — try another link");
-    } finally { setClipping(false); }
+      toast.success(`Clipped: ${data.title}`); setClipUrl("");
+      loadProducts(); addProduct(data);
+    } catch { toast.error("Could not clip URL"); }
+    finally { setClipping(false); }
   };
 
   const onUpload = async (file) => {
     if (!file) return;
     const fd = new FormData();
-    fd.append("file", file);
-    fd.append("title", file.name.replace(/\.[^.]+$/, ""));
+    fd.append("file", file); fd.append("title", file.name.replace(/\.[^.]+$/, ""));
     fd.append("category", setCategory);
     try {
       const { data } = await api.post("/products/upload", fd, { headers: { "Content-Type": "multipart/form-data" } });
-      toast.success("Uploaded");
-      loadProducts();
-      addProduct(data);
-    } catch {
-      toast.error("Upload failed");
-    }
+      toast.success("Uploaded"); loadProducts(); addProduct(data);
+    } catch { toast.error("Upload failed"); }
   };
 
   const save = async () => {
@@ -199,25 +169,22 @@ export default function Editor() {
     try {
       const cover = items[0]?.image_url;
       const payload = {
-        title, description, cover_image: cover,
-        category: setCategory,
+        title, description, cover_image: cover, category: setCategory,
         tags: tags.split(",").map((t) => t.trim()).filter(Boolean),
-        items: items.map(({ id, ...rest }) => rest),
+        items: items.map(({ id: _, ...rest }) => rest),
       };
       const { data } = await api.post("/sets", payload);
       toast.success("Set published");
       nav(`/sets/${data.id}`);
-    } catch (e) {
-      toast.error("Failed to save");
-    } finally { setSaving(false); }
+    } catch { toast.error("Could not save"); } finally { setSaving(false); }
   };
 
   if (!user) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <h2 className="font-heading text-3xl">Login to create a set</h2>
-          <Button onClick={() => nav("/login")} className="rounded-none mt-4 bg-[#1A1A1A]">Sign in</Button>
+      <div className="min-h-screen flex items-center justify-center bg-[#FAFAFA]">
+        <div className="text-center bg-white border border-[#EFEFEF] p-10">
+          <h2 className="font-heading text-3xl">Sign in to start a set</h2>
+          <button onClick={() => nav("/login")} className="mt-5 px-5 py-2.5 bg-[#1A1A1A] text-white font-mono text-[11px] uppercase tracking-[0.18em]">Sign in</button>
         </div>
       </div>
     );
@@ -226,56 +193,166 @@ export default function Editor() {
   const selected = items.find((i) => i.id === selectedId);
 
   return (
-    <div className="h-screen w-full flex flex-col bg-white">
+    <div className="h-screen w-full flex flex-col bg-[#FAFAFA]">
       {/* Top bar */}
-      <div className="h-14 border-b border-[#E5E5E5] bg-white flex items-center px-4 gap-4 shrink-0">
-        <button data-testid="editor-back" onClick={() => nav("/discover")} className="flex items-center gap-1 text-xs font-mono uppercase tracking-widest hover:text-[#E03C31]">
-          <ChevronLeft className="w-4 h-4" /> Back
+      <div className="h-12 border-b border-[#EFEFEF] bg-white flex items-center px-4 gap-3 shrink-0">
+        <button data-testid="editor-back" onClick={() => nav("/")} className="flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.18em] hover:text-[#E03C31]">
+          <ChevronLeft className="w-3.5 h-3.5" /> Exit
         </button>
-        <div className="font-heading text-xl">Moodly</div>
+        <div className="font-heading text-lg ml-1">Moodly</div>
+        <div className="h-5 w-px bg-[#E5E5E5] mx-1" />
         <Input
           data-testid="set-title-input"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          className="rounded-none border-[#E5E5E5] focus-visible:ring-0 focus-visible:border-[#1A1A1A] max-w-sm font-body"
-          placeholder="Set title"
+          className="rounded-none border-[#E5E5E5] focus-visible:ring-0 focus-visible:border-[#1A1A1A] max-w-xs h-9 font-body"
+          placeholder="Untitled set"
         />
-        <select data-testid="set-category" value={setCategory} onChange={(e) => setSetCategory(e.target.value)} className="border border-[#E5E5E5] px-3 py-2 font-mono text-xs uppercase tracking-widest">
+        <select data-testid="set-category" value={setCategory} onChange={(e) => setSetCategory(e.target.value)} className="h-9 border border-[#E5E5E5] px-2 font-mono text-[11px] uppercase tracking-[0.15em] bg-white">
           <option value="fashion">Fashion</option>
           <option value="interior">Interior</option>
         </select>
         <Input
-          value={tags} onChange={(e) => setTags(e.target.value)}
+          value={tags}
+          onChange={(e) => setTags(e.target.value)}
           placeholder="tags, comma, separated"
-          className="rounded-none border-[#E5E5E5] focus-visible:ring-0 max-w-xs font-mono text-xs"
+          className="rounded-none border-[#E5E5E5] focus-visible:ring-0 max-w-xs h-9 font-mono text-xs"
           data-testid="set-tags"
         />
-        <div className="ml-auto flex gap-2">
-          <Button data-testid="editor-save" onClick={save} disabled={saving} className="rounded-none bg-[#E03C31] hover:bg-[#C02F25] text-white font-body">
+        <div className="ml-auto flex items-center gap-2">
+          <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959] hidden md:inline">{items.length} items</span>
+          <button
+            data-testid="editor-save"
+            onClick={save}
+            disabled={saving}
+            className="px-4 py-2 bg-[#E03C31] hover:bg-[#C02F25] text-white font-mono text-[11px] uppercase tracking-[0.18em] disabled:opacity-50"
+          >
             {saving ? "Publishing…" : "Publish set"}
-          </Button>
+          </button>
         </div>
       </div>
 
-      {/* Main */}
+      {/* Workspace */}
       <div className="flex-1 flex overflow-hidden">
-        {/* Sidebar */}
-        <aside className="w-80 border-r border-[#E5E5E5] flex flex-col bg-[#F5F5F3]">
-          <div className="p-4 border-b border-[#E5E5E5] space-y-3">
-            <div className="font-mono text-[10px] uppercase tracking-widest text-[#595959]">⌗ Library</div>
+        {/* Canvas area */}
+        <div
+          className="flex-1 relative overflow-auto"
+          style={{
+            backgroundImage: "radial-gradient(#E5E5E5 1px, transparent 1px)",
+            backgroundSize: "20px 20px",
+          }}
+        >
+          <div
+            ref={canvasRef}
+            data-testid="canvas-area"
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={onCanvasDrop}
+            onClick={() => setSelectedId(null)}
+            className="relative mx-auto my-8 bg-white shadow-[0_0_0_1px_#E5E5E5]"
+            style={{ width: 800, height: 800 }}
+          >
+            {items.map((it) => {
+              const sx = it.flipped_x ? -1 : 1;
+              const sy = it.flipped_y ? -1 : 1;
+              return (
+                <div
+                  key={it.id}
+                  data-testid={`canvas-item-${it.id}`}
+                  onMouseDown={(e) => onItemDragStart(e, it)}
+                  onClick={(e) => { e.stopPropagation(); setSelectedId(it.id); }}
+                  className={`absolute select-none ${selectedId === it.id ? "outline outline-[1.5px] outline-[#E03C31]" : ""}`}
+                  style={{
+                    left: it.x, top: it.y, width: it.width, height: it.height,
+                    transform: `rotate(${it.rotation}deg) scale(${sx}, ${sy})`,
+                    zIndex: it.z_index, cursor: "move",
+                  }}
+                >
+                  <img
+                    src={resolveImageUrl(it.image_url)}
+                    alt=""
+                    draggable={false}
+                    className="w-full h-full object-contain pointer-events-none"
+                  />
+                  {selectedId === it.id && (
+                    <div
+                      onMouseDown={(e) => onResizeStart(e, it)}
+                      className="absolute -bottom-1.5 -right-1.5 w-3 h-3 bg-[#E03C31] cursor-se-resize"
+                      style={{ transform: `scale(${sx}, ${sy})` }}
+                    />
+                  )}
+                </div>
+              );
+            })}
+
+            {items.length === 0 && (
+              <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                <div className="text-center px-8">
+                  <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#E03C31]">◇ Empty Canvas</div>
+                  <div className="font-heading text-3xl mt-3 text-[#1A1A1A]">Drag items from the right →</div>
+                  <div className="font-body text-sm text-[#595959] mt-2">Or click any item to drop it on the canvas.</div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Floating contextual toolbar */}
+          {selected && (
+            <div
+              data-testid="floating-toolbar"
+              className="absolute top-4 left-1/2 -translate-x-1/2 bg-white border border-[#1A1A1A] flex items-stretch shadow-sm z-20"
+              onClick={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.stopPropagation()}
+            >
+              <ToolBtn testid="remove-bg" onClick={() => removeBg(selected)} disabled={removingBg} accent>
+                <Sparkles className="w-3.5 h-3.5" /> {removingBg ? "Removing…" : "Remove BG"}
+              </ToolBtn>
+              <ToolBtn testid="flip-h" onClick={() => update(selected.id, { flipped_x: !selected.flipped_x })} active={selected.flipped_x}>
+                <FlipHorizontal className="w-3.5 h-3.5" /> Flip H
+              </ToolBtn>
+              <ToolBtn testid="flip-v" onClick={() => update(selected.id, { flipped_y: !selected.flipped_y })} active={selected.flipped_y}>
+                <FlipVertical className="w-3.5 h-3.5" /> Flip V
+              </ToolBtn>
+              <ToolBtn testid="rotate-90" onClick={() => update(selected.id, { rotation: (selected.rotation + 15) % 360 })}>
+                <RotateCw className="w-3.5 h-3.5" /> Rotate
+              </ToolBtn>
+              <ToolBtn testid="layer-up" onClick={() => front(selected.id)}>
+                <ArrowUp className="w-3.5 h-3.5" /> Front
+              </ToolBtn>
+              <ToolBtn testid="layer-down" onClick={() => back(selected.id)}>
+                <ArrowDown className="w-3.5 h-3.5" /> Back
+              </ToolBtn>
+              <ToolBtn testid="delete-item" onClick={() => remove(selected.id)} danger>
+                <Trash2 className="w-3.5 h-3.5" /> Delete
+              </ToolBtn>
+            </div>
+          )}
+        </div>
+
+        {/* Right: Items panel */}
+        <aside className="w-80 lg:w-96 border-l border-[#EFEFEF] bg-white flex flex-col">
+          <div className="p-4 border-b border-[#EFEFEF] space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="font-heading text-xl">Items</div>
+              <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">{products.length} loaded</div>
+            </div>
             <div className="relative">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#595959]" />
               <Input
                 data-testid="library-search"
-                placeholder="Search products"
-                value={q} onChange={(e) => setQ(e.target.value)}
-                className="rounded-none border-[#E5E5E5] focus-visible:ring-0 pl-9 bg-white"
+                placeholder="Search fashion + interior"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                className="rounded-none border-[#E5E5E5] focus-visible:ring-0 focus-visible:border-[#1A1A1A] pl-9 h-10"
               />
             </div>
             <div className="flex gap-1">
               {CATS.map((c) => (
-                <button key={c} data-testid={`lib-cat-${c}`} onClick={() => setCat(c)}
-                  className={`px-2 py-1 text-[10px] font-mono uppercase tracking-widest border flex-1 ${cat === c ? "bg-[#1A1A1A] text-white border-[#1A1A1A]" : "bg-white border-[#E5E5E5]"}`}>
+                <button
+                  key={c}
+                  data-testid={`lib-cat-${c}`}
+                  onClick={() => setCat(c)}
+                  className={`flex-1 px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] border ${cat === c ? "bg-[#1A1A1A] text-white border-[#1A1A1A]" : "bg-white border-[#E5E5E5] hover:border-[#1A1A1A]"}`}
+                >
                   {c}
                 </button>
               ))}
@@ -283,142 +360,95 @@ export default function Editor() {
             <div className="flex gap-2">
               <Dialog>
                 <DialogTrigger asChild>
-                  <Button data-testid="open-clip" variant="outline" className="rounded-none flex-1 border-[#1A1A1A] text-xs font-mono uppercase tracking-widest">
-                    <Link2 className="w-3 h-3 mr-1.5" /> Clip URL
-                  </Button>
+                  <button data-testid="open-clip" className={`${baseBtn} flex-1 border-[#1A1A1A] hover:bg-[#1A1A1A] hover:text-white`}>
+                    <Link2 className="w-3 h-3" /> Clip URL
+                  </button>
                 </DialogTrigger>
                 <DialogContent className="rounded-none border-[#E5E5E5]">
-                  <DialogHeader><DialogTitle className="font-heading text-2xl">Clip from URL</DialogTitle></DialogHeader>
+                  <DialogHeader>
+                    <DialogTitle className="font-heading text-2xl">Clip from URL</DialogTitle>
+                  </DialogHeader>
                   <div className="space-y-3">
-                    <Input data-testid="clip-url-input" placeholder="https://shop.example.com/product/..." value={clipUrl} onChange={(e) => setClipUrl(e.target.value)} className="rounded-none border-[#E5E5E5] focus-visible:ring-0" />
-                    <Button data-testid="clip-url-submit" onClick={clipFromUrl} disabled={clipping} className="rounded-none w-full bg-[#1A1A1A]">
+                    <Input data-testid="clip-url-input" placeholder="https://…/product" value={clipUrl} onChange={(e) => setClipUrl(e.target.value)} className="rounded-none border-[#E5E5E5] focus-visible:ring-0" />
+                    <button data-testid="clip-url-submit" onClick={clipFromUrl} disabled={clipping} className={`${baseBtn} w-full bg-[#1A1A1A] text-white border-[#1A1A1A] hover:bg-[#333] py-3`}>
                       {clipping ? "Clipping…" : "Clip product"}
-                    </Button>
-                    <p className="text-xs font-mono text-[#595959]">We extract the product image, title and price from the page metadata.</p>
+                    </button>
+                    <p className="text-xs font-mono text-[#595959]">We extract image, title and price from page metadata.</p>
                   </div>
                 </DialogContent>
               </Dialog>
-              <Button data-testid="open-upload" onClick={() => fileInputRef.current?.click()} variant="outline" className="rounded-none border-[#1A1A1A] text-xs font-mono uppercase tracking-widest">
-                <Upload className="w-3 h-3 mr-1.5" /> Upload
-              </Button>
+              <button data-testid="open-upload" onClick={() => fileInputRef.current?.click()} className={`${baseBtn} border-[#1A1A1A] hover:bg-[#1A1A1A] hover:text-white`}>
+                <Upload className="w-3 h-3" /> Upload
+              </button>
               <input data-testid="upload-input" ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => onUpload(e.target.files[0])} />
             </div>
           </div>
-          <div className="overflow-y-auto p-3 grid grid-cols-2 gap-2">
-            {products.map((p) => (
-              <ProductCard key={p.id} product={p} draggable onAdd={addProduct} />
-            ))}
-          </div>
-        </aside>
 
-        {/* Canvas */}
-        <div className="flex-1 relative overflow-auto bg-white" style={{
-          backgroundImage: "linear-gradient(#EBEBE8 1px, transparent 1px), linear-gradient(90deg, #EBEBE8 1px, transparent 1px)",
-          backgroundSize: "24px 24px",
-        }}>
-          <div
-            ref={canvasRef}
-            data-testid="canvas-area"
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={onCanvasDrop}
-            onClick={() => setSelectedId(null)}
-            className="relative mx-auto my-8 bg-white border border-[#E5E5E5]"
-            style={{ width: 800, height: 800 }}
-          >
-            {items.map((it) => {
-              const sx = it.flipped_x ? -1 : 1;
-              const sy = it.flipped_y ? -1 : 1;
-              return (
+          <div className="overflow-y-auto p-3 grid grid-cols-2 gap-2 flex-1">
+            {products.map((p) => (
               <div
-                key={it.id}
-                data-testid={`canvas-item-${it.id}`}
-                onMouseDown={(e) => onItemDragStart(e, it)}
-                onClick={(e) => { e.stopPropagation(); setSelectedId(it.id); }}
-                className={`absolute select-none ${selectedId === it.id ? "outline outline-2 outline-[#E03C31]" : ""}`}
-                style={{
-                  left: it.x, top: it.y, width: it.width, height: it.height,
-                  transform: `rotate(${it.rotation}deg) scale(${sx}, ${sy})`, zIndex: it.z_index,
-                  cursor: "move",
+                key={p.id}
+                data-testid={`product-card-${p.id}`}
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.setData("application/moodly-product", JSON.stringify(p));
+                  e.dataTransfer.effectAllowed = "copy";
                 }}
+                onClick={() => addProduct(p)}
+                className="group relative border border-[#EFEFEF] bg-white hover:border-[#1A1A1A] transition-colors cursor-pointer"
               >
-                <img
-                  src={resolveImageUrl(it.image_url)}
-                  alt=""
-                  draggable={false}
-                  className="w-full h-full object-contain pointer-events-none"
-                />
-                {selectedId === it.id && (
-                  <div
-                    onMouseDown={(e) => onResizeStart(e, it)}
-                    className="absolute -bottom-1.5 -right-1.5 w-4 h-4 bg-[#E03C31] cursor-se-resize"
-                    style={{ transform: `scale(${sx}, ${sy})` }}
+                <div className="aspect-square bg-[#FAFAFA] overflow-hidden">
+                  <img
+                    src={resolveImageUrl(p.image_url)}
+                    alt={p.title}
+                    draggable={false}
+                    className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
                   />
-                )}
-              </div>
-            );})}
-            {items.length === 0 && (
-              <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                <div className="text-center">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#E03C31]">◇ Empty Canvas</div>
-                  <div className="font-heading text-3xl mt-3 text-[#1A1A1A]">Drag products here</div>
-                  <div className="font-body text-sm text-[#595959] mt-2">Or click any product in the library</div>
                 </div>
+                <div className="p-2">
+                  <div className="text-[11px] font-body truncate">{p.title}</div>
+                  <div className="text-[9px] font-mono uppercase tracking-[0.18em] text-[#595959] truncate">{p.brand}{p.price ? ` · ${p.price}` : ""}</div>
+                </div>
+                <div className="absolute top-1.5 right-1.5 opacity-0 group-hover:opacity-100 transition-opacity bg-[#1A1A1A] text-white p-1">
+                  <Plus className="w-3 h-3" />
+                </div>
+              </div>
+            ))}
+            {products.length === 0 && (
+              <div className="col-span-2 text-center py-10 font-body text-sm text-[#595959]">
+                <X className="w-5 h-5 mx-auto mb-2" />
+                No items match.
               </div>
             )}
           </div>
-        </div>
 
-        {/* Right inspector */}
-        <aside className="w-72 border-l border-[#E5E5E5] bg-[#F5F5F3] p-4 space-y-4">
-          <div className="font-mono text-[10px] uppercase tracking-widest text-[#595959]">⌗ Inspector</div>
-          {selected ? (
-            <div className="space-y-3" data-testid="inspector-panel">
-              <div className="border border-[#E5E5E5] p-3 bg-white">
-                <div className="aspect-square bg-[#F5F5F3] mb-2 overflow-hidden">
-                  <img src={resolveImageUrl(selected.image_url)} alt="" className="w-full h-full object-contain" />
-                </div>
-                <div className="space-y-2">
-                  <label className="font-mono text-[10px] uppercase tracking-widest text-[#595959]">Width</label>
-                  <input data-testid="inspector-width" type="range" min={40} max={600} value={selected.width} onChange={(e) => updateItem(selected.id, { width: +e.target.value })} className="w-full" />
-                  <label className="font-mono text-[10px] uppercase tracking-widest text-[#595959]">Height</label>
-                  <input data-testid="inspector-height" type="range" min={40} max={600} value={selected.height} onChange={(e) => updateItem(selected.id, { height: +e.target.value })} className="w-full" />
-                  <label className="font-mono text-[10px] uppercase tracking-widest text-[#595959]">Rotation</label>
-                  <input data-testid="inspector-rotation" type="range" min={-180} max={180} value={selected.rotation} onChange={(e) => updateItem(selected.id, { rotation: +e.target.value })} className="w-full" />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <Button data-testid="layer-up" onClick={() => bringForward(selected.id)} variant="outline" className="rounded-none text-xs font-mono uppercase tracking-widest border-[#1A1A1A]"><ArrowUp className="w-3 h-3 mr-1" /> Front</Button>
-                <Button data-testid="layer-down" onClick={() => sendBack(selected.id)} variant="outline" className="rounded-none text-xs font-mono uppercase tracking-widest border-[#1A1A1A]"><ArrowDown className="w-3 h-3 mr-1" /> Back</Button>
-                <Button data-testid="rotate-90" onClick={() => updateItem(selected.id, { rotation: (selected.rotation + 15) % 360 })} variant="outline" className="rounded-none text-xs font-mono uppercase tracking-widest border-[#1A1A1A]"><RotateCw className="w-3 h-3 mr-1" /> Rotate</Button>
-                <Button data-testid="delete-item" onClick={() => removeItem(selected.id)} variant="outline" className="rounded-none text-xs font-mono uppercase tracking-widest text-[#E03C31] border-[#E03C31]"><Trash2 className="w-3 h-3 mr-1" /> Delete</Button>
-                <Button data-testid="flip-h" onClick={() => updateItem(selected.id, { flipped_x: !selected.flipped_x })} variant="outline" className={`rounded-none text-xs font-mono uppercase tracking-widest border-[#1A1A1A] ${selected.flipped_x ? "bg-[#1A1A1A] text-white" : ""}`}><FlipHorizontal className="w-3 h-3 mr-1" /> Flip H</Button>
-                <Button data-testid="flip-v" onClick={() => updateItem(selected.id, { flipped_y: !selected.flipped_y })} variant="outline" className={`rounded-none text-xs font-mono uppercase tracking-widest border-[#1A1A1A] ${selected.flipped_y ? "bg-[#1A1A1A] text-white" : ""}`}><FlipVertical className="w-3 h-3 mr-1" /> Flip V</Button>
-              </div>
-              <Button
-                data-testid="remove-bg"
-                onClick={() => removeBg(selected)}
-                disabled={removingBg}
-                className="rounded-none w-full bg-[#E03C31] hover:bg-[#C02F25] text-white text-xs font-mono uppercase tracking-widest py-3"
-              >
-                <Sparkles className="w-3 h-3 mr-1.5" /> {removingBg ? "Removing…" : "Remove background"}
-              </Button>
-            </div>
-          ) : (
-            <div className="text-xs font-body text-[#595959]">Select an item on the canvas to edit it.</div>
-          )}
-
-          <div className="pt-4 border-t border-[#E5E5E5]">
-            <label className="font-mono text-[10px] uppercase tracking-widest text-[#595959]">Description</label>
+          {/* Description footer */}
+          <div className="p-3 border-t border-[#EFEFEF] bg-[#FAFAFA]">
+            <label className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#595959]">Description</label>
             <textarea
               data-testid="set-description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full mt-2 border border-[#E5E5E5] focus:border-[#1A1A1A] focus:outline-none p-2 text-sm font-body"
-              rows={4}
+              className="w-full mt-1 border border-[#E5E5E5] focus:border-[#1A1A1A] focus:outline-none p-2 text-sm font-body bg-white"
+              rows={2}
+              placeholder="A short caption…"
             />
           </div>
         </aside>
       </div>
     </div>
+  );
+}
+
+function ToolBtn({ children, onClick, disabled, testid, active, accent, danger }) {
+  let cls = "px-3 py-2 font-mono text-[10px] uppercase tracking-[0.18em] border-r border-[#1A1A1A]/15 last:border-r-0 inline-flex items-center gap-1.5 transition-colors ";
+  if (danger) cls += "text-[#E03C31] hover:bg-[#E03C31] hover:text-white ";
+  else if (accent) cls += "bg-[#E03C31] text-white hover:bg-[#C02F25] ";
+  else if (active) cls += "bg-[#1A1A1A] text-white ";
+  else cls += "bg-white text-[#1A1A1A] hover:bg-[#F5F5F3] ";
+  return (
+    <button data-testid={testid} disabled={disabled} onClick={onClick} className={cls}>
+      {children}
+    </button>
   );
 }

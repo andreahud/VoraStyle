@@ -775,53 +775,51 @@ async def seed():
                 "created_at": datetime.now(timezone.utc).isoformat(),
             })
 
-    # sample sets
-    if await db.sets.count_documents({}) == 0:
+    # sample sets — create a richer feed
+    if await db.sets.count_documents({}) < 4:
         demo_user = await db.users.find_one({"email": demo_email})
-        prods = await db.products.find({"category": "fashion"}, {"_id": 0}).limit(4).to_list(4)
-        items = []
-        for i, p in enumerate(prods):
-            items.append({
-                "product_id": p["id"], "image_url": p["image_url"],
-                "x": 80 + (i % 2) * 220, "y": 60 + (i // 2) * 240,
-                "width": 200, "height": 200, "rotation": 0, "z_index": i + 1,
-            })
-        await db.sets.insert_one({
-            "id": str(uuid.uuid4()),
-            "title": "Minimal Editorial Look",
-            "description": "Soft neutrals, editorial styling.",
-            "cover_image": prods[0]["image_url"] if prods else "",
-            "items": items,
-            "tags": ["minimal", "editorial", "neutrals"],
-            "category": "fashion",
-            "author_id": demo_user["id"],
-            "likes_count": 12,
-            "comments_count": 0,
-            "created_at": datetime.now(timezone.utc).isoformat(),
-        })
 
-        prods2 = await db.products.find({"category": "interior"}, {"_id": 0}).limit(4).to_list(4)
-        items2 = []
-        for i, p in enumerate(prods2):
-            items2.append({
-                "product_id": p["id"], "image_url": p["image_url"],
-                "x": 40 + (i % 2) * 240, "y": 40 + (i // 2) * 240,
-                "width": 220, "height": 220, "rotation": 0, "z_index": i + 1,
+        async def _build_set(title, desc, category, tags, picks_filter):
+            ps = await db.products.find(picks_filter, {"_id": 0}).limit(6).to_list(6)
+            if not ps:
+                return
+            items = []
+            for i, p in enumerate(ps):
+                col = i % 3
+                row = i // 3
+                items.append({
+                    "product_id": p["id"], "image_url": p["image_url"],
+                    "x": 60 + col * 240, "y": 60 + row * 280,
+                    "width": 200, "height": 200, "rotation": (i % 2) * 4 - 2,
+                    "z_index": i + 1,
+                    "flipped_x": False, "flipped_y": False,
+                })
+            existing = await db.sets.find_one({"title": title})
+            if existing:
+                return
+            await db.sets.insert_one({
+                "id": str(uuid.uuid4()),
+                "title": title, "description": desc,
+                "cover_image": ps[0]["image_url"],
+                "items": items, "tags": tags, "category": category,
+                "author_id": demo_user["id"],
+                "likes_count": 0, "comments_count": 0,
+                "created_at": datetime.now(timezone.utc).isoformat(),
             })
-        await db.sets.insert_one({
-            "id": str(uuid.uuid4()),
-            "title": "Quiet Living Room",
-            "description": "Warm light, calm tones.",
-            "cover_image": prods2[0]["image_url"] if prods2 else "",
-            "items": items2,
-            "tags": ["interior", "minimal", "warm"],
-            "category": "interior",
-            "author_id": demo_user["id"],
-            "likes_count": 8,
-            "comments_count": 0,
-            "created_at": datetime.now(timezone.utc).isoformat(),
-        })
-        await db.users.update_one({"id": demo_user["id"]}, {"$set": {"sets_count": 2}})
+            await db.users.update_one({"id": demo_user["id"]}, {"$inc": {"sets_count": 1}})
+
+        await _build_set("Minimal Editorial Look", "Soft neutrals, editorial styling.", "fashion",
+                         ["minimal", "editorial", "neutrals"], {"category": "fashion"})
+        await _build_set("Quiet Living Room", "Warm light, calm tones.", "interior",
+                         ["minimal", "warm"], {"category": "interior"})
+        await _build_set("Off-Duty Weekend", "Effortless basics for the weekend.", "fashion",
+                         ["weekend", "casual"], {"category": "fashion", "title": {"$regex": "Sneaker|Sweater|Jeans|Tote", "$options": "i"}})
+        await _build_set("Soft Studio", "A studio nook in linen and oak.", "interior",
+                         ["studio", "linen"], {"category": "interior", "title": {"$regex": "Sofa|Lamp|Vase|Plant|Bedding", "$options": "i"}})
+        await _build_set("Evening Out", "Black-tie staples.", "fashion",
+                         ["eveningwear", "noir"], {"category": "fashion", "title": {"$regex": "Dress|Heel|Earring|Bag|Watch", "$options": "i"}})
+        await _build_set("Reading Corner", "A quiet place to read.", "interior",
+                         ["calm", "reading"], {"category": "interior", "title": {"$regex": "Chair|Lamp|Books|Throw|Rug", "$options": "i"}})
 
 
 @app.on_event("startup")

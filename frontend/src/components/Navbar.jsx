@@ -1,7 +1,6 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { Button } from "@/components/ui/button";
-import { Search, Coffee } from "lucide-react";
+import { Coffee, Plus, LogOut } from "lucide-react";
 
 export default function Navbar() {
   const { user, logout } = useAuth();
@@ -11,66 +10,84 @@ export default function Navbar() {
 
   if (isEditor) return null;
 
+  const navItem = (to, label, testid) => {
+    const active = location.pathname === to || (to !== "/" && location.pathname.startsWith(to));
+    return (
+      <Link
+        to={to}
+        data-testid={testid}
+        className={`font-body text-[13px] tracking-wide transition-colors hover:text-[#1A1A1A] ${active ? "text-[#1A1A1A]" : "text-[#595959]"}`}
+      >
+        {label}
+      </Link>
+    );
+  };
+
   return (
-    <nav className="sticky top-0 z-50 backdrop-blur-xl bg-white/75 border-b border-[#E5E5E5]/60">
-      <div className="max-w-7xl mx-auto px-4 sm:px-8 h-16 flex items-center justify-between">
-        <Link to="/" data-testid="nav-logo" className="flex items-baseline gap-1.5">
-          <span className="font-heading text-2xl tracking-tight text-[#1A1A1A]">Moodly</span>
-          <span className="font-mono text-[10px] uppercase tracking-[0.25em] text-[#E03C31]">style+space</span>
+    <nav className="sticky top-0 z-50 bg-white/85 backdrop-blur-xl border-b border-[#EFEFEF]">
+      <div className="max-w-[1400px] mx-auto px-6 h-14 grid grid-cols-3 items-center">
+        {/* Left: nav links */}
+        <div className="hidden md:flex items-center gap-7">
+          {navItem("/", "Home", "nav-home")}
+          {navItem("/discover", "Sets", "nav-discover")}
+          {navItem("/editor", "Create", "nav-create-link")}
+          {navItem("/products", "Shop", "nav-products")}
+        </div>
+        <div className="md:hidden" />
+
+        {/* Center: logo */}
+        <Link to="/" data-testid="nav-logo" className="flex justify-center items-baseline gap-1.5">
+          <span className="font-heading text-[26px] tracking-tight text-[#1A1A1A]">Moodly</span>
+          <span className="hidden sm:inline font-mono text-[9px] uppercase tracking-[0.3em] text-[#E03C31]">style+space</span>
         </Link>
 
-        <div className="hidden md:flex items-center gap-7 font-body text-sm">
-          <Link data-testid="nav-discover" to="/discover" className="hover:text-[#E03C31] transition-colors">Discover</Link>
-          <Link data-testid="nav-products" to="/products" className="hover:text-[#E03C31] transition-colors">Products</Link>
-          <Link data-testid="nav-support" to="/support" className="hover:text-[#E03C31] transition-colors">Support</Link>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <Link to="/support" data-testid="nav-tip" className="hidden sm:inline-flex">
-            <Button variant="outline" className="rounded-none border-[#E03C31] text-[#E03C31] hover:bg-[#E03C31] hover:text-white px-3 py-2 h-9 text-xs uppercase tracking-widest font-mono">
-              <Coffee className="w-3.5 h-3.5 mr-1.5" /> Tip
-            </Button>
-          </Link>
-          <Link to="/editor" data-testid="nav-create">
-            <Button className="rounded-none bg-[#1A1A1A] hover:bg-[#333] text-white font-body px-4 py-2 h-9 text-xs uppercase tracking-widest font-mono">
-              + Create Set
-            </Button>
-          </Link>
-          <button
-            data-testid="nav-search"
-            onClick={() => navigate("/discover")}
-            className="hidden md:inline-flex items-center gap-2 px-3 py-2 border border-[#E5E5E5] text-xs font-mono uppercase tracking-widest hover:border-[#1A1A1A] transition-colors"
+        {/* Right: actions */}
+        <div className="flex items-center justify-end gap-3">
+          <Link
+            to="/support"
+            data-testid="nav-tip"
+            className="hidden sm:inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.18em] text-[#E03C31] hover:underline underline-offset-4"
           >
-            <Search className="w-3.5 h-3.5" /> Search
-          </button>
+            <Coffee className="w-3.5 h-3.5" /> Tip
+          </Link>
+          <Link
+            to="/editor"
+            data-testid="nav-create"
+            className="hidden md:inline-flex items-center gap-1 px-3 py-1.5 bg-[#1A1A1A] text-white font-mono text-[11px] uppercase tracking-[0.18em] hover:bg-[#333]"
+          >
+            <Plus className="w-3 h-3" /> Create
+          </Link>
           {user ? (
             <>
               <Link
                 data-testid="nav-profile"
                 to={`/users/${user.id}`}
-                className="hidden sm:flex items-center gap-2 px-3 py-2 border border-transparent hover:border-[#E5E5E5] text-sm"
+                className="hidden sm:flex items-center gap-2 group"
               >
-                <span className="w-7 h-7 bg-[#1A1A1A] text-white flex items-center justify-center font-mono text-xs">
+                <span className="w-7 h-7 bg-[#1A1A1A] text-white flex items-center justify-center font-mono text-[11px]">
                   {user.username?.[0]?.toUpperCase()}
                 </span>
-                <span>@{user.username}</span>
               </Link>
-              <Button
+              <button
                 data-testid="nav-logout"
-                variant="ghost"
                 onClick={async () => { await logout(); navigate("/"); }}
-                className="rounded-none text-xs font-mono uppercase tracking-widest"
+                className="text-[#595959] hover:text-[#1A1A1A]"
+                aria-label="Sign out"
               >
-                Logout
-              </Button>
+                <LogOut className="w-4 h-4" />
+              </button>
             </>
           ) : (
             <>
-              <Link data-testid="nav-login" to="/login" className="text-sm hidden sm:inline">Login</Link>
-              <Link to="/register" data-testid="nav-signup">
-                <Button className="rounded-none bg-[#1A1A1A] hover:bg-[#333] text-white font-body px-5">
-                  Get Started
-                </Button>
+              <Link data-testid="nav-login" to="/login" className="font-body text-[13px] text-[#595959] hover:text-[#1A1A1A]">
+                Sign in
+              </Link>
+              <Link
+                to="/register"
+                data-testid="nav-signup"
+                className="hidden sm:inline-flex items-center px-3 py-1.5 border border-[#1A1A1A] text-[#1A1A1A] font-mono text-[11px] uppercase tracking-[0.18em] hover:bg-[#1A1A1A] hover:text-white transition-colors"
+              >
+                Join
               </Link>
             </>
           )}
