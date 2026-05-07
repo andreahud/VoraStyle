@@ -15,6 +15,7 @@ import Pricing from "@/pages/Pricing";
 import Support from "@/pages/Support";
 import Clipper from "@/pages/Clipper";
 import Contact from "@/pages/Contact";
+import Admin from "@/pages/Admin";
 import ProtectedRoute from "@/components/ProtectedRoute";
 
 function App() {
@@ -37,6 +38,7 @@ function App() {
             <Route path="/support" element={<Support />} />
             <Route path="/clipper" element={<Clipper />} />
             <Route path="/contact" element={<Contact />} />
+            <Route path="/admin" element={<ProtectedRoute><Admin /></ProtectedRoute>} />
           </Routes>
           <Toaster position="bottom-right" />
         </AuthProvider>

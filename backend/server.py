@@ -142,10 +142,18 @@ def public_user(u: dict) -> dict:
         "bio": u.get("bio", ""),
         "avatar_url": u.get("avatar_url", ""),
         "plan": u.get("plan", "free"),
+        "role": u.get("role", "user"),
         "followers_count": u.get("followers_count", 0),
         "following_count": u.get("following_count", 0),
         "sets_count": u.get("sets_count", 0),
     }
+
+
+async def get_admin_user(request: Request) -> dict:
+    user = await get_current_user(request)
+    if user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Admin only")
+    return user
 
 
 async def get_current_user(request: Request) -> dict:
@@ -676,6 +684,90 @@ async def donation_stats():
         total += float(d.get("amount", 0))
         count += 1
     return {"total": round(total, 2), "count": count, "currency": "USD", "mock": True}
+
+
+# ---------- Admin endpoints ----------
+@api_router.get("/admin/stats")
+async def admin_stats(_: dict = Depends(get_admin_user)):
+    users = await db.users.count_documents({})
+    admins = await db.users.count_documents({"role": "admin"})
+    sets_total = await db.sets.count_documents({})
+    sets_featured = await db.sets.count_documents({"featured": True})
+    products = await db.products.count_documents({})
+    donations_count = await db.donations.count_documents({})
+    donations_total = 0.0
+    async for d in db.donations.find({}, {"_id": 0, "amount": 1}):
+        donations_total += float(d.get("amount", 0))
+    likes = await db.likes.count_documents({})
+    comments = await db.comments.count_documents({})
+    return {
+        "users": users, "admins": admins,
+        "sets": sets_total, "featured_sets": sets_featured,
+        "products": products,
+        "donations": {"count": donations_count, "total": round(donations_total, 2)},
+        "engagement": {"likes": likes, "comments": comments},
+    }
+
+
+@api_router.get("/admin/users")
+async def admin_list_users(_: dict = Depends(get_admin_user), limit: int = 200):
+    items = await db.users.find({}, {"_id": 0, "password_hash": 0}).sort("created_at", -1).limit(limit).to_list(limit)
+    return items
+
+
+@api_router.post("/admin/users/{user_id}/role")
+async def admin_set_role(user_id: str, role: str, _: dict = Depends(get_admin_user)):
+    if role not in ("user", "admin", "curator"):
+        raise HTTPException(status_code=400, detail="Invalid role")
+    res = await db.users.update_one({"id": user_id}, {"$set": {"role": role}})
+    if res.matched_count == 0:
+        raise HTTPException(status_code=404, detail="User not found")
+    return {"ok": True, "role": role}
+
+
+@api_router.delete("/admin/users/{user_id}")
+async def admin_delete_user(user_id: str, admin: dict = Depends(get_admin_user)):
+    if user_id == admin["id"]:
+        raise HTTPException(status_code=400, detail="You can't delete your own account here")
+    user = await db.users.find_one({"id": user_id})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    # Cascade: their sets, likes, comments, follows
+    await db.sets.delete_many({"author_id": user_id})
+    await db.likes.delete_many({"user_id": user_id})
+    await db.comments.delete_many({"user_id": user_id})
+    await db.follows.delete_many({"$or": [{"follower_id": user_id}, {"followee_id": user_id}]})
+    await db.users.delete_one({"id": user_id})
+    return {"ok": True}
+
+
+@api_router.get("/admin/sets")
+async def admin_list_sets(_: dict = Depends(get_admin_user), limit: int = 200):
+    sets = await db.sets.find({}, {"_id": 0}).sort([("featured", -1), ("created_at", -1)]).limit(limit).to_list(limit)
+    for s in sets:
+        author = await db.users.find_one({"id": s["author_id"]}, {"_id": 0})
+        s["author"] = {"id": author["id"], "username": author["username"]} if author else None
+    return sets
+
+
+@api_router.delete("/admin/sets/{set_id}")
+async def admin_delete_set(set_id: str, _: dict = Depends(get_admin_user)):
+    s = await db.sets.find_one({"id": set_id})
+    if not s:
+        raise HTTPException(status_code=404, detail="Not found")
+    await db.sets.delete_one({"id": set_id})
+    await db.likes.delete_many({"set_id": set_id})
+    await db.comments.delete_many({"set_id": set_id})
+    await db.users.update_one({"id": s["author_id"]}, {"$inc": {"sets_count": -1}})
+    return {"ok": True}
+
+
+@api_router.post("/admin/sets/{set_id}/feature")
+async def admin_toggle_feature(set_id: str, featured: bool, _: dict = Depends(get_admin_user)):
+    res = await db.sets.update_one({"id": set_id}, {"$set": {"featured": featured}})
+    if res.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Not found")
+    return {"ok": True, "featured": featured}
 
 
 # ---------- Health ----------
