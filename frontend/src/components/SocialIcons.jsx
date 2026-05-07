@@ -26,9 +26,9 @@ export const PinterestIcon = ({ className = "w-4 h-4" }) => (
 );
 
 const LINKS = [
-  { href: "https://www.facebook.com/vorastyle",  label: "Facebook",  Icon: FacebookIcon,  testid: "social-facebook" },
-  { href: "https://www.instagram.com/vorastyle", label: "Instagram", Icon: InstagramIcon, testid: "social-instagram" },
-  { href: "https://www.pinterest.com/vorastyle", label: "Pinterest", Icon: PinterestIcon, testid: "social-pinterest" },
+  { href: process.env.REACT_APP_FACEBOOK_URL  || "https://www.facebook.com/vorastyle",     label: "Facebook",  Icon: FacebookIcon,  testid: "social-facebook" },
+  { href: process.env.REACT_APP_INSTAGRAM_URL || "https://www.instagram.com/vorastyle512", label: "Instagram", Icon: InstagramIcon, testid: "social-instagram" },
+  { href: process.env.REACT_APP_PINTEREST_URL || "https://www.pinterest.com/vorastyle",    label: "Pinterest", Icon: PinterestIcon, testid: "social-pinterest" },
 ];
 
 /**
