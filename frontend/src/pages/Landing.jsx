@@ -272,6 +272,7 @@ export default function Landing() {
             <Link to="/products">The Clipper</Link>
             <Link to="/clipper">Extension</Link>
             <Link to="/support">Tip</Link>
+            <Link to="/contact">Contact</Link>
           </div>
           <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">
             © 2026 · Style + Space

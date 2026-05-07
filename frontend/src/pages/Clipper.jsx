@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { BACKEND_URL } from "@/lib/api";
-import { ChevronRight, Chrome, MousePointer2, Plus, Sparkles, Lock, Globe, Zap, Download, FolderOpen, ToggleRight, Settings2 } from "lucide-react";
+import { ChevronRight, Chrome, MousePointer2, Plus, Sparkles, Lock, Globe, Zap, Download, FolderOpen, ToggleRight, Settings2, LifeBuoy, Mail } from "lucide-react";
 
 const DOWNLOAD_URL = `${BACKEND_URL}/api/clipper/download`;
 
@@ -195,6 +195,26 @@ export default function Clipper() {
                 <div className="font-body text-sm mt-2 leading-relaxed">
                   Chrome will show a yellow "Developer mode extensions" banner — that's normal for unpacked extensions and goes away once we ship the public Web Store build. Source is plain JavaScript: feel free to inspect <code className="font-mono text-[12px] bg-white/10 px-1.5">background.js</code> before installing.
                 </div>
+              </div>
+
+              {/* Support callout */}
+              <div data-testid="clipper-support" className="mt-4 grid grid-cols-[44px_1fr_auto] items-center gap-4 bg-white border border-[#1A1A1A] p-5">
+                <div className="w-11 h-11 bg-[#E03C31] text-white flex items-center justify-center">
+                  <LifeBuoy className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="font-heading text-lg leading-tight">Having trouble downloading or installing?</div>
+                  <div className="font-body text-sm text-[#595959] mt-1 leading-relaxed">
+                    We're here to help — drop us a line and a real human will reply.
+                  </div>
+                </div>
+                <a
+                  data-testid="clipper-support-email"
+                  href="mailto:Support@VoraStyle.com?subject=Clipper%20install%20help"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#1A1A1A] hover:bg-[#333] text-white font-mono text-[11px] uppercase tracking-[0.18em]"
+                >
+                  <Mail className="w-3.5 h-3.5" /> Support@VoraStyle.com
+                </a>
               </div>
             </div>
           </div>
