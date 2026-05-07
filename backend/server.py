@@ -157,11 +157,16 @@ async def get_admin_user(request: Request) -> dict:
 
 
 async def get_current_user(request: Request) -> dict:
-    token = request.cookies.get("access_token")
+    # Prefer an explicit Authorization: Bearer header over the cookie.
+    # This way an active admin tab can never have its identity silently
+    # overridden by a stale cookie left over from a different account
+    # (e.g. testing /auth/register on the same tab).
+    token = None
+    auth_header = request.headers.get("Authorization", "")
+    if auth_header.startswith("Bearer "):
+        token = auth_header[7:]
     if not token:
-        auth_header = request.headers.get("Authorization", "")
-        if auth_header.startswith("Bearer "):
-            token = auth_header[7:]
+        token = request.cookies.get("access_token")
     if not token:
         raise HTTPException(status_code=401, detail="Not authenticated")
     try:

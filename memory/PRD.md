@@ -17,9 +17,10 @@ Subsequent pivots: free-to-use + tip jar; modernised Polyvore UI (slim header, m
 - Domain colors: `#1A1A1A` / `#FFFFFF` / `#E03C31` (red accent)
 
 ## Implemented (Feb 2026)
-- JWT auth (register/login/logout/me) with httpOnly cookies + Bearer token fallback for tools/extension.
+- JWT auth (register/login/logout/me) with httpOnly cookies + Bearer token fallback for tools/extension. **Bearer takes priority over cookie** so an active admin tab is never silently re-auth'd if a different account registers in the same tab.
 - Product library with search + category filter; **138+ products** (61 hand-seeded + 77 from public DummyJSON API across 13 subcategories).
-- `/api/products/clip` — server-side scrape (og:image/title/price) for any URL.
+- `GET /api/products?mine=true` — filters to the signed-in user's own clips/uploads (My Library view).
+- `/api/products/clip` — server-side scrape (og:image/title/price/JSON-LD Product schema/largest-img fallback). Sends a real Chrome User-Agent + Accept-Language so retailer bot-walls don't trigger. JS-only retailers (Talbots, Zara, Nordstrom…) return a clear error pointing the user to the browser extension instead.
 - `/api/products/clip-image` — direct image clip endpoint used by the browser extension; tagged `via:"extension"`.
 - `/api/products/upload` — multipart upload via Emergent object storage.
 - `/api/images/remove-bg` — AI background removal (rembg + u2netp local model, no third-party key).
@@ -33,7 +34,10 @@ Subsequent pivots: free-to-use + tip jar; modernised Polyvore UI (slim header, m
 - Pricing endpoint slimmed to Free + Atelier (placeholder, not gating any feature).
 - 6 hand-curated demo sets seeded.
 - **Clipper page (`/clipper`)** — full extension docs in-app: hero with mock browser context-menu, 3 ways to clip, MV3 architecture + actual JS code, API reference, browser support matrix, privacy.
-- Browser extension drafted at `/app/extension/`: `manifest.json` (MV3) + `background.js` + `content.js` (Shadow-DOM injected button) + `popup.html|css|js` + 4 PNG icons + `README.md` + `ARCHITECTURE.md`.
+- Browser extension drafted at `/app/extension/`: `manifest.json` (MV3) + `background.js` + `content.js` (Shadow-DOM injected button) + `popup.html|css|js` + 4 PNG icons + `README.md` + `ARCHITECTURE.md`. DEFAULT_API now points to `https://vorastyle.com`.
+- **Admin Console** (`/admin`): stats / users / sets tabs. Roles: user / curator / admin. Per-user **Curator + Admin promote** buttons + bulk-delete checkboxes (`POST /api/admin/users/bulk-delete`). Self-row protected. Cascade-deletes sets/likes/comments/follows.
+- **Global Footer** (`/app/frontend/src/components/Footer.jsx`) on every page: VoraStyle brand, tagline, social icons (Facebook + Instagram + Pinterest), Explore links, Company links (Contact, Tip, **Privacy Policy**, **Terms of Service**), prominent `Support@VoraStyle.com` mailto, © 2026 + Beta badge. Hidden inside `/editor` so the canvas keeps the full viewport.
+- New legal pages `/privacy` and `/terms` with editorial boilerplate.
 
 ## User Personas
 - **Curator** (creator): builds sets, clips products via web or extension, shares to feed.
