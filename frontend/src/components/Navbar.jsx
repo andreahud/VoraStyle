@@ -1,6 +1,7 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { Coffee, Plus, LogOut, Chrome } from "lucide-react";
+import { Coffee, Plus, LogOut } from "lucide-react";
+import SocialIcons from "@/components/SocialIcons";
 
 export default function Navbar() {
   const { user, logout } = useAuth();
@@ -45,8 +46,9 @@ export default function Navbar() {
           <span className="hidden lg:inline font-mono text-[9px] uppercase tracking-[0.3em] text-[#595959] ml-1">creative curation collective</span>
         </Link>
 
-        {/* Right: actions */}
+        {/* Right: social icons + actions */}
         <div className="flex items-center justify-end gap-3">
+          <SocialIcons size="sm" variant="ghost" className="hidden sm:flex mr-1" testidPrefix="nav-" />
           <Link
             to="/support"
             data-testid="nav-tip"

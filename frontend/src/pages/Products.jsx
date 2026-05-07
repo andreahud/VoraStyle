@@ -1,46 +1,76 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import api, { resolveImageUrl } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
+import { CATEGORIES, getSubcats } from "@/lib/categories";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Search, Link2, Plus, Upload } from "lucide-react";
 import { toast } from "sonner";
 
-const CATS = ["all", "fashion", "interior"];
-
 export default function Products() {
   const nav = useNavigate();
   const { user } = useAuth();
   const [products, setProducts] = useState([]);
   const [q, setQ] = useState("");
-  const [cat, setCat] = useState("all");
-  const [scope, setScope] = useState("all"); // "all" | "mine"
+  const [cat, setCat] = useState("all");           // "all" | category value
+  const [sub, setSub] = useState("all");           // "all" | subcategory value
+  const [scope, setScope] = useState("all");       // "all" | "mine"
   const [clipUrl, setClipUrl] = useState("");
+  const [clipCat, setClipCat] = useState("fashion");
+  const [clipSub, setClipSub] = useState("");
   const [clipping, setClipping] = useState(false);
+  const lastLoadedAt = useRef(0);
+
+  const subOptions = cat !== "all" ? getSubcats(cat) : [];
+
+  // Reset subcategory when category changes
+  useEffect(() => { setSub("all"); }, [cat]);
 
   const load = async () => {
     const params = new URLSearchParams();
     if (q) params.set("q", q);
     if (cat !== "all") params.set("category", cat);
+    if (sub !== "all") params.set("subcategory", sub);
     if (scope === "mine" && user) params.set("mine", "true");
     params.set("limit", "200");
     const { data } = await api.get(`/products?${params.toString()}`);
     setProducts(data);
+    lastLoadedAt.current = Date.now();
   };
 
-  useEffect(() => { const t = setTimeout(load, 200); return () => clearTimeout(t); /* eslint-disable-line */ }, [q, cat, scope, user]);
+  useEffect(() => { const t = setTimeout(load, 200); return () => clearTimeout(t); /* eslint-disable-line */ }, [q, cat, sub, scope, user]);
+
+  // Auto-refresh "My Library" when the user returns to the tab — fixes the
+  // perceived "lag" between clipping in another tab/the extension and seeing
+  // the item appear here. Throttled to 1×/3s to avoid hammering the API.
+  useEffect(() => {
+    if (scope !== "mine") return;
+    const onFocus = () => {
+      if (Date.now() - lastLoadedAt.current > 3000) load();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
+    };
+    /* eslint-disable-next-line react-hooks/exhaustive-deps */
+  }, [scope]);
 
   const clip = async () => {
     if (!user) { toast.error("Login to clip products"); return nav("/login"); }
     if (!clipUrl) return;
     setClipping(true);
     try {
-      const { data } = await api.post("/products/clip", { url: clipUrl });
+      const { data } = await api.post("/products/clip", {
+        url: clipUrl,
+        category: clipCat,
+        subcategory: clipSub,
+      });
       toast.success(`Clipped: ${data.title}`);
       setClipUrl("");
-      // Switch to "Mine" so the user immediately sees what they just clipped
       setScope("mine");
       load();
     } catch (e) {
@@ -56,6 +86,7 @@ export default function Products() {
     fd.append("file", file);
     fd.append("title", file.name.replace(/\.[^.]+$/, ""));
     fd.append("category", cat === "all" ? "fashion" : cat);
+    if (sub !== "all") fd.append("subcategory", sub);
     try {
       await api.post("/products/upload", fd, { headers: { "Content-Type": "multipart/form-data" } });
       toast.success("Uploaded");
@@ -83,10 +114,10 @@ export default function Products() {
         {/* Browser extension promo */}
         <div className="mt-8 grid grid-cols-1 md:grid-cols-[1fr_auto] gap-6 items-center bg-[#1A1A1A] text-white p-5 sm:p-6 border border-[#1A1A1A]">
           <div>
-            <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#E03C31] mb-2">◇ New · v0.1 · MV3</div>
+            <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#E03C31] mb-2">◇ New · v0.2 · MV3</div>
             <h3 className="font-heading text-2xl sm:text-3xl tracking-tight">VoraStyle Clipper · browser extension</h3>
             <p className="font-body text-sm text-white/70 mt-2 max-w-2xl leading-relaxed">
-              Right-click any image on any retailer, choose <em>Clip image to VoraStyle</em>, and the product lands in your library — ready to drag onto a canvas. Chrome/Edge/Brave today, Safari + Firefox in the works.
+              Right-click any image on any retailer, choose <em>Clip image to VoraStyle</em>, pick the category, and the product lands in your library — ready to drag onto a canvas.
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-2">
@@ -99,9 +130,9 @@ export default function Products() {
           </div>
         </div>
 
+        {/* Filter bar — scope, category, subcategory */}
         <div className="mt-8 flex flex-col lg:flex-row gap-4 lg:items-center lg:justify-between">
           <div className="flex gap-2 flex-wrap items-center">
-            {/* Scope toggle: All vs Mine */}
             {user && (
               <div className="flex border border-[#E5E5E5] mr-2" data-testid="products-scope-toggle">
                 <button
@@ -120,16 +151,36 @@ export default function Products() {
                 </button>
               </div>
             )}
-            {CATS.map((c) => (
+            {/* Top-level category */}
+            <button
+              data-testid="products-filter-all"
+              onClick={() => setCat("all")}
+              className={`px-3 py-2 font-mono text-[10px] uppercase tracking-widest border ${cat === "all" ? "bg-[#1A1A1A] text-white border-[#1A1A1A]" : "bg-white text-[#1A1A1A] border-[#E5E5E5] hover:border-[#1A1A1A]"}`}
+            >
+              All
+            </button>
+            {CATEGORIES.map((c) => (
               <button
-                key={c}
-                data-testid={`products-filter-${c}`}
-                onClick={() => setCat(c)}
-                className={`px-4 py-2 font-mono text-[10px] uppercase tracking-widest border ${cat === c ? "bg-[#1A1A1A] text-white border-[#1A1A1A]" : "bg-white text-[#1A1A1A] border-[#E5E5E5] hover:border-[#1A1A1A]"}`}
+                key={c.value}
+                data-testid={`products-filter-${c.value}`}
+                onClick={() => setCat(c.value)}
+                className={`px-3 py-2 font-mono text-[10px] uppercase tracking-widest border ${cat === c.value ? "bg-[#1A1A1A] text-white border-[#1A1A1A]" : "bg-white text-[#1A1A1A] border-[#E5E5E5] hover:border-[#1A1A1A]"}`}
               >
-                {c}
+                {c.label}
               </button>
             ))}
+            {/* Subcategory dropdown */}
+            {subOptions.length > 0 && (
+              <select
+                data-testid="products-subcategory"
+                value={sub}
+                onChange={(e) => setSub(e.target.value)}
+                className="border border-[#E5E5E5] bg-white px-3 py-2 font-mono text-[10px] uppercase tracking-widest hover:border-[#1A1A1A] focus:outline-none focus:border-[#1A1A1A]"
+              >
+                <option value="all">All {CATEGORIES.find(c => c.value === cat)?.label || "items"}</option>
+                {subOptions.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+              </select>
+            )}
           </div>
           <div className="flex gap-3 flex-wrap items-center">
             <div className="relative flex-1 min-w-[220px]">
@@ -160,10 +211,29 @@ export default function Products() {
                     onChange={(e) => setClipUrl(e.target.value)}
                     className="rounded-none border-[#E5E5E5] focus-visible:ring-0"
                   />
+                  <div className="grid grid-cols-2 gap-3">
+                    <select
+                      data-testid="products-clip-category"
+                      value={clipCat}
+                      onChange={(e) => { setClipCat(e.target.value); setClipSub(""); }}
+                      className="border border-[#E5E5E5] bg-white px-3 py-2 font-mono text-[11px] uppercase tracking-widest"
+                    >
+                      {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+                    </select>
+                    <select
+                      data-testid="products-clip-subcategory"
+                      value={clipSub}
+                      onChange={(e) => setClipSub(e.target.value)}
+                      className="border border-[#E5E5E5] bg-white px-3 py-2 font-mono text-[11px] uppercase tracking-widest"
+                    >
+                      <option value="">— Sub-category —</option>
+                      {getSubcats(clipCat).map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
+                    </select>
+                  </div>
                   <Button data-testid="products-clip-submit" onClick={clip} disabled={clipping} className="rounded-none w-full bg-[#1A1A1A]">
                     {clipping ? "Clipping…" : "Clip product"}
                   </Button>
-                  <p className="text-xs font-mono text-[#595959]">We extract the product image, title, brand and price from the page.</p>
+                  <p className="text-xs font-mono text-[#595959]">We extract the product image, title, brand and price from the page. JS-only retailers (Talbots, Zara, Nordstrom…) require the browser extension instead.</p>
                 </div>
               </DialogContent>
             </Dialog>
@@ -193,7 +263,7 @@ export default function Products() {
               <div className="p-3">
                 <div className="text-sm font-body truncate">{p.title}</div>
                 <div className="text-[10px] font-mono uppercase tracking-widest text-[#595959] truncate mt-1">
-                  {p.brand} {p.price && `· ${p.price}`}
+                  {p.subcategory || p.category}{p.brand && ` · ${p.brand}`}{p.price && ` · ${p.price}`}
                 </div>
                 <Button data-testid={`product-use-${p.id}`} onClick={() => nav("/editor")} className="rounded-none w-full mt-3 bg-[#1A1A1A] hover:bg-[#333] text-white text-[10px] font-mono uppercase tracking-widest py-3">
                   <Plus className="w-3 h-3 mr-1.5" /> Use in a Set

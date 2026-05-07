@@ -44,17 +44,48 @@
   }
 
   function pickBestImage() {
-    const og = document.querySelector('meta[property="og:image"]')?.content;
+    // 1. og:image / twitter:image (canonical product image when retailers ship one)
+    const og = document.querySelector('meta[property="og:image"]')?.content
+            || document.querySelector('meta[name="twitter:image"]')?.content;
     if (og) return og;
+
+    // 2. schema.org JSON-LD Product image
+    try {
+      for (const ld of document.querySelectorAll('script[type="application/ld+json"]')) {
+        const d = JSON.parse(ld.textContent || "{}");
+        const arr = Array.isArray(d) ? d : [d];
+        for (const x of arr) {
+          const t = x?.["@type"];
+          if (t === "Product" || (Array.isArray(t) && t.includes("Product"))) {
+            const img = Array.isArray(x.image) ? x.image[0] : x.image;
+            if (typeof img === "string" && /^https?:/.test(img)) return img;
+            if (img && typeof img === "object" && img.url) return img.url;
+          }
+        }
+      }
+    } catch (_) { /* ignore */ }
+
+    // 3. Largest visible <img> on the page (skip icons/sprites smaller than 200²)
     const imgs = Array.from(document.images || []);
     let best = null, bestArea = 0;
     for (const img of imgs) {
-      const a = (img.naturalWidth || img.width || 0) * (img.naturalHeight || img.height || 0);
-      if (a > bestArea && img.src && /^https?:/.test(img.src)) {
-        best = img; bestArea = a;
+      const rect = img.getBoundingClientRect();
+      if (rect.width < 120 || rect.height < 120) continue;
+      const w = img.naturalWidth || img.width || rect.width || 0;
+      const h = img.naturalHeight || img.height || rect.height || 0;
+      const a = w * h;
+      if (a > bestArea && img.src && /^https?:/.test(img.src) && !img.src.includes("data:")) {
+        // Prefer highest-res URL from srcset if present
+        let url = img.currentSrc || img.src;
+        if (img.srcset) {
+          const candidates = img.srcset.split(",").map(s => s.trim());
+          const last = candidates[candidates.length - 1]?.split(/\s+/)[0];
+          if (last && /^https?:/.test(last)) url = last;
+        }
+        best = url; bestArea = a;
       }
     }
-    return best?.src || "";
+    return best || "";
   }
 
   function readMeta() {

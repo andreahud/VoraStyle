@@ -4,13 +4,12 @@ import api, { resolveImageUrl } from "@/lib/api";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/AuthContext";
+import { CATEGORIES, getSubcats } from "@/lib/categories";
 import { toast } from "sonner";
 import {
   Search, RotateCw, ArrowUp, ArrowDown, Trash2, Link2, Upload, ChevronLeft,
   Sparkles, FlipHorizontal, FlipVertical, Plus, X
 } from "lucide-react";
-
-const CATS = ["all", "fashion", "interior"];
 
 const baseBtn = "inline-flex items-center justify-center gap-1 px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.18em] border transition-colors";
 
@@ -22,6 +21,7 @@ export default function Editor() {
   const [products, setProducts] = useState([]);
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("all");
+  const [sub, setSub] = useState("all");
   const [items, setItems] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [title, setTitle] = useState("Untitled set");
@@ -29,12 +29,17 @@ export default function Editor() {
   const [setCategory, setSetCategory] = useState("fashion");
   const [tags, setTags] = useState("");
   const [clipUrl, setClipUrl] = useState("");
+  const [clipCat, setClipCat] = useState("fashion");
+  const [clipSub, setClipSub] = useState("");
   const [clipping, setClipping] = useState(false);
   const [saving, setSaving] = useState(false);
   const [removingBg, setRemovingBg] = useState(false);
   const fileInputRef = useRef(null);
   const canvasRef = useRef(null);
   const dragState = useRef(null);
+
+  const subOptions = cat !== "all" ? getSubcats(cat) : [];
+  useEffect(() => { setSub("all"); }, [cat]);
 
   // Load existing
   useEffect(() => {
@@ -51,11 +56,12 @@ export default function Editor() {
     const params = new URLSearchParams();
     if (q) params.set("q", q);
     if (cat !== "all") params.set("category", cat);
-    params.set("limit", "120");
+    if (sub !== "all") params.set("subcategory", sub);
+    params.set("limit", "200");
     const { data } = await api.get(`/products?${params.toString()}`);
     setProducts(data);
   };
-  useEffect(() => { const t = setTimeout(loadProducts, 200); return () => clearTimeout(t); /* eslint-disable-line */ }, [q, cat]);
+  useEffect(() => { const t = setTimeout(loadProducts, 200); return () => clearTimeout(t); /* eslint-disable-line */ }, [q, cat, sub]);
 
   // delete via key
   useEffect(() => {
@@ -145,10 +151,13 @@ export default function Editor() {
     if (!clipUrl) return;
     setClipping(true);
     try {
-      const { data } = await api.post("/products/clip", { url: clipUrl });
+      const { data } = await api.post("/products/clip", { url: clipUrl, category: clipCat, subcategory: clipSub });
       toast.success(`Clipped: ${data.title}`); setClipUrl("");
       loadProducts(); addProduct(data);
-    } catch { toast.error("Could not clip URL"); }
+    } catch (e) {
+      const msg = e?.response?.data?.detail || "Could not clip URL";
+      toast.error(msg);
+    }
     finally { setClipping(false); }
   };
 
@@ -157,6 +166,7 @@ export default function Editor() {
     const fd = new FormData();
     fd.append("file", file); fd.append("title", file.name.replace(/\.[^.]+$/, ""));
     fd.append("category", setCategory);
+    if (sub !== "all") fd.append("subcategory", sub);
     try {
       const { data } = await api.post("/products/upload", fd, { headers: { "Content-Type": "multipart/form-data" } });
       toast.success("Uploaded"); loadProducts(); addProduct(data);
@@ -345,18 +355,36 @@ export default function Editor() {
                 className="rounded-none border-[#E5E5E5] focus-visible:ring-0 focus-visible:border-[#1A1A1A] pl-9 h-10"
               />
             </div>
-            <div className="flex gap-1">
-              {CATS.map((c) => (
+            <div className="flex gap-1 flex-wrap">
+              <button
+                data-testid="lib-cat-all"
+                onClick={() => setCat("all")}
+                className={`px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] border ${cat === "all" ? "bg-[#1A1A1A] text-white border-[#1A1A1A]" : "bg-white border-[#E5E5E5] hover:border-[#1A1A1A]"}`}
+              >
+                All
+              </button>
+              {CATEGORIES.map((c) => (
                 <button
-                  key={c}
-                  data-testid={`lib-cat-${c}`}
-                  onClick={() => setCat(c)}
-                  className={`flex-1 px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] border ${cat === c ? "bg-[#1A1A1A] text-white border-[#1A1A1A]" : "bg-white border-[#E5E5E5] hover:border-[#1A1A1A]"}`}
+                  key={c.value}
+                  data-testid={`lib-cat-${c.value}`}
+                  onClick={() => setCat(c.value)}
+                  className={`px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] border ${cat === c.value ? "bg-[#1A1A1A] text-white border-[#1A1A1A]" : "bg-white border-[#E5E5E5] hover:border-[#1A1A1A]"}`}
                 >
-                  {c}
+                  {c.label}
                 </button>
               ))}
             </div>
+            {subOptions.length > 0 && (
+              <select
+                data-testid="lib-subcat"
+                value={sub}
+                onChange={(e) => setSub(e.target.value)}
+                className="border border-[#E5E5E5] bg-white px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] hover:border-[#1A1A1A] focus:outline-none focus:border-[#1A1A1A]"
+              >
+                <option value="all">All sub-categories</option>
+                {subOptions.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+              </select>
+            )}
             <div className="flex gap-2">
               <Dialog>
                 <DialogTrigger asChild>
@@ -370,10 +398,29 @@ export default function Editor() {
                   </DialogHeader>
                   <div className="space-y-3">
                     <Input data-testid="clip-url-input" placeholder="https://…/product" value={clipUrl} onChange={(e) => setClipUrl(e.target.value)} className="rounded-none border-[#E5E5E5] focus-visible:ring-0" />
+                    <div className="grid grid-cols-2 gap-2">
+                      <select
+                        data-testid="clip-url-category"
+                        value={clipCat}
+                        onChange={(e) => { setClipCat(e.target.value); setClipSub(""); }}
+                        className="border border-[#E5E5E5] bg-white px-2 py-2 font-mono text-[10px] uppercase tracking-[0.18em]"
+                      >
+                        {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+                      </select>
+                      <select
+                        data-testid="clip-url-subcategory"
+                        value={clipSub}
+                        onChange={(e) => setClipSub(e.target.value)}
+                        className="border border-[#E5E5E5] bg-white px-2 py-2 font-mono text-[10px] uppercase tracking-[0.18em]"
+                      >
+                        <option value="">— Sub-category —</option>
+                        {getSubcats(clipCat).map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
+                      </select>
+                    </div>
                     <button data-testid="clip-url-submit" onClick={clipFromUrl} disabled={clipping} className={`${baseBtn} w-full bg-[#1A1A1A] text-white border-[#1A1A1A] hover:bg-[#333] py-3`}>
                       {clipping ? "Clipping…" : "Clip product"}
                     </button>
-                    <p className="text-xs font-mono text-[#595959]">We extract image, title and price from page metadata.</p>
+                    <p className="text-[10px] font-mono text-[#595959] leading-relaxed">For JS-only retailers (Talbots, Zara…), use the browser extension instead.</p>
                   </div>
                 </DialogContent>
               </Dialog>

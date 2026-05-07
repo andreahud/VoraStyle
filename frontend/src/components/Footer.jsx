@@ -1,15 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
-import { Facebook, Instagram } from "lucide-react";
-
-// Pinterest "P" mark — lucide doesn't ship one, so we hand-draw a minimalist mark
-// that matches the same stroke-based aesthetic as Facebook/Instagram.
-const PinterestIcon = ({ className = "w-4 h-4" }) => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
-    <circle cx="12" cy="12" r="10" />
-    <path d="M9 21l3-12" />
-    <path d="M9.5 14.5c.5 1.4 1.7 2 3 2 2.5 0 4.5-2.2 4.5-5.2 0-2.9-2.3-5.3-5.6-5.3C7.6 6 5 8.6 5 11.7c0 1.7.7 3 2 3.5" />
-  </svg>
-);
+import SocialIcons from "@/components/SocialIcons";
 
 const SUPPORT_EMAIL = "Support@VoraStyle.com";
 
@@ -27,38 +17,7 @@ export default function Footer() {
           <p className="font-body text-sm text-[#595959] mt-3 max-w-xs leading-relaxed">
             The creative curation collective for fashion &amp; interior design.
           </p>
-          <div className="flex items-center gap-4 mt-5">
-            <a
-              href="https://www.facebook.com/vorastyle"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="VoraStyle on Facebook"
-              data-testid="footer-social-facebook"
-              className="w-9 h-9 inline-flex items-center justify-center border border-[#E5E5E5] text-[#595959] hover:text-[#E03C31] hover:border-[#E03C31] transition-colors"
-            >
-              <Facebook className="w-4 h-4" strokeWidth={1.6} />
-            </a>
-            <a
-              href="https://www.instagram.com/vorastyle"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="VoraStyle on Instagram"
-              data-testid="footer-social-instagram"
-              className="w-9 h-9 inline-flex items-center justify-center border border-[#E5E5E5] text-[#595959] hover:text-[#E03C31] hover:border-[#E03C31] transition-colors"
-            >
-              <Instagram className="w-4 h-4" strokeWidth={1.6} />
-            </a>
-            <a
-              href="https://www.pinterest.com/vorastyle"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="VoraStyle on Pinterest"
-              data-testid="footer-social-pinterest"
-              className="w-9 h-9 inline-flex items-center justify-center border border-[#E5E5E5] text-[#595959] hover:text-[#E03C31] hover:border-[#E03C31] transition-colors"
-            >
-              <PinterestIcon className="w-4 h-4" />
-            </a>
-          </div>
+          <SocialIcons size="md" variant="boxed" className="mt-5" testidPrefix="footer-" />
         </div>
 
         {/* Explore */}

@@ -454,8 +454,166 @@ def test_bulk_delete_filters_self_and_cascades(admin_s):
     assert rg.status_code == 404, f"Set should have cascaded, got {rg.status_code}"
 
 
+# =====================================================================
+# Iteration 6 — Subcategory taxonomy + clip-with-category
+# =====================================================================
+
+# ---- GET /api/categories (public) ----
+def test_categories_taxonomy_shape():
+    r = requests.get(f"{API}/categories", timeout=20)
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert "categories" in data and "subcategories" in data
+
+    cat_values = [c["value"] for c in data["categories"]]
+    assert cat_values == ["fashion", "interior", "design_elements"], \
+        f"Expected exact 3 top-level categories in order, got {cat_values}"
+
+    subs = data["subcategories"]
+    fashion_subs = {s["value"] for s in subs.get("fashion", [])}
+    assert fashion_subs == {"dresses", "tops", "bottoms", "shoes", "accessories", "outerwear"}, \
+        f"Fashion subs mismatch: {fashion_subs}"
+
+    interior_subs = {s["value"] for s in subs.get("interior", [])}
+    assert interior_subs == {"furniture", "lighting", "decor", "rugs", "textiles"}, \
+        f"Interior subs mismatch: {interior_subs}"
+
+    de_subs = {s["value"] for s in subs.get("design_elements", [])}
+    assert de_subs == {"scenes", "backgrounds", "paints"}, \
+        f"Design Elements subs mismatch: {de_subs}"
+
+
+# ---- GET /api/products?category=&subcategory= filters ----
+def test_products_filter_fashion_dresses(s):
+    r = s.get(f"{API}/products?category=fashion&subcategory=dresses&limit=200", timeout=30)
+    assert r.status_code == 200, r.text
+    items = r.json()
+    # Must not 500 even if zero results — but with backfill we expect >=1.
+    for p in items:
+        assert p["category"] == "fashion", f"Wrong category: {p}"
+        assert p.get("subcategory") == "dresses", f"Wrong subcategory: {p.get('subcategory')}"
+
+
+def test_products_filter_interior_furniture(s):
+    r = s.get(f"{API}/products?category=interior&subcategory=furniture&limit=200", timeout=30)
+    assert r.status_code == 200, r.text
+    items = r.json()
+    for p in items:
+        assert p["category"] == "interior"
+        assert p.get("subcategory") == "furniture"
+
+
+def test_products_filter_design_elements_no_500(s):
+    r = s.get(f"{API}/products?category=design_elements&limit=200", timeout=30)
+    assert r.status_code == 200, r.text
+    items = r.json()
+    assert isinstance(items, list)
+    # 0 is acceptable, but every returned item must be design_elements
+    for p in items:
+        assert p["category"] == "design_elements"
+
+
+def test_products_filter_subcategory_only_tops(s):
+    """Subcategory without category — should return all tops items regardless of category."""
+    r = s.get(f"{API}/products?subcategory=tops&limit=200", timeout=30)
+    assert r.status_code == 200, r.text
+    items = r.json()
+    for p in items:
+        assert p.get("subcategory") == "tops", f"Got non-tops item: {p}"
+
+
+# ---- POST /api/products/clip-image with category+subcategory ----
+def test_clip_image_with_valid_category_and_subcategory(admin_s):
+    payload = {
+        "category": "fashion", "subcategory": "shoes",
+        "image_url": "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=600",
+        "title": "TEST_ClipShoes",
+    }
+    r = admin_s.post(f"{API}/products/clip-image", json=payload, timeout=30)
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert data["category"] == "fashion"
+    assert data["subcategory"] == "shoes"
+    assert data["via"] == "extension"
+    pid = data["id"]
+    # GET it back to confirm persistence
+    rg = admin_s.get(f"{API}/products?category=fashion&subcategory=shoes&limit=200", timeout=30)
+    assert rg.status_code == 200
+    assert any(p["id"] == pid for p in rg.json()), "Saved shoe item not in filtered listing"
+
+
+def test_clip_image_invalid_subcategory_silently_dropped(admin_s):
+    """Invalid subcategory must be silently coerced to '' (NOT 422)."""
+    payload = {
+        "category": "fashion", "subcategory": "not_real",
+        "image_url": "https://images.unsplash.com/photo-1503342217505-b0a15ec3261c?w=600",
+        "title": "TEST_BadSubcat",
+    }
+    r = admin_s.post(f"{API}/products/clip-image", json=payload, timeout=30)
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert data["category"] == "fashion"
+    assert data["subcategory"] == "", \
+        f"Invalid subcategory should be dropped to '', got {data['subcategory']!r}"
+
+
+def test_clip_image_invalid_category_defaults_fashion(admin_s):
+    """Invalid category must default to 'fashion'."""
+    payload = {
+        "category": "aliens", "subcategory": "",
+        "image_url": "https://images.unsplash.com/photo-1503342217505-b0a15ec3261c?w=600",
+        "title": "TEST_BadCat",
+    }
+    r = admin_s.post(f"{API}/products/clip-image", json=payload, timeout=30)
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert data["category"] == "fashion", \
+        f"Invalid category should default to 'fashion', got {data['category']!r}"
+
+
+# ---- POST /api/products/clip with design_elements + paints, scrape fails ----
+def test_clip_url_design_elements_paints_helpful_400(admin_s):
+    """Even when the upstream scrape fails, the helpful extension-suggestion
+    error should fire (400), not 500."""
+    r = admin_s.post(f"{API}/products/clip",
+                     json={"url": "https://example.com/",
+                           "category": "design_elements",
+                           "subcategory": "paints"},
+                     timeout=30)
+    assert r.status_code == 400, r.text
+    detail = (r.json().get("detail") or "").lower()
+    assert "extension" in detail
+
+
+# ---- Backfill verification: legacy slugs replaced with canonical subs ----
+def test_backfill_legacy_dummyjson_subcategories(s):
+    """No dummyjson item should still have 'womens-dresses' / 'mens-shirts' etc.
+    They must be remapped to canonical subcategories ('dresses', 'tops', ...)."""
+    r = s.get(f"{API}/products?limit=500", timeout=30)
+    assert r.status_code == 200
+    items = r.json()
+    legacy = [p for p in items
+              if p.get("via") == "dummyjson"
+              and "-" in (p.get("subcategory") or "")]
+    assert legacy == [], \
+        f"Found dummyjson products with un-backfilled legacy subcategory slugs: " \
+        f"{[(p.get('id'), p.get('subcategory')) for p in legacy[:5]]}"
+
+    # And every dummyjson sub should be in the canonical set OR empty
+    canonical = {"dresses", "tops", "bottoms", "shoes", "accessories", "outerwear",
+                 "furniture", "lighting", "decor", "rugs", "textiles",
+                 "scenes", "backgrounds", "paints", ""}
+    bad = [p for p in items
+           if p.get("via") == "dummyjson" and (p.get("subcategory") or "") not in canonical]
+    assert bad == [], \
+        f"Dummyjson products with non-canonical subcategory: " \
+        f"{[(p.get('id'), p.get('subcategory')) for p in bad[:5]]}"
+
+
 # ---- Cleanup: admin removes any leftover TEST_* users ----
 def test_zz_cleanup_temp_test_users(admin_s):
+    # Also delete test products created by this run (via admin product delete if available;
+    # otherwise leave them — they only pollute search by their TEST_ prefix).
     rl = admin_s.get(f"{API}/admin/users", timeout=20)
     assert rl.status_code == 200
     leftovers = [u["id"] for u in rl.json()

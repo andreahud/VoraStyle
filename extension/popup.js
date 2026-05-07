@@ -1,6 +1,6 @@
-/* VoraStyle Clipper — popup logic.
- * Handles: sign-in (stores JWT in chrome.storage.local), session check,
- * sign-out, "Clip current page" trigger, library deep-link.
+/* VoraStyle Clipper — popup logic v0.2
+ * Adds: live taxonomy fetch + default category/subcategory selectors that are
+ * persisted in chrome.storage and applied to every clip the extension makes.
  */
 const DEFAULT_API = "https://vorastyle.com";
 
@@ -8,25 +8,56 @@ const $ = (id) => document.getElementById(id);
 const signedOut = $("signed-out");
 const signedIn = $("signed-in");
 
-async function api(path, opts = {}) {
-  const { vs_api } = await chrome.storage.local.get(["vs_api"]);
-  const base = (vs_api || DEFAULT_API).replace(/\/$/, "");
-  return fetch(base + path, opts);
+async function getApi() {
+  return ((await chrome.storage.local.get("vs_api")).vs_api || DEFAULT_API).replace(/\/$/, "");
+}
+
+async function fetchTaxonomy() {
+  try {
+    const r = await fetch(`${await getApi()}/api/categories`);
+    if (!r.ok) throw new Error("taxonomy");
+    return await r.json();
+  } catch {
+    return null;
+  }
+}
+
+async function populateCategorySelectors() {
+  const tax = await fetchTaxonomy();
+  if (!tax) return;
+  const catSel = $("default-category");
+  const subSel = $("default-subcategory");
+  catSel.innerHTML = tax.categories.map(c => `<option value="${c.value}">${c.label}</option>`).join("");
+
+  const { vs_default_cat, vs_default_sub } = await chrome.storage.local.get(["vs_default_cat", "vs_default_sub"]);
+  if (vs_default_cat) catSel.value = vs_default_cat;
+
+  const fillSubs = () => {
+    const c = catSel.value;
+    const subs = tax.subcategories[c] || [];
+    subSel.innerHTML = '<option value="">— None —</option>' + subs.map(s => `<option value="${s.value}">${s.label}</option>`).join("");
+    if (vs_default_sub && subs.some(s => s.value === vs_default_sub)) subSel.value = vs_default_sub;
+  };
+  fillSubs();
+
+  catSel.addEventListener("change", async () => {
+    fillSubs();
+    await chrome.storage.local.set({ vs_default_cat: catSel.value, vs_default_sub: "" });
+  });
+  subSel.addEventListener("change", async () => {
+    await chrome.storage.local.set({ vs_default_sub: subSel.value });
+  });
 }
 
 async function init() {
   $("api").value = (await chrome.storage.local.get("vs_api")).vs_api || DEFAULT_API;
-  $("docs").href = ((await chrome.storage.local.get("vs_api")).vs_api || DEFAULT_API) + "/support";
+  $("docs").href = (await getApi()) + "/clipper";
 
   const { vs_token, vs_user } = await chrome.storage.local.get(["vs_token", "vs_user"]);
   if (vs_token) {
     try {
-      const r = await api("/api/auth/me", { headers: { Authorization: `Bearer ${vs_token}` } });
-      if (r.ok) {
-        const u = await r.json();
-        showSignedIn(u);
-        return;
-      }
+      const r = await fetch(`${await getApi()}/api/auth/me`, { headers: { Authorization: `Bearer ${vs_token}` } });
+      if (r.ok) { showSignedIn(await r.json()); return; }
     } catch (_) {}
   }
   if (vs_user) showSignedIn(vs_user);
@@ -37,11 +68,12 @@ function showSignedOut() {
   signedOut.classList.remove("hidden");
   signedIn.classList.add("hidden");
 }
-function showSignedIn(user) {
+async function showSignedIn(user) {
   signedIn.classList.remove("hidden");
   signedOut.classList.add("hidden");
   $("hello").textContent = `@${user?.username || "you"}`;
-  chrome.storage.local.set({ vs_user: user });
+  await chrome.storage.local.set({ vs_user: user });
+  populateCategorySelectors();
 }
 
 $("login-btn").addEventListener("click", async () => {
@@ -71,18 +103,37 @@ $("logout").addEventListener("click", async () => {
 $("clip-page").addEventListener("click", async () => {
   $("status").textContent = "Clipping current page…";
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  // Pull the best image from the page using a one-off scripting call
   const [{ result } = {}] = await chrome.scripting.executeScript({
     target: { tabId: tab.id },
     func: () => {
+      // Pull the highest-resolution candidate from <meta og:image>, schema.org Product,
+      // <link rel="image_src">, or the largest DOM <img>.
       const get = (s) => document.querySelector(s)?.content;
-      const og = get('meta[property="og:image"]');
-      let best = og || "";
+      let best = get('meta[property="og:image"]') || get('meta[name="twitter:image"]') || "";
+      // schema.org JSON-LD
+      if (!best) {
+        const ld = document.querySelector('script[type="application/ld+json"]');
+        try {
+          const d = ld && JSON.parse(ld.textContent || "{}");
+          const arr = Array.isArray(d) ? d : [d];
+          for (const x of arr) {
+            const t = x?.["@type"];
+            if (t === "Product" || (Array.isArray(t) && t.includes("Product"))) {
+              best = (Array.isArray(x.image) ? x.image[0] : x.image) || best;
+              break;
+            }
+          }
+        } catch {}
+      }
       if (!best) {
         let area = 0;
         for (const img of document.images) {
-          const a = (img.naturalWidth || 0) * (img.naturalHeight || 0);
-          if (a > area && img.src.startsWith("http")) { best = img.src; area = a; }
+          if (!img.src.startsWith("http")) continue;
+          const w = img.naturalWidth || img.width || 0;
+          const h = img.naturalHeight || img.height || 0;
+          if (w < 120 || h < 120) continue; // skip icons/sprites
+          const a = w * h;
+          if (a > area) { best = img.src; area = a; }
         }
       }
       return {
@@ -94,15 +145,14 @@ $("clip-page").addEventListener("click", async () => {
       };
     },
   });
-  if (!result?.imageUrl) { $("status").textContent = "No image found on the page."; return; }
+  if (!result?.imageUrl) { $("status").textContent = "No suitable product image found on this page."; return; }
   chrome.runtime.sendMessage({ type: "VS_CLIP_IMAGE", payload: result }, (resp) => {
     $("status").textContent = resp ? `Clipped: ${resp.title || "Item"}` : "Failed";
   });
 });
 
 $("open-lib").addEventListener("click", async () => {
-  const { vs_api } = await chrome.storage.local.get("vs_api");
-  chrome.tabs.create({ url: `${(vs_api || DEFAULT_API).replace(/\/$/, "")}/products` });
+  chrome.tabs.create({ url: `${await getApi()}/products` });
 });
 
 init();

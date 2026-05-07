@@ -34,6 +34,12 @@
     <section id="signed-in" class="hidden">
       <h2 id="hello">@user</h2>
       <p class="muted">Right-click any image on the web and choose <em>Clip image to VoraStyle</em>.</p>
+      <label>Default category
+        <select id="default-category"></select>
+      </label>
+      <label>Default sub-category
+        <select id="default-subcategory"></select>
+      </label>
       <div class="actions">
         <button id="clip-page" class="primary">Clip current page</button>
         <button id="open-lib" class="secondary">Open library</button>
@@ -43,7 +49,7 @@
     </section>
 
     <footer>
-      <span>v0.1.0 · MV3</span>
+      <span>v0.2.0 · MV3</span>
       <a id="docs" href="#" target="_blank">Docs ↗</a>
     </footer>
     <script src="popup.js"></script>

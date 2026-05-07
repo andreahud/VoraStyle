@@ -68,10 +68,13 @@ class ProductIn(BaseModel):
     price: Optional[str] = ""
     brand: Optional[str] = ""
     category: Optional[str] = "fashion"
+    subcategory: Optional[str] = ""
 
 
 class ClipUrlIn(BaseModel):
     url: str
+    category: Optional[str] = ""
+    subcategory: Optional[str] = ""
 
 
 class ClipImageIn(BaseModel):
@@ -81,6 +84,7 @@ class ClipImageIn(BaseModel):
     brand: Optional[str] = ""
     price: Optional[str] = ""
     category: Optional[str] = "fashion"
+    subcategory: Optional[str] = ""
 
 
 class RemoveBgIn(BaseModel):
@@ -198,6 +202,28 @@ def set_auth_cookies(response: Response, access_token: str):
     )
 
 
+# ---------- Category taxonomy (canonical, mirrors /app/frontend/src/lib/categories.js) ----------
+CATEGORY_TAXONOMY = {
+    "fashion":         {"dresses", "tops", "bottoms", "shoes", "accessories", "outerwear"},
+    "interior":        {"furniture", "lighting", "decor", "rugs", "textiles"},
+    "design_elements": {"scenes", "backgrounds", "paints"},
+}
+VALID_CATEGORIES = set(CATEGORY_TAXONOMY.keys())
+VALID_SUBCATEGORIES = {s for sub in CATEGORY_TAXONOMY.values() for s in sub}
+
+
+def normalise_category(cat: Optional[str], default: str = "fashion") -> str:
+    cat = (cat or "").strip().lower()
+    return cat if cat in VALID_CATEGORIES else default
+
+
+def normalise_subcategory(sub: Optional[str], category: str) -> str:
+    sub = (sub or "").strip().lower()
+    if not sub:
+        return ""
+    return sub if sub in CATEGORY_TAXONOMY.get(category, set()) else ""
+
+
 # ---------- Storage ----------
 def init_storage():
     global storage_key
@@ -304,6 +330,7 @@ async def me(user: dict = Depends(get_current_user)):
 # ---------- Products ----------
 @api_router.get("/products")
 async def list_products(q: Optional[str] = None, category: Optional[str] = None,
+                        subcategory: Optional[str] = None,
                         limit: int = 60, mine: bool = False,
                         user: Optional[dict] = Depends(get_optional_user)):
     query = {}
@@ -314,6 +341,8 @@ async def list_products(q: Optional[str] = None, category: Optional[str] = None,
         ]
     if category and category != "all":
         query["category"] = category
+    if subcategory and subcategory != "all":
+        query["subcategory"] = subcategory
     if mine:
         if not user:
             raise HTTPException(status_code=401, detail="Sign in to view your library")
@@ -324,6 +353,8 @@ async def list_products(q: Optional[str] = None, category: Optional[str] = None,
 
 @api_router.post("/products")
 async def create_product(body: ProductIn, user: dict = Depends(get_current_user)):
+    cat = normalise_category(body.category)
+    sub = normalise_subcategory(body.subcategory, cat)
     doc = {
         "id": str(uuid.uuid4()),
         "title": body.title,
@@ -331,7 +362,8 @@ async def create_product(body: ProductIn, user: dict = Depends(get_current_user)
         "source_url": body.source_url,
         "price": body.price,
         "brand": body.brand,
-        "category": body.category,
+        "category": cat,
+        "subcategory": sub,
         "added_by": user["id"],
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
@@ -461,8 +493,13 @@ async def clip_url(body: ClipUrlIn, user: dict = Depends(get_current_user)):
             ),
         )
 
-    # Best-effort category guess from URL
-    cat = "interior" if any(k in body.url.lower() for k in ["/home", "/decor", "interior", "furniture", "living"]) else "fashion"
+    # Honour user-supplied category/subcategory; otherwise best-effort guess.
+    user_cat = normalise_category(body.category, default="")
+    if user_cat:
+        cat = user_cat
+    else:
+        cat = "interior" if any(k in body.url.lower() for k in ["/home", "/decor", "interior", "furniture", "living"]) else "fashion"
+    sub = normalise_subcategory(body.subcategory, cat)
 
     doc = {
         "id": str(uuid.uuid4()),
@@ -472,6 +509,7 @@ async def clip_url(body: ClipUrlIn, user: dict = Depends(get_current_user)):
         "price": str(price)[:32],
         "brand": str(site)[:64],
         "category": cat,
+        "subcategory": sub,
         "added_by": user["id"],
         "created_at": datetime.now(timezone.utc).isoformat(),
         "via": "url-clip",
@@ -491,7 +529,8 @@ async def clip_image(body: ClipImageIn, user: dict = Depends(get_current_user)):
         raise HTTPException(status_code=400, detail="Valid http(s) image_url required")
 
     title = (body.title or "").strip()[:120] or "Clipped item"
-    cat = body.category if body.category in ("fashion", "interior") else "fashion"
+    cat = normalise_category(body.category)
+    sub = normalise_subcategory(body.subcategory, cat)
 
     doc = {
         "id": str(uuid.uuid4()),
@@ -501,6 +540,7 @@ async def clip_image(body: ClipImageIn, user: dict = Depends(get_current_user)):
         "price": (body.price or "")[:32],
         "brand": (body.brand or "")[:64],
         "category": cat,
+        "subcategory": sub,
         "added_by": user["id"],
         "created_at": datetime.now(timezone.utc).isoformat(),
         "via": "extension",
@@ -516,12 +556,15 @@ async def upload_product(file: UploadFile = File(...),
                          brand: str = "",
                          price: str = "",
                          category: str = "fashion",
+                         subcategory: str = "",
                          user: dict = Depends(get_current_user)):
     ext = (file.filename or "img.png").rsplit(".", 1)[-1].lower()
     path = f"{APP_NAME}/products/{user['id']}/{uuid.uuid4()}.{ext}"
     data = await file.read()
     result = put_object(path, data, file.content_type or "image/png")
     img_url = f"/api/files/{result['path']}"
+    cat = normalise_category(category)
+    sub = normalise_subcategory(subcategory, cat)
     doc = {
         "id": str(uuid.uuid4()),
         "title": title,
@@ -529,7 +572,8 @@ async def upload_product(file: UploadFile = File(...),
         "source_url": "",
         "price": price,
         "brand": brand,
-        "category": category,
+        "category": cat,
+        "subcategory": sub,
         "added_by": user["id"],
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
@@ -905,6 +949,42 @@ async def root():
     return {"ok": True, "service": "moodly"}
 
 
+@api_router.get("/categories")
+async def get_taxonomy():
+    """Public taxonomy endpoint — used by the browser extension popup so it
+    always shows the same categories as the web app, without re-publishing
+    the extension on every taxonomy change."""
+    return {
+        "categories": [
+            {"value": "fashion",         "label": "Fashion"},
+            {"value": "interior",        "label": "Interior"},
+            {"value": "design_elements", "label": "Design Elements"},
+        ],
+        "subcategories": {
+            "fashion": [
+                {"value": "dresses",     "label": "Dresses"},
+                {"value": "tops",        "label": "Tops"},
+                {"value": "bottoms",     "label": "Bottoms"},
+                {"value": "shoes",       "label": "Shoes"},
+                {"value": "accessories", "label": "Accessories"},
+                {"value": "outerwear",   "label": "Outerwear"},
+            ],
+            "interior": [
+                {"value": "furniture", "label": "Furniture"},
+                {"value": "lighting",  "label": "Lighting"},
+                {"value": "decor",     "label": "Decor"},
+                {"value": "rugs",      "label": "Rugs"},
+                {"value": "textiles",  "label": "Textiles"},
+            ],
+            "design_elements": [
+                {"value": "scenes",      "label": "Scenes (empty rooms)"},
+                {"value": "backgrounds", "label": "Backgrounds"},
+                {"value": "paints",      "label": "Paint chips & colors"},
+            ],
+        },
+    }
+
+
 # ---------- Clipper extension download ----------
 @api_router.get("/clipper/download")
 async def download_clipper():
@@ -1112,6 +1192,35 @@ async def seed():
                     })
             except Exception as e:
                 logger.warning(f"DummyJSON seed for {slug} failed: {e}")
+
+    # ----- One-shot backfill: map legacy subcategory slugs (mens-shirts, womens-dresses…)
+    # onto the canonical VoraStyle taxonomy that the new UI filters by.
+    SLUG_TO_SUBCAT = {
+        "mens-shirts":      "tops",
+        "tops":             "tops",
+        "womens-dresses":   "dresses",
+        "mens-shoes":       "shoes",
+        "womens-shoes":     "shoes",
+        "womens-bags":      "accessories",
+        "womens-jewellery": "accessories",
+        "mens-watches":     "accessories",
+        "womens-watches":   "accessories",
+        "sunglasses":       "accessories",
+        "furniture":            "furniture",
+        "home-decoration":      "decor",
+        "kitchen-accessories":  "decor",
+    }
+    if await db.products.count_documents({"subcategory_normalised": {"$exists": False}, "via": "dummyjson"}) > 0:
+        for slug, sub in SLUG_TO_SUBCAT.items():
+            await db.products.update_many(
+                {"subcategory": slug, "via": "dummyjson"},
+                {"$set": {"subcategory": sub, "subcategory_normalised": True}},
+            )
+        # Mark anything else as normalised so we don't re-run this every boot
+        await db.products.update_many(
+            {"via": "dummyjson", "subcategory_normalised": {"$exists": False}},
+            {"$set": {"subcategory_normalised": True}},
+        )
 
     # Curator account for masterpiece featured sets
     curator_email = "studio@vorastyle.com"

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "VoraStyle Clipper",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Clip any product image from the web straight to your VoraStyle library — the Creative Curation Collective.",
   "permissions": ["contextMenus", "storage", "activeTab", "scripting", "notifications"],
   "host_permissions": ["<all_urls>"],

@@ -9,23 +9,30 @@
 const DEFAULT_API = "https://vorastyle.com";
 
 async function getConfig() {
-  const { vs_api, vs_token } = await chrome.storage.local.get(["vs_api", "vs_token"]);
-  return { api: (vs_api || DEFAULT_API).replace(/\/$/, ""), token: vs_token || "" };
+  const { vs_api, vs_token, vs_default_cat, vs_default_sub } = await chrome.storage.local.get(
+    ["vs_api", "vs_token", "vs_default_cat", "vs_default_sub"]
+  );
+  return {
+    api: (vs_api || DEFAULT_API).replace(/\/$/, ""),
+    token: vs_token || "",
+    category: vs_default_cat || "fashion",
+    subcategory: vs_default_sub || "",
+  };
 }
 
-async function clipImage({ imageUrl, pageUrl, title, brand, price, category }) {
-  const { api, token } = await getConfig();
-  if (!token) {
+async function clipImage({ imageUrl, pageUrl, title, brand, price, category, subcategory }) {
+  const cfg = await getConfig();
+  if (!cfg.token) {
     notify("VoraStyle", "Please sign in via the extension popup first.");
     chrome.action.openPopup?.();
     return;
   }
   try {
-    const resp = await fetch(`${api}/api/products/clip-image`, {
+    const resp = await fetch(`${cfg.api}/api/products/clip-image`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Authorization": `Bearer ${token}`,
+        "Authorization": `Bearer ${cfg.token}`,
       },
       body: JSON.stringify({
         image_url: imageUrl,
@@ -33,7 +40,8 @@ async function clipImage({ imageUrl, pageUrl, title, brand, price, category }) {
         title: title || "",
         brand: brand || "",
         price: price || "",
-        category: category || "fashion",
+        category: category || cfg.category,
+        subcategory: subcategory || cfg.subcategory,
       }),
     });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
@@ -105,13 +113,12 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
         price: meta.price,
       });
     } else {
-      // Fall back to URL-based clipper which scrapes server-side
-      const { api, token } = await getConfig();
+      const cfg = await getConfig();
       try {
-        const r = await fetch(`${api}/api/products/clip`, {
+        const r = await fetch(`${cfg.api}/api/products/clip`, {
           method: "POST",
-          headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
-          body: JSON.stringify({ url: tab.url }),
+          headers: { "Content-Type": "application/json", "Authorization": `Bearer ${cfg.token}` },
+          body: JSON.stringify({ url: tab.url, category: cfg.category, subcategory: cfg.subcategory }),
         });
         const d = await r.json();
         if (!r.ok) throw new Error(d.detail || `HTTP ${r.status}`);

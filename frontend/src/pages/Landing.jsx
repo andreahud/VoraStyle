@@ -5,7 +5,7 @@ import SetCard from "@/components/SetCard";
 import BetaBanner from "@/components/BetaBanner";
 import { Plus, Sparkles, Search, ArrowRight } from "lucide-react";
 
-const CATS = ["all", "fashion", "interior"];
+const CATS = ["all", "fashion", "interior", "design_elements"];
 
 /* Curated hero example: a hand-picked Black · White · Red collage that bridges
    fashion + interior. 5 items in a tidy 3+2 grid — no overlaps. */
@@ -151,10 +151,15 @@ export default function Landing() {
             <div className="font-mono text-[11px] uppercase tracking-[0.3em] text-[#E03C31] mb-4 inline-flex items-center gap-2">
               <Sparkles className="w-3 h-3" /> Creative Curation Collective · free forever
             </div>
-            <h1 className="font-heading font-medium tracking-tight leading-[0.98]">
-              <span className="block text-5xl sm:text-6xl">Create style.</span>
-              <span className="block text-5xl sm:text-6xl">Curate space.</span>
-              <span className="block text-2xl sm:text-3xl mt-3 text-[#1A1A1A]/85">Be a part of the <span className="italic">collective</span>.</span>
+            {/* Brand wordmark — front-and-center above the slogan */}
+            <div className="flex items-baseline gap-2 mb-4" data-testid="hero-brand">
+              <span className="font-heading text-7xl sm:text-8xl tracking-tight leading-none">VoraStyle</span>
+              <span className="font-mono text-[10px] uppercase tracking-[0.25em] text-[#E03C31] border border-[#E03C31] px-1.5 py-[2px] leading-none translate-y-[-12px]">Beta</span>
+            </div>
+            <h1 data-testid="hero-slogan" className="font-heading font-medium tracking-tight leading-[1.05]">
+              <span className="block text-3xl sm:text-4xl">Create style.</span>
+              <span className="block text-3xl sm:text-4xl">Curate space.</span>
+              <span className="block text-xl sm:text-2xl mt-2 text-[#1A1A1A]/85">Be a part of the <span className="italic">collective</span>.</span>
             </h1>
             <p className="font-body text-[15px] text-[#595959] mt-5 max-w-md leading-relaxed">
               VoraStyle is a free creative canvas for fashion <em>and</em> interior moodboards — with AI background removal, a web clipper, and a community feed. The modernised Polyvore, built for the way curators actually work.
@@ -198,7 +203,7 @@ export default function Landing() {
                   onClick={() => setCat(c)}
                   className={`px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.2em] border ${cat === c ? "bg-[#1A1A1A] text-white border-[#1A1A1A]" : "bg-white text-[#1A1A1A] border-[#E5E5E5] hover:border-[#1A1A1A]"}`}
                 >
-                  {c}
+                  {c === "design_elements" ? "elements" : c}
                 </button>
               ))}
             </div>

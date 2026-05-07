@@ -1,0 +1,38 @@
+{
+  "summary": "Iteration-6 backend testing of new VoraStyle subcategory taxonomy + clip-with-category. Added 10 new pytest tests covering /api/categories shape, category+subcategory product filters (fashion/dresses, interior/furniture, design_elements, subcategory-only=tops), clip-image valid/invalid category+subcategory coercion, clip-url helpful error with category fields, and dummyjson legacy-slug backfill. All 42/42 tests pass against the public preview URL — including the 32 prior regressions from iteration-5.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "CATEGORY_TAXONOMY uses Python sets — server.py line 207 — for VALID_SUBCATEGORIES lookup, which is great O(1). But the public /api/categories response is hand-built (lines 957-985) duplicating the same data as a list of {value,label} objects. If a new subcategory is added to CATEGORY_TAXONOMY it will silently NOT show up in the public taxonomy endpoint until someone updates the second copy. Suggestion: derive the response shape from CATEGORY_TAXONOMY plus a single LABELS dict so there is a single source of truth.",
+    "normalise_subcategory() silently drops invalid subcategories to '' (server.py line 224). This is the documented behaviour and is what the tests assert, BUT the API gives no signal back to the caller that their value was rejected — the response simply contains subcategory: ''. A frontend developer who sends 'sneakers' will see no error and no warning, and may struggle to debug. Consider adding a non-fatal 'warnings' field to the response, OR returning 422 only when explicit_subcategory_required=true. (Not blocking — current behaviour is intentional.)",
+    "POST /api/products/clip with category=design_elements still produces a 'looks like fashion or interior' error message because the helpful 400 string is hard-coded (line 489-493). For design_elements the suggested wording is fine — it ends with 'use the VoraStyle browser extension instead' which works for any category — but the upstream sentence 'Some retailers (Talbots, Zara, Nordstrom, Shein…)' implies fashion. Consider templating the example retailers per category or making it generic.",
+    "Backfill at line 1196-1222 runs once per startup (gated by a `subcategory_normalised` flag on each doc). This is correct but means the migration is not idempotent in the sense that if a NEW legacy slug is later inserted via direct DB write or a re-seed bug, it won't be re-normalised. Long-term consider a periodic background task or normalise on read.",
+    "server.py is now 1381 lines (up from 1267 last iteration). The split into routers/{auth,products,sets,users,admin,subscription,donations,categories}.py is overdue.",
+    "Frontend not directly verified — backend-only run as instructed. The new pieces that still need a frontend-testing iteration: SocialIcons mounting in Navbar (header), VoraStyle wordmark above slogan on homepage, Library + Create-Set subcategory filter dropdowns, Clipper extension popup category dropdown."
+  ],
+  "updated_files": [
+    "/app/backend/tests/backend_test.py"
+  ],
+  "success_rate": {
+    "backend": "100% (42/42)",
+    "frontend": "not tested (backend-only request)"
+  },
+  "test_credentials": "admin@moodly.com / Admin@123 (admin); demo@moodly.com / Demo@123 (regular)",
+  "seed_data_creation": "Tests create a few TEST_ClipShoes / TEST_BadSubcat / TEST_BadCat products via clip-image plus the existing TEST_temp_/TEST_plain_/TEST_bulk_ users. The final test_zz_cleanup_temp_test_users still bulk-deletes leftover TEST_* users via admin to prevent DB drift; product cleanup is left to the seed-time idempotency since there is no admin product-delete endpoint exposed.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "All 42 backend tests in /app/backend/tests/backend_test.py pass. Iteration-6 added 10 new tests at the bottom of the file (right before test_zz_cleanup_temp_test_users): test_categories_taxonomy_shape, test_products_filter_fashion_dresses, test_products_filter_interior_furniture, test_products_filter_design_elements_no_500, test_products_filter_subcategory_only_tops, test_clip_image_with_valid_category_and_subcategory, test_clip_image_invalid_subcategory_silently_dropped, test_clip_image_invalid_category_defaults_fashion, test_clip_url_design_elements_paints_helpful_400, test_backfill_legacy_dummyjson_subcategories. Public /api/categories returns three top-level cats with exact subcategory lists (Fashion: dresses/tops/bottoms/shoes/accessories/outerwear; Interior: furniture/lighting/decor/rugs/textiles; Design Elements: scenes/backgrounds/paints). normalise_subcategory silently drops invalid values (returns '' — NOT 422); normalise_category defaults to 'fashion' for invalid input. Backfill correctly maps dummyjson legacy slugs (womens-dresses → dresses, mens-shirts → tops, etc) — verified zero remaining slugs with dashes. Frontend still untested for: VoraStyle wordmark on homepage, header SocialIcons, library/create-set subcategory filters, Clipper popup category dropdown.",
+  "rca of the issue": "N/A — no production bugs found in this iteration. /api/categories endpoint, subcategory filtering, clip-image with category+subcategory coercion, clip-url helpful error, and the dummyjson backfill all behave exactly as specified."
+}
