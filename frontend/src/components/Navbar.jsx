@@ -1,6 +1,6 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { Coffee, Plus, LogOut } from "lucide-react";
+import { Coffee, Plus, LogOut, Chrome } from "lucide-react";
 
 export default function Navbar() {
   const { user, logout } = useAuth();

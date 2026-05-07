@@ -13,6 +13,7 @@ import SetDetail from "@/pages/SetDetail";
 import Profile from "@/pages/Profile";
 import Pricing from "@/pages/Pricing";
 import Support from "@/pages/Support";
+import Clipper from "@/pages/Clipper";
 import ProtectedRoute from "@/components/ProtectedRoute";
 
 function App() {
@@ -33,6 +34,7 @@ function App() {
             <Route path="/users/:id" element={<Profile />} />
             <Route path="/pricing" element={<Pricing />} />
             <Route path="/support" element={<Support />} />
+            <Route path="/clipper" element={<Clipper />} />
           </Routes>
           <Toaster position="bottom-right" />
         </AuthProvider>

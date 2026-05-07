@@ -1,35 +1,58 @@
-# Moodly — Polyvore-style Mood Board Platform
+# VoraStyle — Creative Curation Collective
 
 ## Original Problem
-Build a fashion and interior design mood-board platform identical to the former Polyvore.com. Key features: drag-and-drop canvas editor, product database/web clipper, social network, monthly subscription monetization.
+Build a fashion + interior design mood-board platform identical to the former Polyvore.com. Drag-and-drop canvas editor for sets, product database/web clipper, social network, monthly subscription mock.
+
+Subsequent pivots: free-to-use + tip jar; modernised Polyvore UI (slim header, mosaic feed, floating editor toolbar); rebrand to **VoraStyle — Creative Curation Collective**; AI background-removal + flip controls; massive product library expansion; browser-extension architecture.
 
 ## Architecture
-- **Backend**: FastAPI + MongoDB (motor), JWT auth, Emergent object storage for image uploads.
+- **Backend**: FastAPI + MongoDB (motor), JWT auth (cookie + Bearer), Emergent object storage, rembg/u2netp (offline AI cutouts), DummyJSON product seeder.
 - **Frontend**: React 19 + Tailwind + shadcn/ui, BrowserRouter, AuthContext.
-- **Design**: Editorial high-fashion aesthetic — Playfair Display + Outfit + JetBrains Mono. Sharp 1px borders, white/black/red palette.
+- **Browser extension** (`/app/extension/`): Manifest V3, service worker (background.js), content script with Shadow-DOM clipper button, popup with sign-in.
+- **Design**: Editorial high-fashion → modernised Polyvore. Playfair Display headings + Outfit body + JetBrains Mono micro-type. Sharp 1px borders, white/black/red palette.
+
+## Brand
+- Name: **VoraStyle**
+- Tagline: **Creative Curation Collective**
+- Domain colors: `#1A1A1A` / `#FFFFFF` / `#E03C31` (red accent)
 
 ## Implemented (Feb 2026)
-- JWT auth (register/login/logout/me) with httpOnly cookies + Bearer fallback for tools.
-- Product library with search + category filter; seeded with 16 fashion + interior products.
-- Web clipper (`POST /api/products/clip`) — extracts og:image/title/price from any URL.
-- Image upload via Emergent object storage (`POST /api/products/upload`).
-- Sets CRUD with canvas items (x/y/width/height/rotation/z_index).
-- Drag-and-drop canvas editor with: drag from library, reposition, resize handle, rotation slider, layer up/down, delete (Delete key), inspector panel.
+- JWT auth (register/login/logout/me) with httpOnly cookies + Bearer token fallback for tools/extension.
+- Product library with search + category filter; **138+ products** (61 hand-seeded + 77 from public DummyJSON API across 13 subcategories).
+- `/api/products/clip` — server-side scrape (og:image/title/price) for any URL.
+- `/api/products/clip-image` — direct image clip endpoint used by the browser extension; tagged `via:"extension"`.
+- `/api/products/upload` — multipart upload via Emergent object storage.
+- `/api/images/remove-bg` — AI background removal (rembg + u2netp local model, no third-party key).
+- Sets CRUD with canvas items (x/y/w/h/rotation/z_index/flipped_x/flipped_y).
+- Drag-and-drop canvas editor: items panel on **right**, floating contextual toolbar (Remove BG, Flip H, Flip V, Rotate, Front, Back, Delete), keyboard delete, in-place resize.
 - Set detail page with proportional canvas render, likes, comments.
-- Discover feed with category filter + search + asymmetric grid.
-- Profile pages with follow/unfollow, sets count, followers count.
-- Pricing page (Free / Plus $4.99 / Pro $9.99) with mock upgrade flow.
-- Sample sets seeded for demo user.
+- Discover feed with category filter + search + 4-col Polyvore-style mosaic grid.
+- Profile pages with follow/unfollow.
+- Support / Tip Jar page (`/support`) — replaces Pricing as the monetisation model. 4 tip tiers + custom amount + Atelier membership placeholder.
+- Donations endpoint (`POST /api/donations`, `GET /api/donations/stats`) — mock, ready for Stripe later.
+- Pricing endpoint slimmed to Free + Atelier (placeholder, not gating any feature).
+- 6 hand-curated demo sets seeded.
+- **Clipper page (`/clipper`)** — full extension docs in-app: hero with mock browser context-menu, 3 ways to clip, MV3 architecture + actual JS code, API reference, browser support matrix, privacy.
+- Browser extension drafted at `/app/extension/`: `manifest.json` (MV3) + `background.js` + `content.js` (Shadow-DOM injected button) + `popup.html|css|js` + 4 PNG icons + `README.md` + `ARCHITECTURE.md`.
 
 ## User Personas
-- **Curator** (creator): builds sets, clips products, shares to feed.
+- **Curator** (creator): builds sets, clips products via web or extension, shares to feed.
 - **Browser** (consumer): discovers sets, likes, follows.
-- **Subscriber**: upgrades for unlimited sets + advanced tools.
+- **Tipper**: drops a tip in the jar to support free hosting + future Atelier features.
 
 ## Backlog
-- P0: Stripe checkout (currently mock), set duplication/remix flow.
-- P1: Followers feed (only sets from people you follow), notifications, user-uploaded avatars.
-- P2: Set boards/collections, brand affiliate links, embed widget for sets.
+- P0: Real Stripe checkout for tips + future Atelier membership.
+- P1: Followers feed, notifications, user-uploaded avatars, public Chrome Web Store submission of the Clipper.
+- P2: Set duplication/remix, brand affiliate links, set-embed widget, schema.org/Product enrichment in extension.
 
 ## Test Credentials
-See `/app/memory/test_credentials.md`.
+See `/app/memory/test_credentials.md`. (Admin email retained at `admin@moodly.com` for storage continuity; only the visible brand changed.)
+
+## Endpoints
+- Auth: `/api/auth/{register,login,logout,me}`
+- Products: `/api/products` (GET list + filters), `POST /api/products`, `POST /api/products/clip`, `POST /api/products/clip-image`, `POST /api/products/upload`
+- Images: `POST /api/images/remove-bg`, `GET /api/files/{path}`
+- Sets: `/api/sets` (CRUD), `POST /api/sets/{id}/like`, `GET/POST /api/sets/{id}/comments`
+- Users: `GET /api/users/{id}`, `POST /api/users/{id}/follow`
+- Subscription (mock): `/api/subscription/plans`, `POST /api/subscription/upgrade`
+- Donations (mock): `POST /api/donations`, `GET /api/donations/stats`

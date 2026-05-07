@@ -74,6 +74,25 @@ function HeroCollage() {
               src={it.src}
               alt={it.label}
               draggable={false}
+              onError={(e) => {
+                const fb = it.label?.toLowerCase().includes("red") ? "#E03C31" : it.label?.toLowerCase().includes("black") || it.label?.toLowerCase().includes("editorial") || it.label?.toLowerCase().includes("print") ? "#1A1A1A" : "#F5F5F3";
+                const txt = fb === "#F5F5F3" ? "#1A1A1A" : "#FFFFFF";
+                e.currentTarget.style.display = "none";
+                if (e.currentTarget.parentElement) {
+                  e.currentTarget.parentElement.style.background = fb;
+                  e.currentTarget.parentElement.style.color = txt;
+                  e.currentTarget.parentElement.style.fontFamily = "'JetBrains Mono', monospace";
+                  e.currentTarget.parentElement.style.fontSize = "10px";
+                  e.currentTarget.parentElement.style.letterSpacing = "0.2em";
+                  e.currentTarget.parentElement.style.textTransform = "uppercase";
+                  e.currentTarget.parentElement.style.display = "flex";
+                  e.currentTarget.parentElement.style.alignItems = "center";
+                  e.currentTarget.parentElement.style.justifyContent = "center";
+                  e.currentTarget.parentElement.style.textAlign = "center";
+                  e.currentTarget.parentElement.style.padding = "12px";
+                  e.currentTarget.parentElement.textContent = it.label;
+                }
+              }}
               className="w-full h-full object-cover pointer-events-none"
             />
           </div>
@@ -238,6 +257,7 @@ export default function Landing() {
             <Link to="/discover">Sets</Link>
             <Link to="/editor">Create</Link>
             <Link to="/products">Shop</Link>
+            <Link to="/clipper">Clipper</Link>
             <Link to="/support">Tip</Link>
           </div>
           <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import api, { resolveImageUrl } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { Input } from "@/components/ui/input";
@@ -84,12 +84,12 @@ export default function Products() {
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-2">
-            <a data-testid="clipper-install" href="https://github.com/" target="_blank" rel="noreferrer" className="px-4 py-2.5 bg-[#E03C31] hover:bg-[#C02F25] text-white font-mono text-[11px] uppercase tracking-[0.18em] inline-flex items-center justify-center">
+            <Link data-testid="clipper-install" to="/clipper" className="px-4 py-2.5 bg-[#E03C31] hover:bg-[#C02F25] text-white font-mono text-[11px] uppercase tracking-[0.18em] inline-flex items-center justify-center">
               Install Clipper
-            </a>
-            <a data-testid="clipper-docs" href="/extension/ARCHITECTURE.md" target="_blank" rel="noreferrer" className="px-4 py-2.5 bg-transparent border border-white text-white hover:bg-white hover:text-[#1A1A1A] font-mono text-[11px] uppercase tracking-[0.18em] inline-flex items-center justify-center transition-colors">
+            </Link>
+            <Link data-testid="clipper-docs" to="/clipper" className="px-4 py-2.5 bg-transparent border border-white text-white hover:bg-white hover:text-[#1A1A1A] font-mono text-[11px] uppercase tracking-[0.18em] inline-flex items-center justify-center transition-colors">
               Architecture
-            </a>
+            </Link>
           </div>
         </div>
 
