@@ -1,0 +1,109 @@
+{
+  "theme": "Light",
+  "archetype": "Archetype 4 (Swiss & High-Contrast) + Editorial High Fashion Variant",
+  "colors": {
+    "background": {
+      "primary": "#FFFFFF",
+      "secondary": "#F5F5F3",
+      "tertiary": "#EBEBE8"
+    },
+    "text": {
+      "primary": "#1A1A1A",
+      "secondary": "#595959",
+      "accent": "#E03C31",
+      "inverse": "#FFFFFF"
+    },
+    "border": {
+      "default": "#E5E5E5",
+      "focus": "#1A1A1A"
+    },
+    "accents": {
+      "primary": "#1A1A1A",
+      "hover": "#333333",
+      "brand_pop": "#E03C31"
+    }
+  },
+  "typography": {
+    "font_families": {
+      "heading": "'Playfair Display', serif",
+      "body": "'Outfit', sans-serif",
+      "mono": "'JetBrains Mono', monospace"
+    },
+    "google_fonts_url": "https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap",
+    "hierarchy": {
+      "h1": "text-5xl sm:text-6xl+ tracking-tight font-heading font-medium",
+      "h2": "text-3xl sm:text-4xl tracking-tight font-heading font-medium",
+      "h3": "text-xl sm:text-2xl tracking-tight font-heading",
+      "body": "text-base font-body leading-relaxed text-[#1A1A1A]",
+      "label": "text-xs font-mono uppercase tracking-[0.2em] text-[#595959]"
+    }
+  },
+  "spacing_and_layout": {
+    "container": "max-w-7xl mx-auto px-4 sm:px-8",
+    "section_spacing": "py-24 sm:py-32",
+    "bento_grid": "grid grid-cols-1 md:grid-cols-12 gap-8",
+    "editor_layout": "h-screen w-full flex flex-row overflow-hidden border-collapse",
+    "cards": "border border-[#E5E5E5] bg-white p-0 overflow-hidden"
+  },
+  "surfaces": {
+    "marketing_hero": "Flat solid background with asymmetrical grid and floating product images, negative space emphasized.",
+    "editor_canvas": "Technical grid background pattern (subtle 1px lines), infinite pan/zoom feel, sticky toolbars with backdrop-blur-xl bg-white/80 and 1px bottom/right borders.",
+    "cards": "Flat, sharp corners (rounded-none), 1px solid border, no box-shadow, image scales on hover.",
+    "navigation": "Crystal glassmorphism: backdrop-blur-xl bg-white/70 border-b border-[#E5E5E5]/50 sticky top-0 z-50."
+  },
+  "motion_and_interactions": {
+    "hover_states": "Images: scale-105 duration-500 ease-out. Buttons: bg-[#1A1A1A] to bg-[#333333] transition-colors. Links: underline offset-4.",
+    "page_load": "Staggered fade-up for bento grid items and hero text.",
+    "editor": "Drag and drop with physics, magnetic snapping, smooth panning.",
+    "scroll": "Lenis smooth scrolling for marketing pages (not editor)."
+  },
+  "components": {
+    "buttons": {
+      "primary": "bg-[#1A1A1A] text-white rounded-none px-6 py-3 font-body font-medium hover:bg-[#333333] transition-colors data-testid='btn-primary'",
+      "secondary": "bg-transparent text-[#1A1A1A] border border-[#1A1A1A] rounded-none px-6 py-3 font-body font-medium hover:bg-[#F5F5F3] transition-colors data-testid='btn-secondary'",
+      "accent": "bg-[#E03C31] text-white rounded-none px-6 py-3 font-body font-medium hover:bg-[#C02F25] transition-colors data-testid='btn-accent'"
+    },
+    "inputs": "Shadcn input customized: rounded-none border-[#E5E5E5] focus:border-[#1A1A1A] focus:ring-0 text-base py-6 data-testid='form-input'",
+    "tags": "px-3 py-1 text-xs uppercase tracking-wider border border-[#E5E5E5] bg-[#F5F5F3] font-mono",
+    "testing": "All interactive elements MUST use data-testid attributes (e.g., 'login-submit-button', 'canvas-draggable-item')."
+  },
+  "media": {
+    "hero_backgrounds": [
+      {
+        "url": "https://images.unsplash.com/photo-1766299233598-76fee044482e?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxOTF8MHwxfHNlYXJjaHwxfHxoaWdoJTIwZmFzaGlvbiUyMGVkaXRvcmlhbCUyMG1vZGVsJTIwd2hpdGUlMjBiYWNrZ3JvdW5kfGVufDB8fHx8MTc3ODE3MDY4Nnww&ixlib=rb-4.1.0&q=85",
+        "category": "Hero Showcase",
+        "description": "Fashion editorial model in white dress for landing page featured board."
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1771591393474-1c32da40db7d?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxOTF8MHwxfHNlYXJjaHwyfHxoaWdoJTIwZmFzaGlvbiUyMGVkaXRvcmlhbCUyMG1vZGVsJTIwd2hpdGUlMjBiYWNrZ3JvdW5kfGVufDB8fHx8MTc3ODE3MDY4Nnww&ixlib=rb-4.1.0&q=85",
+        "category": "Feed Image",
+        "description": "Woman in black dress for community feed."
+      }
+    ],
+    "products": [
+      {
+        "url": "https://images.unsplash.com/photo-1547587091-f883cf8f0c12?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2NDN8MHwxfHNlYXJjaHwxfHxtb2Rlcm4lMjBtaW5pbWFsaXN0JTIwaW50ZXJpb3IlMjBkZXNpZ24lMjBmdXJuaXR1cmV8ZW58MHx8fHwxNzc4MTcwNjg2fDA&ixlib=rb-4.1.0&q=85",
+        "category": "Furniture Product",
+        "description": "White armless modern chair for canvas drag and drop."
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1760072513442-9872656c1b07?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2NDN8MHwxfHNlYXJjaHwyfHxtb2Rlcm4lMjBtaW5pbWFsaXN0JTIwaW50ZXJpb3IlMjBkZXNpZ24lMjBmdXJuaXR1cmV8ZW58MHx8fHwxNzc4MTcwNjg2fDA&ixlib=rb-4.1.0&q=85",
+        "category": "Interior Board",
+        "description": "Modern minimalist living room layout for moodboard inspiration."
+      }
+    ]
+  },
+  "tech_stack_dependencies": {
+    "icons": "yarn add @phosphor-icons/react",
+    "motion": "framer-motion",
+    "scroll": "@studio-freight/lenis"
+  },
+  "instructions_to_main_agent": [
+    "Strictly follow the JSON rules. Do not use Inter, Roboto, or generic sans for headings. Use Playfair Display.",
+    "Do not use heavy card shadows. Use 1px sharp borders or flat backgrounds.",
+    "The editor canvas must feel like a professional tool: use a strict Control Room Grid, absolute positioning for canvas items, and clear toolbars.",
+    "Ensure all buttons, links, and forms include data-testid attributes for testing.",
+    "Use Phosphor icons. Make sure the aesthetic feels like a Vogue/SSENSE editorial extreme white space, high contrast text, sharp edges.",
+    "The 'Set/Moodboard' feed should use an asymmetrical masonry or bento layout, not standard even grids."
+  ]
+}
