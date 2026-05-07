@@ -152,8 +152,8 @@ export default function Landing() {
               <Sparkles className="w-3 h-3" /> Creative Curation Collective · free forever
             </div>
             <h1 className="font-heading font-medium text-5xl sm:text-6xl tracking-tight leading-[0.98]">
-              Curate <span className="italic">style</span>.<br />
-              Curate <span className="italic">space</span>.
+              Create your style.<br />
+              Design your <span className="italic">world</span>.
             </h1>
             <p className="font-body text-[15px] text-[#595959] mt-5 max-w-md leading-relaxed">
               VoraStyle is a free creative canvas for fashion <em>and</em> interior moodboards — with AI background removal, a web clipper, and a community feed. The modernised Polyvore, built for the way curators actually work.

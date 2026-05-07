@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { formatApiErrorDetail } from "@/lib/api";
+import { formatApiError } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
@@ -18,12 +18,16 @@ export default function Register() {
   const submit = async (e) => {
     e.preventDefault();
     setErr(""); setLoading(true);
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanUser = username.trim();
+    if (cleanUser.length < 2) { setErr("Username must be at least 2 characters."); setLoading(false); return; }
+    if (password.length < 6) { setErr("Password must be at least 6 characters."); setLoading(false); return; }
     try {
-      await register(email, password, username);
+      await register(cleanEmail, password, cleanUser);
       toast.success("Account created");
       nav("/discover");
     } catch (e) {
-      setErr(formatApiErrorDetail(e.response?.data?.detail) || e.message);
+      setErr(formatApiError(e));
     } finally { setLoading(false); }
   };
 
