@@ -19,7 +19,6 @@ from fastapi.responses import Response as FastAPIResponse
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field, EmailStr
-
 # ---------- Setup ----------
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
@@ -53,8 +52,8 @@ class UserOut(BaseModel):
 
 class RegisterIn(BaseModel):
     email: EmailStr
-    password: str
-    username: str
+    password: str = Field(min_length=6, max_length=72)
+    username: str = Field(min_length=2, max_length=32)
 
 
 class LoginIn(BaseModel):
@@ -227,24 +226,31 @@ def get_object(path: str):
 @api_router.post("/auth/register")
 async def register(body: RegisterIn, response: Response):
     email = body.email.lower().strip()
+    username = body.username.strip()
+    if not username or " " in username:
+        raise HTTPException(status_code=400, detail="Username can't contain spaces")
     existing = await db.users.find_one({"email": email})
     if existing:
-        raise HTTPException(status_code=400, detail="Email already registered")
-    uname = await db.users.find_one({"username": body.username})
+        raise HTTPException(status_code=400, detail="An account with this email already exists. Try signing in.")
+    uname = await db.users.find_one({"username": username})
     if uname:
-        raise HTTPException(status_code=400, detail="Username taken")
+        raise HTTPException(status_code=400, detail="That username is taken. Pick another.")
+    # bcrypt has a 72-byte cap — clip safely (Pydantic also enforces 72)
+    pw = body.password[:72]
+    owner_email = (os.environ.get("OWNER_EMAIL") or "").lower().strip()
+    role = "admin" if owner_email and email == owner_email else "user"
     user_doc = {
         "id": str(uuid.uuid4()),
         "email": email,
-        "username": body.username,
-        "password_hash": hash_password(body.password),
+        "username": username,
+        "password_hash": hash_password(pw),
         "bio": "",
         "avatar_url": "",
         "plan": "free",
         "followers_count": 0,
         "following_count": 0,
         "sets_count": 0,
-        "role": "user",
+        "role": role,
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
     await db.users.insert_one(user_doc)
@@ -257,8 +263,13 @@ async def register(body: RegisterIn, response: Response):
 async def login(body: LoginIn, response: Response):
     email = body.email.lower().strip()
     user = await db.users.find_one({"email": email}, {"_id": 0})
-    if not user or not verify_password(body.password, user["password_hash"]):
-        raise HTTPException(status_code=401, detail="Invalid email or password")
+    if not user or not verify_password(body.password[:72], user["password_hash"]):
+        raise HTTPException(status_code=401, detail="Wrong email or password")
+    # Late-binding admin role for the configured owner email
+    owner_email = (os.environ.get("OWNER_EMAIL") or "").lower().strip()
+    if owner_email and email == owner_email and user.get("role") != "admin":
+        await db.users.update_one({"id": user["id"]}, {"$set": {"role": "admin"}})
+        user["role"] = "admin"
     token = create_access_token(user["id"], email)
     set_auth_cookies(response, token)
     return {"user": public_user(user), "token": token}
