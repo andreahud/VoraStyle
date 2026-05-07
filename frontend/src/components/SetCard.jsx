@@ -48,9 +48,28 @@ export default function SetCard({ set }) {
     >
       <div className="relative aspect-square w-full overflow-hidden">
         <MosaicPreview items={set.items} cover={set.cover_image} />
-        <div className="absolute top-2 left-2 font-mono text-[9px] uppercase tracking-[0.2em] text-[#1A1A1A]/60 bg-white/70 backdrop-blur px-1.5 py-0.5">
-          {set.category}
+        <div className="absolute top-2 left-2 flex items-center gap-1.5">
+          <div className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#1A1A1A]/60 bg-white/70 backdrop-blur px-1.5 py-0.5">
+            {set.category}
+          </div>
+          {set.featured && (
+            <div data-testid="featured-badge" className="font-mono text-[9px] uppercase tracking-[0.2em] text-white bg-[#E03C31] px-1.5 py-0.5">
+              ◆ Featured
+            </div>
+          )}
         </div>
+        {set.palette?.length > 0 && (
+          <div className="absolute bottom-2 left-2 flex gap-0.5">
+            {set.palette.slice(0, 5).map((c, i) => (
+              <span
+                key={i}
+                title={c}
+                className="w-3 h-3 border border-white/80 shadow-[0_0_0_1px_rgba(0,0,0,0.06)]"
+                style={{ background: c }}
+              />
+            ))}
+          </div>
+        )}
       </div>
       <div className="p-3 flex items-center justify-between gap-3">
         <div className="min-w-0">

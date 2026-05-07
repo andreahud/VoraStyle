@@ -108,6 +108,7 @@ class SetIn(BaseModel):
     items: List[CanvasItem] = []
     tags: List[str] = []
     category: str = "fashion"
+    palette: List[str] = []
 
 
 class CommentIn(BaseModel):
@@ -495,6 +496,8 @@ async def create_set(body: SetIn, user: dict = Depends(get_current_user)):
         "items": [i.model_dump() for i in body.items],
         "tags": body.tags,
         "category": body.category,
+        "palette": body.palette or [],
+        "featured": False,
         "author_id": user["id"],
         "likes_count": 0,
         "comments_count": 0,
@@ -521,7 +524,7 @@ async def list_sets(request: Request, category: Optional[str] = None,
             {"description": {"$regex": q, "$options": "i"}},
             {"tags": {"$regex": q, "$options": "i"}},
         ]
-    items = await db.sets.find(query, {"_id": 0}).sort("created_at", -1).limit(limit).to_list(limit)
+    items = await db.sets.find(query, {"_id": 0}).sort([("featured", -1), ("created_at", -1)]).limit(limit).to_list(limit)
     cu = await get_optional_user(request)
     out = [await _enrich_set(s, cu) for s in items]
     return out
@@ -878,51 +881,137 @@ async def seed():
             except Exception as e:
                 logger.warning(f"DummyJSON seed for {slug} failed: {e}")
 
-    # sample sets — create a richer feed
-    if await db.sets.count_documents({}) < 4:
-        demo_user = await db.users.find_one({"email": demo_email})
+    # Curator account for masterpiece featured sets
+    curator_email = "studio@vorastyle.com"
+    curator = await db.users.find_one({"email": curator_email})
+    if not curator:
+        await db.users.insert_one({
+            "id": str(uuid.uuid4()),
+            "email": curator_email,
+            "username": "vorastyle_studio",
+            "password_hash": hash_password("VoraStudio@2026"),
+            "bio": "Editor's pick · curated by the VoraStyle studio.",
+            "avatar_url": "",
+            "plan": "atelier",
+            "followers_count": 0,
+            "following_count": 0,
+            "sets_count": 0,
+            "role": "curator",
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        })
 
-        async def _build_set(title, desc, category, tags, picks_filter):
-            ps = await db.products.find(picks_filter, {"_id": 0}).limit(6).to_list(6)
-            if not ps:
-                return
-            items = []
-            for i, p in enumerate(ps):
-                col = i % 3
-                row = i // 3
-                items.append({
-                    "product_id": p["id"], "image_url": p["image_url"],
-                    "x": 60 + col * 240, "y": 60 + row * 280,
-                    "width": 200, "height": 200, "rotation": (i % 2) * 4 - 2,
-                    "z_index": i + 1,
-                    "flipped_x": False, "flipped_y": False,
-                })
+    # Sample sets — Masterpiece collection (4 hand-curated featured sets)
+    if await db.sets.count_documents({"featured": True}) < 4:
+        # Wipe earlier auto-generated demo sets to avoid clutter
+        await db.sets.delete_many({"featured": {"$ne": True}})
+
+        curator_user = await db.users.find_one({"email": curator_email})
+
+        async def _img(title_match: str) -> Optional[str]:
+            p = await db.products.find_one({"title": title_match}, {"_id": 0})
+            return p["image_url"] if p else None
+
+        async def _master(title, description, category, tags, palette, item_specs):
             existing = await db.sets.find_one({"title": title})
             if existing:
                 return
+            items = []
+            for i, spec in enumerate(item_specs):
+                img = await _img(spec["match"])
+                if not img:
+                    continue
+                items.append({
+                    "product_id": str(uuid.uuid4()),
+                    "image_url": img,
+                    "x": spec["x"], "y": spec["y"],
+                    "width": spec["w"], "height": spec["h"],
+                    "rotation": spec.get("r", 0),
+                    "z_index": i + 1,
+                    "flipped_x": False, "flipped_y": False,
+                })
+            if not items:
+                return
             await db.sets.insert_one({
                 "id": str(uuid.uuid4()),
-                "title": title, "description": desc,
-                "cover_image": ps[0]["image_url"],
+                "title": title, "description": description,
+                "cover_image": items[0]["image_url"],
                 "items": items, "tags": tags, "category": category,
-                "author_id": demo_user["id"],
+                "palette": palette,
+                "featured": True,
+                "author_id": curator_user["id"],
                 "likes_count": 0, "comments_count": 0,
                 "created_at": datetime.now(timezone.utc).isoformat(),
             })
-            await db.users.update_one({"id": demo_user["id"]}, {"$inc": {"sets_count": 1}})
+            await db.users.update_one({"id": curator_user["id"]}, {"$inc": {"sets_count": 1}})
 
-        await _build_set("Minimal Editorial Look", "Soft neutrals, editorial styling.", "fashion",
-                         ["minimal", "editorial", "neutrals"], {"category": "fashion"})
-        await _build_set("Quiet Living Room", "Warm light, calm tones.", "interior",
-                         ["minimal", "warm"], {"category": "interior"})
-        await _build_set("Off-Duty Weekend", "Effortless basics for the weekend.", "fashion",
-                         ["weekend", "casual"], {"category": "fashion", "title": {"$regex": "Sneaker|Sweater|Jeans|Tote", "$options": "i"}})
-        await _build_set("Soft Studio", "A studio nook in linen and oak.", "interior",
-                         ["studio", "linen"], {"category": "interior", "title": {"$regex": "Sofa|Lamp|Vase|Plant|Bedding", "$options": "i"}})
-        await _build_set("Evening Out", "Black-tie staples.", "fashion",
-                         ["eveningwear", "noir"], {"category": "fashion", "title": {"$regex": "Dress|Heel|Earring|Bag|Watch", "$options": "i"}})
-        await _build_set("Reading Corner", "A quiet place to read.", "interior",
-                         ["calm", "reading"], {"category": "interior", "title": {"$regex": "Chair|Lamp|Books|Throw|Rug", "$options": "i"}})
+        # 1. Japandi · Quiet Hours
+        await _master(
+            "Japandi · Quiet Hours",
+            "Soft oak, raw linen and a single ceramic. The Japandi mood — Scandinavian restraint meets Japanese stillness.",
+            "interior",
+            ["japandi", "minimal", "warm", "organic", "wood"],
+            ["#E8E2D5", "#B8A88A", "#5C5751", "#D4A788", "#1A1A1A"],
+            [
+                {"match": "Linen Sofa",          "x": 110, "y": 230, "w": 420, "h": 280},
+                {"match": "Wooden Dining Chair", "x": 560, "y": 230, "w": 180, "h": 280},
+                {"match": "Ceramic Vase",        "x": 200, "y":  70, "w": 130, "h": 160},
+                {"match": "Monstera Deliciosa",  "x": 520, "y":  60, "w": 230, "h": 170},
+                {"match": "Wooden Coffee Table", "x":  90, "y": 540, "w": 320, "h": 200},
+                {"match": "Table Lamp",          "x": 440, "y": 540, "w": 180, "h": 220},
+            ],
+        )
+
+        # 2. Modern Organic · Earthy Loft
+        await _master(
+            "Modern Organic · Earthy Loft",
+            "Velvet, brass and a rolled Persian. Earthy palette, sculptural silhouettes — the new organic modern.",
+            "interior",
+            ["modern-organic", "earthy", "textured", "loft"],
+            ["#F4ECE0", "#C49B6B", "#8C5E3C", "#3F4A3A", "#A88660"],
+            [
+                {"match": "Velvet Armchair",       "x": 120, "y": 220, "w": 360, "h": 320},
+                {"match": "Brass Floor Lamp",      "x": 540, "y": 100, "w": 180, "h": 440},
+                {"match": "Persian Area Rug",      "x":  80, "y": 580, "w": 540, "h": 160},
+                {"match": "Indoor Plant",          "x":  70, "y":  60, "w": 180, "h": 200},
+                {"match": "Sculptural Vase",       "x": 290, "y":  80, "w": 170, "h": 200},
+                {"match": "Coffee Table Books",    "x": 640, "y": 580, "w": 140, "h": 160},
+            ],
+        )
+
+        # 3. Quiet Luxury · Atelier Day
+        await _master(
+            "Quiet Luxury · Atelier Day",
+            "Tailored wool, ivory linen, a single pearl. Quiet luxury for an atelier afternoon — no logos, all silhouette.",
+            "fashion",
+            ["quiet-luxury", "minimalist", "tailored", "ivory"],
+            ["#F5EFE5", "#D4C4AC", "#8E7A60", "#1A1A1A", "#FFFFFF"],
+            [
+                {"match": "Wool Blazer",       "x":  80, "y":  80, "w": 320, "h": 420},
+                {"match": "Pleated Trousers",  "x": 420, "y":  80, "w": 240, "h": 420},
+                {"match": "Canvas Tote",       "x": 670, "y": 120, "w": 130, "h": 200},
+                {"match": "Ballet Flats",      "x": 110, "y": 540, "w": 240, "h": 180},
+                {"match": "Pearl Necklace",    "x": 390, "y": 540, "w": 170, "h": 170},
+                {"match": "Wristwatch",        "x": 600, "y": 540, "w": 180, "h": 180},
+            ],
+        )
+
+        # 4. Parisian Chic · Rive Gauche
+        await _master(
+            "Parisian Chic · Rive Gauche",
+            "Black silk, a wool beret, a single red accent. Rive Gauche, in 7 pieces.",
+            "fashion",
+            ["parisian", "chic", "noir", "classic", "beret"],
+            ["#1A1A1A", "#FFFFFF", "#E03C31", "#C9A864", "#1B2740"],
+            [
+                {"match": "Black Slip Dress",      "x":  80, "y":  80, "w": 290, "h": 460},
+                {"match": "Black Loafers",         "x":  80, "y": 570, "w": 240, "h": 160},
+                {"match": "Mini Top Handle Bag",   "x": 400, "y": 100, "w": 220, "h": 240},
+                {"match": "Wool Beret",            "x": 640, "y":  80, "w": 140, "h": 180},
+                {"match": "Cat-Eye Sunglasses",    "x": 410, "y": 380, "w": 220, "h": 130},
+                {"match": "Silk Scarf",            "x": 650, "y": 290, "w": 130, "h": 200},
+                {"match": "Leather Belt",          "x": 360, "y": 580, "w": 420, "h": 130},
+            ],
+        )
 
 
 @app.on_event("startup")
