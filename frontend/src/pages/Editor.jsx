@@ -591,8 +591,10 @@ export default function Editor() {
                         {s.thumbnail_url ? (
                           <img src={resolveImageUrl(s.thumbnail_url)} alt={s.label} className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform" />
                         ) : (
-                          <div className="absolute inset-0 flex items-center justify-center">
-                            <span className="font-mono text-[9px] uppercase tracking-[0.25em] text-[#595959]">no image</span>
+                          <div className="absolute inset-0 flex items-center justify-center" style={{
+                            background: `repeating-linear-gradient(135deg, #F5F5F3 0 8px, #FAFAFA 8px 16px)`,
+                          }}>
+                            <span className="font-heading text-2xl text-[#1A1A1A]/50">{s.label[0]}</span>
                           </div>
                         )}
                         <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />

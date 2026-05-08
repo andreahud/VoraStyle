@@ -49,6 +49,14 @@ Subsequent pivots: free-to-use + tip jar; modernised Polyvore UI (slim header, m
 - Legal pages `/privacy` and `/terms`.
 
 ## CHANGELOG (latest first)
+- **2026-02-08 — Phase 6 polish & stability**:
+  - **Hero centered**: VoraStyle wordmark + slogan ("Create style. Curate space. / Be a part of the collective.") now centered under the brand on small screens, left-aligned on lg+.
+  - **Backdrop apply bug**: popover now preloads the generated image (or 5s fallback) before flipping state — canvas never shows a blank moment between toast and render.
+  - **Image proxy hardened**: retries with two real-browser header profiles (Safari + Chrome) including Referer/Accept/Sec-Fetch, plus SSRF guard against private/loopback/link-local/multicast addresses.
+  - **Hydration fix**: Landing community feed, Discover, and Products all transparently retry up to 2× with backoff on transient failures — no more "0 sets / 0 products" until reload.
+  - **Admin Site Settings tab**: editable brand_name, tagline, support_email, copyright_text, version_label, social URLs (FB/IG/Pi), plus dynamic add/remove rows for footer Explore + Company link arrays. Saves via `PUT /api/admin/settings`. Footer now reads `/api/settings` on mount and renders dynamic copy/links on next page load.
+  - **Editor URStyle overhaul**: removed top tabs (`lib-tabs`) and chip row (`lib-subcat-row`). The Visual Category Grid is now the only navigation: top-level tiles → sub-category tiles → items. New `lib-breadcrumb` at the top of the panel with contextual back-button. Empty thumbnails get a typographic stripe pattern with the sub-cat's first letter so the grid never reads "No image".
+  - 124/124 backend tests green (13 new).
 - **2026-02-08 — Phase 5 polish**:
   - **Hero copy**: set caption "A quiet morning" → "Soft Start to the Weekend".
   - **Bottom CTA**: replaced "Always Free / $0" with "Curate the world the way you see it" + "Join the collective".
@@ -84,10 +92,11 @@ See `/app/memory/test_credentials.md`. (Admin email retained at `admin@moodly.co
 
 ## Endpoints
 - Auth: `/api/auth/{register,login,logout,me}`
-- Users: `GET /api/users/{id}`, `POST /api/users/{id}/follow`, **`PATCH /api/users/me`** (bio / avatar / username)
+- Users: `GET /api/users/{id}`, `POST /api/users/{id}/follow`, `PATCH /api/users/me` (bio / avatar / username)
+- Settings: **`GET /api/settings`** (public), **`PUT /api/admin/settings`** (admin)
 - Products: `/api/products` (GET list + filters), `POST /api/products`, `POST /api/products/clip`, `POST /api/products/clip-image`, `POST /api/products/upload`
 - Variants: `GET/POST /api/products/{id}/variants`, `DELETE /api/products/variants/{variant_id}`
-- Images: `POST /api/images/remove-bg`, `POST /api/images/upload`, **`GET /api/images/proxy?url=…`** (SSRF-guarded), `POST /api/images/generate-backdrop`, `GET /api/images/backdrop-presets`, `GET /api/files/{path}`
+- Images: `POST /api/images/remove-bg`, `POST /api/images/upload`, `GET /api/images/proxy?url=…` (SSRF-guarded, multi-UA), `POST /api/images/generate-backdrop`, `GET /api/images/backdrop-presets`, `GET /api/files/{path}`
 - Sets: `/api/sets` (CRUD; supports `backdrop_url`), `POST /api/sets/{id}/like`, `GET/POST /api/sets/{id}/comments`
 - Categories: `GET /api/categories`, `GET/POST/PATCH/DELETE /api/admin/categories`, `POST /api/admin/categories/suggest`
 - Subscription (mock): `/api/subscription/plans`, `POST /api/subscription/upgrade`
