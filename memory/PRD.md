@@ -49,11 +49,23 @@ Subsequent pivots: free-to-use + tip jar; modernised Polyvore UI (slim header, m
 - Legal pages `/privacy` and `/terms`.
 
 ## CHANGELOG (latest first)
+- **2026-02-08 — Phase 5 polish**:
+  - **Hero copy**: set caption "A quiet morning" → "Soft Start to the Weekend".
+  - **Bottom CTA**: replaced "Always Free / $0" with "Curate the world the way you see it" + "Join the collective".
+  - **About page** (`/about`): editorial story page with values, mission, beliefs, double-CTA. Linked from footer.
+  - **Profile / About me**: dedicated panel + Edit Bio dialog (1000-char cap, char counter). New backend `PATCH /api/users/me` (bio / avatar_url / username).
+  - **Editor — Community Edits rail**: when a curator selects a canvas item, the right sidebar now surfaces a strip of community variants (original + every variant with use-count badge); tap to swap the canvas item to that variant.
+  - **Editor — Upload-with-category dialog**: replaces the silent file picker. Curator picks file + category + sub-category before submit; product saves to the chosen library shelf.
+  - **Manual Edit modal**: added unified `Undo` button (per-tool shallow undo) + image-proxy through new `GET /api/images/proxy` to avoid blank-modal CORS taint on remote retailer images. Visible "couldn't load this image" fallback.
+  - **Backdrop popover**: dedicated loading panel with progress bar, elapsed timer, and "this is normal" guidance. Backend now retries once on transient failure and reports `attempts` in the response.
+  - **Admin Categories**: thumbnail upload (file → `/api/images/upload` → fills `thumbnail_url`) on both add-form and edit-dialog.
+  - **Image proxy SSRF guard**: blocks private/loopback/link-local/multicast addresses to keep the public proxy endpoint safe.
+  - 111/111 backend tests green.
 - **2026-02-08 — Phase 4 ship**:
   - AI Backdrop Generator (Nano Banana) — endpoints, popover, set persistence, published-view replay.
   - Variant Attribution Chip on Editor canvas + SetDetail.
   - Manual Edit modal: Eraser brush + Lasso polygon tools alongside Crop.
-  - Backend: `set.backdrop_url`, `BACKDROP_PRESETS`, mime/extension consistency on backdrop storage, validation-before-key-check ordering. 101/101 backend tests green.
+  - Backend: `set.backdrop_url`, `BACKDROP_PRESETS`, mime/extension consistency on backdrop storage, validation-before-key-check ordering.
 
 ## User Personas
 - **Curator** (creator): builds sets, clips products via web or extension, shares to feed.
@@ -72,11 +84,11 @@ See `/app/memory/test_credentials.md`. (Admin email retained at `admin@moodly.co
 
 ## Endpoints
 - Auth: `/api/auth/{register,login,logout,me}`
+- Users: `GET /api/users/{id}`, `POST /api/users/{id}/follow`, **`PATCH /api/users/me`** (bio / avatar / username)
 - Products: `/api/products` (GET list + filters), `POST /api/products`, `POST /api/products/clip`, `POST /api/products/clip-image`, `POST /api/products/upload`
 - Variants: `GET/POST /api/products/{id}/variants`, `DELETE /api/products/variants/{variant_id}`
-- Images: `POST /api/images/remove-bg`, `POST /api/images/upload`, **`POST /api/images/generate-backdrop`**, **`GET /api/images/backdrop-presets`**, `GET /api/files/{path}`
+- Images: `POST /api/images/remove-bg`, `POST /api/images/upload`, **`GET /api/images/proxy?url=…`** (SSRF-guarded), `POST /api/images/generate-backdrop`, `GET /api/images/backdrop-presets`, `GET /api/files/{path}`
 - Sets: `/api/sets` (CRUD; supports `backdrop_url`), `POST /api/sets/{id}/like`, `GET/POST /api/sets/{id}/comments`
-- Users: `GET /api/users/{id}`, `POST /api/users/{id}/follow`
 - Categories: `GET /api/categories`, `GET/POST/PATCH/DELETE /api/admin/categories`, `POST /api/admin/categories/suggest`
 - Subscription (mock): `/api/subscription/plans`, `POST /api/subscription/upgrade`
 - Donations (mock): `POST /api/donations`, `GET /api/donations/stats`

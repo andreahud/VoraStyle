@@ -1188,13 +1188,33 @@ async def upload_image(file: UploadFile = File(...), user: dict = Depends(get_cu
 
 
 # ---------- Image proxy (for cross-origin canvas reads) ----------
+def _is_safe_proxy_host(host: str) -> bool:
+    """Block SSRF to private/loopback ranges. Public hosts only."""
+    import ipaddress, socket
+    try:
+        # Resolve once and check every returned address
+        infos = socket.getaddrinfo(host, None)
+        for info in infos:
+            ip = ipaddress.ip_address(info[4][0])
+            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+                return False
+        return True
+    except Exception:
+        return False
+
+
 @api_router.get("/images/proxy")
 async def proxy_image(url: str):
     """Fetch a remote image server-side and stream it back same-origin so the
     Manual Edit canvas can read its pixels without tainting (no CORS error).
-    Public endpoint — image hosts are public anyway and we never persist."""
+    Public endpoint — image hosts are public anyway and we never persist.
+    Includes an SSRF guard against private/loopback ranges."""
+    from urllib.parse import urlparse
     if not url.startswith(("http://", "https://")):
         raise HTTPException(status_code=400, detail="Only http(s) URLs allowed")
+    host = urlparse(url).hostname or ""
+    if not host or not _is_safe_proxy_host(host):
+        raise HTTPException(status_code=400, detail="Host not allowed")
     try:
         r = requests.get(url, timeout=12.0, allow_redirects=True,
                          headers={"User-Agent": "Mozilla/5.0 VoraStyleProxy"})
