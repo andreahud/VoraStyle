@@ -157,8 +157,8 @@ export default function Landing() {
               <span className="font-mono text-[10px] uppercase tracking-[0.25em] text-[#E03C31] border border-[#E03C31] px-1.5 py-[2px] leading-none translate-y-[-12px]">Beta</span>
             </div>
             <h1 data-testid="hero-slogan" className="font-heading font-medium tracking-tight leading-[1.05]">
-              <span className="block text-3xl sm:text-4xl">Create style.</span>
-              <span className="block text-3xl sm:text-4xl">Curate space.</span>
+              <span className="block text-3xl sm:text-4xl">Create your style.</span>
+              <span className="block text-3xl sm:text-4xl">Design your world.</span>
               <span className="block text-xl sm:text-2xl mt-2 text-[#1A1A1A]/85">Be a part of the <span className="italic">collective</span>.</span>
             </h1>
             <p className="font-body text-[15px] text-[#595959] mt-5 max-w-md leading-relaxed">

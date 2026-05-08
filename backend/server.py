@@ -1045,36 +1045,147 @@ async def root():
 
 @api_router.get("/categories")
 async def get_taxonomy():
-    """Public taxonomy endpoint — used by the browser extension popup so it
-    always shows the same categories as the web app, without re-publishing
-    the extension on every taxonomy change."""
+    """Public taxonomy endpoint — DB-backed. Reads from the `categories`
+    collection so admins can add/rename/delete categories at runtime via
+    /api/admin/categories."""
+    docs = await db.categories.find({}, {"_id": 0}).sort("sort_order", 1).to_list(500)
+    tops = [d for d in docs if d.get("level") == "top"]
+    subs = [d for d in docs if d.get("level") == "sub"]
     return {
         "categories": [
-            {"value": "fashion",         "label": "Fashion"},
-            {"value": "interior",        "label": "Home"},
-            {"value": "design_elements", "label": "Design Elements"},
+            {"value": t["value"], "label": t["label"], "thumbnail_url": t.get("thumbnail_url", "")}
+            for t in tops
         ],
         "subcategories": {
-            cat: [{"value": s, "label": SUBCATEGORY_LABELS.get(s, s.title())}
-                  for s in [
-                      # preserve a stable display order per category
-                      *([
-                          "women", "men", "kids", "dresses", "outerwear", "denim",
-                          "pants", "knitwear", "tops", "shorts", "skirts", "shoes",
-                          "bags", "beachwear", "intimates", "accessories", "jewelry", "beauty",
-                      ] if cat == "fashion" else []),
-                      *([
-                          "furniture", "art", "lighting", "bath", "bedding",
-                          "decor", "dining", "kitchen", "outdoors", "rugs",
-                      ] if cat == "interior" else []),
-                      *([
-                          "people_print", "typography", "shapes", "frames_borders",
-                          "magazine_articles", "writings_pictures", "scenes", "paints",
-                      ] if cat == "design_elements" else []),
-                  ]]
-            for cat in ("fashion", "interior", "design_elements")
+            t["value"]: [
+                {"value": s["value"], "label": s["label"], "thumbnail_url": s.get("thumbnail_url", "")}
+                for s in subs if s.get("parent") == t["value"]
+            ]
+            for t in tops
         },
     }
+
+
+# ---------- Admin / Categories ----------
+class CategoryIn(BaseModel):
+    value: str = Field(min_length=2, max_length=40)
+    label: str = Field(min_length=1, max_length=60)
+    level: str  # "top" or "sub"
+    parent: Optional[str] = None  # for level=sub, the top value
+    thumbnail_url: Optional[str] = ""
+
+
+class CategoryPatchIn(BaseModel):
+    label: Optional[str] = None
+    thumbnail_url: Optional[str] = None
+    sort_order: Optional[int] = None
+
+
+async def _refresh_taxonomy_cache():
+    """Reload CATEGORY_TAXONOMY from the DB so normalise_*() reflects new admin edits."""
+    docs = await db.categories.find({}, {"_id": 0}).to_list(500)
+    new_tax = {}
+    for d in docs:
+        if d.get("level") == "top":
+            new_tax.setdefault(d["value"], set())
+        elif d.get("level") == "sub" and d.get("parent"):
+            new_tax.setdefault(d["parent"], set()).add(d["value"])
+    if new_tax:
+        CATEGORY_TAXONOMY.clear()
+        CATEGORY_TAXONOMY.update(new_tax)
+        VALID_CATEGORIES.clear(); VALID_CATEGORIES.update(new_tax.keys())
+        VALID_SUBCATEGORIES.clear(); VALID_SUBCATEGORIES.update({s for sub in new_tax.values() for s in sub})
+
+
+@api_router.get("/admin/categories")
+async def admin_list_categories(_: dict = Depends(get_admin_user)):
+    """Full taxonomy view for admins, including custom flag + product counts."""
+    docs = await db.categories.find({}, {"_id": 0}).sort([("level", 1), ("sort_order", 1)]).to_list(500)
+    # Attach product counts per category and sub
+    out = []
+    for d in docs:
+        if d["level"] == "top":
+            count = await db.products.count_documents({"category": d["value"]})
+        else:
+            count = await db.products.count_documents({"category": d["parent"], "subcategory": d["value"]})
+        out.append({**d, "product_count": count})
+    return out
+
+
+@api_router.post("/admin/categories")
+async def admin_create_category(body: CategoryIn, _: dict = Depends(get_admin_user)):
+    if body.level not in ("top", "sub"):
+        raise HTTPException(status_code=400, detail="level must be 'top' or 'sub'")
+    value = body.value.strip().lower().replace(" ", "_")
+    if not value.replace("_", "").isalnum():
+        raise HTTPException(status_code=400, detail="value must be alphanumeric / underscore")
+    if body.level == "sub":
+        if not body.parent:
+            raise HTTPException(status_code=400, detail="sub categories require a parent")
+        parent = await db.categories.find_one({"level": "top", "value": body.parent})
+        if not parent:
+            raise HTTPException(status_code=404, detail="parent category not found")
+    # Uniqueness inside scope
+    existing = await db.categories.find_one({
+        "level": body.level, "value": value,
+        **({"parent": body.parent} if body.level == "sub" else {}),
+    })
+    if existing:
+        raise HTTPException(status_code=409, detail="A category with that value already exists")
+    siblings = await db.categories.count_documents({
+        "level": body.level,
+        **({"parent": body.parent} if body.level == "sub" else {}),
+    })
+    doc = {
+        "id": str(uuid.uuid4()),
+        "value": value,
+        "label": body.label.strip(),
+        "level": body.level,
+        "parent": body.parent if body.level == "sub" else None,
+        "thumbnail_url": body.thumbnail_url or "",
+        "sort_order": siblings + 1,
+        "custom": True,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    await db.categories.insert_one(doc)
+    doc.pop("_id", None)
+    await _refresh_taxonomy_cache()
+    return doc
+
+
+@api_router.patch("/admin/categories/{cat_id}")
+async def admin_update_category(cat_id: str, body: CategoryPatchIn, _: dict = Depends(get_admin_user)):
+    cat = await db.categories.find_one({"id": cat_id})
+    if not cat:
+        raise HTTPException(status_code=404, detail="Category not found")
+    patch = {}
+    if body.label is not None:
+        patch["label"] = body.label.strip()[:60]
+    if body.thumbnail_url is not None:
+        patch["thumbnail_url"] = body.thumbnail_url
+    if body.sort_order is not None:
+        patch["sort_order"] = int(body.sort_order)
+    if not patch:
+        raise HTTPException(status_code=400, detail="No fields to update")
+    await db.categories.update_one({"id": cat_id}, {"$set": patch})
+    updated = await db.categories.find_one({"id": cat_id}, {"_id": 0})
+    return updated
+
+
+@api_router.delete("/admin/categories/{cat_id}")
+async def admin_delete_category(cat_id: str, _: dict = Depends(get_admin_user)):
+    cat = await db.categories.find_one({"id": cat_id})
+    if not cat:
+        raise HTTPException(status_code=404, detail="Category not found")
+    # Block deletion of top-level categories that still have sub-categories
+    if cat["level"] == "top":
+        if await db.categories.count_documents({"level": "sub", "parent": cat["value"]}) > 0:
+            raise HTTPException(status_code=400, detail="Delete or reassign all sub-categories first")
+        if await db.products.count_documents({"category": cat["value"]}) > 0:
+            raise HTTPException(status_code=400, detail="Top-level categories with products cannot be removed")
+    await db.categories.delete_one({"id": cat_id})
+    await _refresh_taxonomy_cache()
+    return {"ok": True}
 
 
 # ---------- Clipper extension download ----------
@@ -1228,6 +1339,68 @@ async def seed():
             "role": "user",
             "created_at": datetime.now(timezone.utc).isoformat(),
         })
+
+    # ----- Seed taxonomy collection (so admins can edit it via /admin/categories).
+    # If the collection is empty, populate it from the canonical CATEGORY_TAXONOMY
+    # dictionary; otherwise leave the admin-curated state alone.
+    if await db.categories.count_documents({}) == 0:
+        TOP_ORDER = [
+            ("fashion",         "Fashion"),
+            ("interior",        "Home"),
+            ("design_elements", "Design Elements"),
+        ]
+        SUB_ORDER = {
+            "fashion": [
+                "women", "men", "kids", "dresses", "outerwear", "denim",
+                "pants", "knitwear", "tops", "shorts", "skirts", "shoes",
+                "bags", "beachwear", "intimates", "accessories", "jewelry", "beauty",
+            ],
+            "interior": [
+                "furniture", "art", "lighting", "bath", "bedding",
+                "decor", "dining", "kitchen", "outdoors", "rugs",
+            ],
+            "design_elements": [
+                "people_print", "typography", "shapes", "frames_borders",
+                "magazine_articles", "writings_pictures", "scenes", "paints",
+            ],
+        }
+        seed_docs = []
+        now = datetime.now(timezone.utc).isoformat()
+        for i, (val, lab) in enumerate(TOP_ORDER):
+            seed_docs.append({
+                "id": str(uuid.uuid4()), "value": val, "label": lab, "level": "top",
+                "parent": None, "thumbnail_url": "", "sort_order": i + 1,
+                "custom": False, "created_at": now,
+            })
+            for j, sub in enumerate(SUB_ORDER.get(val, [])):
+                seed_docs.append({
+                    "id": str(uuid.uuid4()), "value": sub,
+                    "label": SUBCATEGORY_LABELS.get(sub, sub.replace("_", " ").title()),
+                    "level": "sub", "parent": val, "thumbnail_url": "",
+                    "sort_order": j + 1, "custom": False, "created_at": now,
+                })
+        await db.categories.insert_many(seed_docs)
+
+    # ----- Auto-thumbnail each category from the first product image found in it.
+    # Runs every boot but is cheap (one query per category) and keeps the visual
+    # grid populated even after admins create new categories without uploading
+    # a thumbnail.
+    cats_no_thumb = await db.categories.find({"thumbnail_url": ""}).to_list(200)
+    for c in cats_no_thumb:
+        if c["level"] == "top":
+            sample = await db.products.find_one({"category": c["value"]}, sort=[("created_at", -1)])
+        else:
+            sample = await db.products.find_one(
+                {"category": c["parent"], "subcategory": c["value"]},
+                sort=[("created_at", -1)],
+            )
+        if sample and sample.get("image_url"):
+            await db.categories.update_one(
+                {"id": c["id"]}, {"$set": {"thumbnail_url": sample["image_url"]}}
+            )
+
+    # Refresh in-memory taxonomy cache so normalisation matches the DB
+    await _refresh_taxonomy_cache()
 
     # products — upsert by title so new seed entries show up across restarts
     admin_user = await db.users.find_one({"email": admin_email})

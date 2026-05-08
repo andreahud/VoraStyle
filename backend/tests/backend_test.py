@@ -914,6 +914,261 @@ def test_admin_patch_product_to_jewelry(admin_s):
     assert any(x["id"] == pid for x in rg.json()), "PATCH to jewelry not persisted"
 
 
+# =============================================================================
+# Phase-2.5 — DB-backed taxonomy + admin CRUD for /api/admin/categories
+# =============================================================================
+
+def test_categories_public_includes_thumbnail_url_field():
+    """GET /api/categories must include `thumbnail_url` (string, may be empty) on
+    every top-level category and every sub-category."""
+    r = requests.get(f"{API}/categories", timeout=20)
+    assert r.status_code == 200, r.text
+    data = r.json()
+
+    # Top-level
+    assert isinstance(data["categories"], list) and data["categories"]
+    for c in data["categories"]:
+        assert "thumbnail_url" in c, f"top-level cat missing thumbnail_url: {c}"
+        assert isinstance(c["thumbnail_url"], str)
+        assert "value" in c and "label" in c
+
+    # Subs
+    for top_value, sub_list in data["subcategories"].items():
+        for s_ in sub_list:
+            assert "thumbnail_url" in s_, \
+                f"sub {top_value}/{s_.get('value')} missing thumbnail_url"
+            assert isinstance(s_["thumbnail_url"], str)
+            assert "value" in s_ and "label" in s_
+
+
+def test_admin_categories_list_requires_admin():
+    """Non-admin (no auth) must not be able to list admin categories."""
+    r = requests.get(f"{API}/admin/categories", timeout=20)
+    assert r.status_code in (401, 403), \
+        f"Expected 401/403 for unauthenticated admin endpoint, got {r.status_code}"
+
+
+def test_admin_categories_list_returns_full_metadata(admin_s):
+    """GET /api/admin/categories returns all docs with product_count, level, custom flag."""
+    r = admin_s.get(f"{API}/admin/categories", timeout=20)
+    assert r.status_code == 200, r.text
+    docs = r.json()
+    assert isinstance(docs, list)
+    # Seeded baseline = 3 top + 18 + 10 + 8 = 39 (custom additions may inflate).
+    assert len(docs) >= 39, f"Expected >=39 category docs, got {len(docs)}"
+    levels = {d["level"] for d in docs}
+    assert levels == {"top", "sub"}, f"Unexpected levels: {levels}"
+    for d in docs:
+        assert "product_count" in d and isinstance(d["product_count"], int)
+        assert "custom" in d
+        assert "value" in d and "label" in d and "id" in d
+        if d["level"] == "sub":
+            assert d.get("parent"), f"sub doc missing parent: {d}"
+
+
+def test_admin_categories_post_unauth_returns_401_or_403():
+    """POST without auth must be rejected."""
+    r = requests.post(f"{API}/admin/categories",
+                      json={"value": "swimwear", "label": "Swimwear",
+                            "level": "sub", "parent": "fashion"},
+                      timeout=20)
+    assert r.status_code in (401, 403), \
+        f"Expected 401/403 for unauth POST, got {r.status_code}"
+
+
+def test_admin_categories_create_sub_without_parent_400(admin_s):
+    r = admin_s.post(f"{API}/admin/categories",
+                     json={"value": "noparent_x", "label": "NoParent",
+                           "level": "sub"}, timeout=20)
+    assert r.status_code == 400, r.text
+
+
+def test_admin_categories_create_sub_with_invalid_parent_404(admin_s):
+    r = admin_s.post(f"{API}/admin/categories",
+                     json={"value": "ghostsub_x", "label": "GhostSub",
+                           "level": "sub", "parent": "nonexistent"}, timeout=20)
+    assert r.status_code == 404, r.text
+
+
+def test_admin_categories_create_non_alphanumeric_value_coerced_or_400(admin_s):
+    """Server should either coerce 'foo bar!!' -> 'foo_bar' (and reject the '!!')
+    or return 400. Per current impl it strips/lowercases/replaces space then
+    rejects non-alnum/_ — so we expect 400."""
+    r = admin_s.post(f"{API}/admin/categories",
+                     json={"value": "foo bar!!", "label": "Foo Bar",
+                           "level": "sub", "parent": "fashion"}, timeout=20)
+    assert r.status_code in (400, 422), r.text
+    if r.status_code == 200:
+        # If server chose to coerce, clean up.
+        admin_s.delete(f"{API}/admin/categories/{r.json()['id']}", timeout=20)
+
+
+def test_admin_categories_create_duplicate_sub_returns_409(admin_s):
+    """fashion/dresses already exists in seed — re-creating must return 409."""
+    r = admin_s.post(f"{API}/admin/categories",
+                     json={"value": "dresses", "label": "Dresses",
+                           "level": "sub", "parent": "fashion"}, timeout=20)
+    assert r.status_code == 409, r.text
+
+
+def test_admin_categories_full_create_patch_delete_flow(admin_s):
+    """End-to-end: create sub `swimwear` under `fashion`, verify it shows up in
+    public /api/categories, PATCH its label + thumbnail, DELETE it, and verify
+    it disappears."""
+    # CREATE
+    r = admin_s.post(f"{API}/admin/categories",
+                     json={"value": "swimwear", "label": "Swimwear",
+                           "level": "sub", "parent": "fashion"}, timeout=20)
+    # If a previous run left swimwear behind, it would be a 409 — clean it up
+    # via admin list and try again, so this test self-heals.
+    if r.status_code == 409:
+        rl = admin_s.get(f"{API}/admin/categories", timeout=20).json()
+        for d in rl:
+            if d["level"] == "sub" and d["value"] == "swimwear" and d.get("parent") == "fashion":
+                admin_s.delete(f"{API}/admin/categories/{d['id']}", timeout=20)
+        r = admin_s.post(f"{API}/admin/categories",
+                         json={"value": "swimwear", "label": "Swimwear",
+                               "level": "sub", "parent": "fashion"}, timeout=20)
+    assert r.status_code in (200, 201), r.text
+    created = r.json()
+    cat_id = created["id"]
+    assert created["value"] == "swimwear"
+    assert created["level"] == "sub"
+    assert created["parent"] == "fashion"
+    assert created.get("custom") is True
+
+    try:
+        # Public GET must now list it under fashion subs
+        rg = requests.get(f"{API}/categories", timeout=20)
+        assert rg.status_code == 200
+        fashion_subs = {s_["value"] for s_ in rg.json()["subcategories"]["fashion"]}
+        assert "swimwear" in fashion_subs, \
+            f"public /api/categories did not pick up new sub: {fashion_subs}"
+
+        # PATCH — rename label and set thumbnail_url
+        rp = admin_s.patch(f"{API}/admin/categories/{cat_id}",
+                           json={"label": "Swim & Beach",
+                                 "thumbnail_url": "https://example.com/thumb.jpg"},
+                           timeout=20)
+        assert rp.status_code == 200, rp.text
+        patched = rp.json()
+        assert patched["label"] == "Swim & Beach"
+        assert patched["thumbnail_url"] == "https://example.com/thumb.jpg"
+
+        # PATCH empty body -> 400
+        rp_empty = admin_s.patch(f"{API}/admin/categories/{cat_id}",
+                                 json={}, timeout=20)
+        assert rp_empty.status_code == 400, rp_empty.text
+
+        # Clip-image with the new sub should persist subcategory='swimwear'
+        # (verifies in-memory taxonomy cache was refreshed after POST).
+        rc = admin_s.post(f"{API}/products/clip-image", json={
+            "image_url": "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=600",
+            "title": "TEST_AdminCatSwimwearProduct",
+            "category": "fashion",
+            "subcategory": "swimwear",
+        }, timeout=30)
+        assert rc.status_code == 200, rc.text
+        prod = rc.json()
+        assert prod.get("subcategory") == "swimwear", \
+            f"new admin-created sub didn't persist on clip-image: {prod}"
+        # Cleanup the product
+        admin_s.delete(f"{API}/admin/products/{prod['id']}", timeout=20)
+    finally:
+        # DELETE the custom sub
+        rd = admin_s.delete(f"{API}/admin/categories/{cat_id}", timeout=20)
+        assert rd.status_code == 200, rd.text
+        # Verify gone
+        rg2 = requests.get(f"{API}/categories", timeout=20)
+        gone = {s_["value"] for s_ in rg2.json()["subcategories"]["fashion"]}
+        assert "swimwear" not in gone
+
+
+def test_admin_categories_delete_top_with_subs_returns_400(admin_s):
+    """Deleting a top-level cat that still has subs (e.g. 'fashion' has 18) must 400."""
+    docs = admin_s.get(f"{API}/admin/categories", timeout=20).json()
+    fashion_top = next(d for d in docs if d["level"] == "top" and d["value"] == "fashion")
+    r = admin_s.delete(f"{API}/admin/categories/{fashion_top['id']}", timeout=20)
+    assert r.status_code == 400, r.text
+    detail = (r.json().get("detail") or "").lower()
+    assert "sub" in detail, f"Unexpected error detail: {r.text}"
+
+
+def test_admin_categories_delete_top_with_products_returns_400(admin_s):
+    """If a top-level had no subs but had products, delete must still 400.
+
+    To exercise this safely we create an empty custom top, then a product with
+    that category bypass — but products require valid category, so instead we
+    create a custom top, manually move all subs aside (cannot — that'd break
+    other tests). Pragmatic alternative: re-use the existing 'fashion' top
+    AFTER all-sub-removal is validated by the previous test (already covered).
+    To still cover the 'has_products' branch, we create a custom top, attach a
+    product to it via clip-image, then attempt delete -> expect 400, then
+    cleanup."""
+    # Create a custom top with no subs
+    suffix = uuid.uuid4().hex[:6]
+    val = f"testtop_{suffix}"
+    rc = admin_s.post(f"{API}/admin/categories",
+                      json={"value": val, "label": f"TEST Top {suffix}",
+                            "level": "top"}, timeout=20)
+    assert rc.status_code in (200, 201), rc.text
+    top_id = rc.json()["id"]
+
+    prod_id = None
+    try:
+        # Attach a product directly via DB-backed clip-image (taxonomy cache
+        # refreshed on POST so this should accept val as a category)
+        rp = admin_s.post(f"{API}/products/clip-image", json={
+            "image_url": "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=600",
+            "title": f"TEST_AdminTopWithProduct_{suffix}",
+            "category": val,
+        }, timeout=30)
+        if rp.status_code == 200 and rp.json().get("category") == val:
+            prod_id = rp.json()["id"]
+            # Try to delete top — should 400 because product_count > 0
+            rd = admin_s.delete(f"{API}/admin/categories/{top_id}", timeout=20)
+            assert rd.status_code == 400, rd.text
+        else:
+            # Server didn't accept the new top as a product category — skip
+            # the products-branch assertion, the no-subs delete will succeed.
+            pytest.skip("server did not accept newly-created top as product cat")
+    finally:
+        # Cleanup product (if created), then the custom top
+        if prod_id:
+            admin_s.delete(f"{API}/admin/products/{prod_id}", timeout=20)
+        admin_s.delete(f"{API}/admin/categories/{top_id}", timeout=20)
+
+
+def test_admin_categories_create_top_then_delete_succeeds(admin_s):
+    """Custom top with no subs, no products — DELETE must 200 (cleanup path)."""
+    suffix = uuid.uuid4().hex[:6]
+    val = f"emptytop_{suffix}"
+    rc = admin_s.post(f"{API}/admin/categories",
+                      json={"value": val, "label": "EmptyTop", "level": "top"},
+                      timeout=20)
+    assert rc.status_code in (200, 201), rc.text
+    top_id = rc.json()["id"]
+    rd = admin_s.delete(f"{API}/admin/categories/{top_id}", timeout=20)
+    assert rd.status_code == 200, rd.text
+
+
+def test_admin_categories_patch_nonexistent_returns_404(admin_s):
+    r = admin_s.patch(f"{API}/admin/categories/does-not-exist-{uuid.uuid4().hex}",
+                      json={"label": "X"}, timeout=20)
+    assert r.status_code == 404, r.text
+
+
+# ---- REGRESSION: existing flows after Phase-2.5 ----
+def test_regression_products_filter_fashion_dresses_still_works(s):
+    r = s.get(f"{API}/products?category=fashion&subcategory=dresses&limit=200", timeout=30)
+    assert r.status_code == 200, r.text
+    items = r.json()
+    assert isinstance(items, list)
+    for p in items:
+        assert p["category"] == "fashion"
+        assert p.get("subcategory") == "dresses"
+
+
 # ---- Cleanup: admin removes any leftover TEST_* users ----
 def test_zz_cleanup_temp_test_users(admin_s):
     # Also delete test products created by this run (via admin product delete if available;

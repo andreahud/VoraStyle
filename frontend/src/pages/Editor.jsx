@@ -22,6 +22,7 @@ export default function Editor() {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("all");
   const [sub, setSub] = useState("all");
+  const [taxonomy, setTaxonomy] = useState({ categories: [], subcategories: {} });
   const [items, setItems] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [title, setTitle] = useState("Untitled set");
@@ -38,7 +39,13 @@ export default function Editor() {
   const canvasRef = useRef(null);
   const dragState = useRef(null);
 
-  const subOptions = cat !== "all" ? getSubcats(cat) : [];
+  // Fetch live taxonomy from DB once
+  useEffect(() => {
+    api.get("/categories").then(({ data }) => setTaxonomy(data)).catch(() => {});
+  }, []);
+
+  const subOptions = cat !== "all" ? (taxonomy.subcategories?.[cat] || getSubcats(cat)) : [];
+  const topCats = taxonomy.categories?.length ? taxonomy.categories : CATEGORIES;
   useEffect(() => { setSub("all"); }, [cat]);
 
   // Load existing
@@ -56,7 +63,7 @@ export default function Editor() {
     const params = new URLSearchParams();
     if (q) params.set("q", q);
     if (cat !== "all") params.set("category", cat);
-    if (sub !== "all") params.set("subcategory", sub);
+    if (sub !== "all" && sub !== "__all__") params.set("subcategory", sub);
     params.set("limit", "200");
     const { data } = await api.get(`/products?${params.toString()}`);
     setProducts(data);
@@ -448,6 +455,101 @@ export default function Editor() {
             </div>
           </div>
 
+          {/* Body — either the Visual Category Grid (default) or the items grid (after a sub-cat is picked or a search is typed). */}
+          {q.trim() === "" && (cat === "all" || sub === "all") ? (
+            <div className="overflow-y-auto p-3 flex-1" data-testid="visual-category-grid">
+              {cat === "all" ? (
+                // Step 1: 3 large top-category cards
+                <div className="grid grid-cols-1 gap-3">
+                  {topCats.map((c) => (
+                    <button
+                      key={c.value}
+                      type="button"
+                      data-testid={`vcat-top-${c.value}`}
+                      onClick={() => setCat(c.value)}
+                      className="group relative aspect-[16/9] overflow-hidden border border-[#EFEFEF] bg-[#FAFAFA] cursor-pointer hover:border-[#1A1A1A] transition-colors"
+                    >
+                      {c.thumbnail_url ? (
+                        <img
+                          src={resolveImageUrl(c.thumbnail_url)}
+                          alt={c.label}
+                          className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        />
+                      ) : (
+                        <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#FAFAFA] to-[#EFEFEF]">
+                          <span className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#595959]">— blank —</span>
+                        </div>
+                      )}
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-transparent" />
+                      <div className="absolute left-3 bottom-3 right-3 text-left">
+                        <div className="font-heading text-2xl text-white tracking-tight">{c.label}</div>
+                        <div className="font-mono text-[9px] uppercase tracking-[0.3em] text-white/70 mt-0.5">
+                          {(taxonomy.subcategories?.[c.value] || []).length} sub-categories
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                // Step 2: subcategory tile grid for the chosen top
+                <>
+                  <button
+                    type="button"
+                    data-testid="vcat-back"
+                    onClick={() => { setCat("all"); setSub("all"); }}
+                    className="mb-3 inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959] hover:text-[#1A1A1A] cursor-pointer"
+                  >
+                    <ChevronLeft className="w-3 h-3" /> Back
+                  </button>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      data-testid="vcat-sub-all"
+                      onClick={() => setSub("__all__")}
+                      className="aspect-square border border-[#1A1A1A] bg-[#1A1A1A] text-white flex flex-col items-center justify-center cursor-pointer hover:bg-[#333] transition-colors"
+                    >
+                      <div className="font-heading text-xl tracking-tight">All</div>
+                      <div className="font-mono text-[9px] uppercase tracking-[0.25em] text-white/70 mt-1">items</div>
+                    </button>
+                    {(taxonomy.subcategories?.[cat] || []).map((s) => (
+                      <button
+                        key={s.value}
+                        type="button"
+                        data-testid={`vcat-sub-${s.value}`}
+                        onClick={() => setSub(s.value)}
+                        className="group relative aspect-square overflow-hidden border border-[#EFEFEF] bg-[#FAFAFA] cursor-pointer hover:border-[#1A1A1A] transition-colors"
+                      >
+                        {s.thumbnail_url ? (
+                          <img src={resolveImageUrl(s.thumbnail_url)} alt={s.label} className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                        ) : (
+                          <div className="absolute inset-0 flex items-center justify-center">
+                            <span className="font-mono text-[9px] uppercase tracking-[0.25em] text-[#595959]">no image</span>
+                          </div>
+                        )}
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
+                        <div className="absolute left-2 bottom-2 right-2 text-left">
+                          <div className="font-heading text-sm text-white leading-tight tracking-tight">{s.label}</div>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          ) : (
+          <>
+            {/* Breadcrumb / back to visual grid */}
+            <div className="px-3 pt-3 flex items-center justify-between">
+              <button
+                type="button"
+                data-testid="items-back"
+                onClick={() => { if (q) setQ(""); else if (sub !== "all" && sub !== "__all__") setSub("all"); else setCat("all"); }}
+                className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959] hover:text-[#1A1A1A] cursor-pointer"
+              >
+                <ChevronLeft className="w-3 h-3" /> Browse categories
+              </button>
+              <span className="font-mono text-[9px] uppercase tracking-[0.25em] text-[#595959]">{products.length} items</span>
+            </div>
           <div className="overflow-y-auto p-3 grid grid-cols-2 gap-2 flex-1">
             {products.map((p) => (
               <div
@@ -485,6 +587,8 @@ export default function Editor() {
               </div>
             )}
           </div>
+          </>
+          )}
 
           {/* Description footer */}
           <div className="p-3 border-t border-[#EFEFEF] bg-[#FAFAFA]">

@@ -47,10 +47,15 @@ export default function Admin() {
   const [productCat, setProductCat] = useState("all");
   const [productSub, setProductSub] = useState("all");
   const [editing, setEditing] = useState(null); // product being edited
+  const [categories, setCategories] = useState([]);
+  const [editingCat, setEditingCat] = useState(null);
+  const [newCatTop, setNewCatTop] = useState("");
+  const [newCatForm, setNewCatForm] = useState({ value: "", label: "", thumbnail_url: "" });
 
   const loadStats = async () => (await api.get("/admin/stats")).data;
   const loadUsers = async () => (await api.get("/admin/users?limit=300")).data;
   const loadSets  = async () => (await api.get("/admin/sets?limit=300")).data;
+  const loadCategories = async () => (await api.get("/admin/categories")).data;
   const loadProducts = async () => {
     const params = new URLSearchParams();
     if (productQ) params.set("q", productQ);
@@ -62,8 +67,8 @@ export default function Admin() {
 
   const refreshAll = async () => {
     try {
-      const [s, u, st, p] = await Promise.all([loadStats(), loadUsers(), loadSets(), loadProducts()]);
-      setStats(s); setUsers(u); setSets(st); setProducts(p);
+      const [s, u, st, p, c] = await Promise.all([loadStats(), loadUsers(), loadSets(), loadProducts(), loadCategories()]);
+      setStats(s); setUsers(u); setSets(st); setProducts(p); setCategories(c);
       setSelectedIds(new Set());
     } catch (e) { toast.error(formatApiError(e)); }
   };
@@ -167,6 +172,48 @@ export default function Admin() {
     finally { setBusy(false); }
   };
 
+  // ---- Category actions ----
+  const addCategory = async () => {
+    if (!newCatForm.value || !newCatForm.label) { toast.error("Value + label required"); return; }
+    setBusy(true);
+    try {
+      await api.post("/admin/categories", {
+        value: newCatForm.value, label: newCatForm.label,
+        thumbnail_url: newCatForm.thumbnail_url || "",
+        level: newCatTop ? "sub" : "top",
+        parent: newCatTop || null,
+      });
+      toast.success("Category added");
+      setCategories(await loadCategories());
+      setNewCatForm({ value: "", label: "", thumbnail_url: "" });
+      setNewCatTop("");
+    } catch (e) { toast.error(formatApiError(e)); }
+    finally { setBusy(false); }
+  };
+  const saveCategoryEdit = async () => {
+    if (!editingCat) return;
+    setBusy(true);
+    try {
+      await api.patch(`/admin/categories/${editingCat.id}`, {
+        label: editingCat.label, thumbnail_url: editingCat.thumbnail_url,
+      });
+      toast.success("Category updated");
+      setCategories(await loadCategories());
+      setEditingCat(null);
+    } catch (e) { toast.error(formatApiError(e)); }
+    finally { setBusy(false); }
+  };
+  const deleteCategory = async (c) => {
+    if (!window.confirm(`Delete category "${c.label}"? ${c.product_count > 0 ? `It has ${c.product_count} products attached.` : ""}`)) return;
+    setBusy(true);
+    try {
+      await api.delete(`/admin/categories/${c.id}`);
+      toast.success("Category deleted");
+      setCategories(await loadCategories());
+    } catch (e) { toast.error(formatApiError(e)); }
+    finally { setBusy(false); }
+  };
+
   const tabBtn = (key, label) => (
     <button
       key={key}
@@ -193,10 +240,11 @@ export default function Admin() {
             <p className="font-body text-[#595959] mt-2">Signed in as <strong>@{user.username}</strong> · role: <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#E03C31]">{user.role}</span></p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {tabBtn("stats",    "Stats")}
-            {tabBtn("users",    `Users (${users.length})`)}
-            {tabBtn("products", `Products (${products.length})`)}
-            {tabBtn("sets",     `Sets (${sets.length})`)}
+            {tabBtn("stats",      "Stats")}
+            {tabBtn("users",      `Users (${users.length})`)}
+            {tabBtn("products",   `Products (${products.length})`)}
+            {tabBtn("categories", `Categories (${categories.length})`)}
+            {tabBtn("sets",       `Sets (${sets.length})`)}
           </div>
         </div>
 
@@ -327,6 +375,113 @@ export default function Admin() {
           </div>
         )}
 
+        {/* ---- Categories ---- */}
+        {tab === "categories" && (
+          <div data-testid="admin-categories" className="space-y-6">
+            {/* Add new */}
+            <div className="bg-white border border-[#EFEFEF] p-5">
+              <SectionLabel>+ Add a category</SectionLabel>
+              <div className="grid grid-cols-1 md:grid-cols-[180px_1fr_1fr_1fr_140px] gap-3 items-end">
+                <label className="block">
+                  <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#595959]">Type</span>
+                  <select
+                    data-testid="admin-newcat-parent"
+                    value={newCatTop}
+                    onChange={(e) => setNewCatTop(e.target.value)}
+                    className="w-full mt-1 border border-[#E5E5E5] bg-white px-2 py-2 font-mono text-[11px] uppercase tracking-widest cursor-pointer hover:border-[#1A1A1A]"
+                  >
+                    <option value="">Top-level</option>
+                    {categories.filter(c => c.level === "top").map(c =>
+                      <option key={c.value} value={c.value}>Sub of: {c.label}</option>
+                    )}
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#595959]">Value (slug)</span>
+                  <Input data-testid="admin-newcat-value" placeholder="e.g. swimwear"
+                    value={newCatForm.value}
+                    onChange={(e) => setNewCatForm(f => ({ ...f, value: e.target.value }))}
+                    className="rounded-none border-[#E5E5E5] mt-1" />
+                </label>
+                <label className="block">
+                  <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#595959]">Label</span>
+                  <Input data-testid="admin-newcat-label" placeholder="e.g. Swimwear"
+                    value={newCatForm.label}
+                    onChange={(e) => setNewCatForm(f => ({ ...f, label: e.target.value }))}
+                    className="rounded-none border-[#E5E5E5] mt-1" />
+                </label>
+                <label className="block">
+                  <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#595959]">Thumbnail URL</span>
+                  <Input data-testid="admin-newcat-thumb" placeholder="https://… (optional)"
+                    value={newCatForm.thumbnail_url}
+                    onChange={(e) => setNewCatForm(f => ({ ...f, thumbnail_url: e.target.value }))}
+                    className="rounded-none border-[#E5E5E5] mt-1" />
+                </label>
+                <button type="button" data-testid="admin-newcat-add" disabled={busy} onClick={addCategory} className={`${btnRedFill} h-10 mt-5`}>
+                  Add
+                </button>
+              </div>
+            </div>
+
+            {/* Top-level groups */}
+            {categories.filter(c => c.level === "top").map(top => {
+              const subs = categories.filter(c => c.level === "sub" && c.parent === top.value);
+              return (
+                <div key={top.id} className="bg-white border border-[#EFEFEF]">
+                  <div className="flex items-center justify-between px-5 py-4 border-b border-[#EFEFEF] bg-[#FAFAFA]">
+                    <div className="flex items-center gap-3">
+                      <div className="w-12 h-12 bg-[#EFEFEF] overflow-hidden">
+                        {top.thumbnail_url && <img src={resolveImageUrl(top.thumbnail_url)} alt="" className="w-full h-full object-cover" />}
+                      </div>
+                      <div>
+                        <div className="font-heading text-2xl">{top.label} <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959] ml-2">/{top.value}/</span></div>
+                        <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">{subs.length} sub · {top.product_count} products{top.custom ? " · custom" : ""}</div>
+                      </div>
+                    </div>
+                    <div className="flex gap-2">
+                      <button type="button" data-testid={`edit-cat-${top.id}`} disabled={busy} onClick={() => setEditingCat({ ...top })} className={btnDark}>
+                        <Pencil className="w-3 h-3" /> Edit
+                      </button>
+                      <button type="button" data-testid={`del-cat-${top.id}`} disabled={busy || top.product_count > 0 || subs.length > 0} onClick={() => deleteCategory(top)} className={btnRed} title={top.product_count > 0 ? "Has products" : subs.length > 0 ? "Has sub-categories" : ""}>
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </div>
+                  {subs.length === 0 ? (
+                    <div className="px-5 py-6 font-body text-sm text-[#595959]">No sub-categories yet.</div>
+                  ) : (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2 p-3">
+                      {subs.map(s => (
+                        <div key={s.id} className="border border-[#EFEFEF] bg-white" data-testid={`admin-cat-${s.value}`}>
+                          <div className="aspect-square bg-[#FAFAFA] overflow-hidden">
+                            {s.thumbnail_url ? (
+                              <img src={resolveImageUrl(s.thumbnail_url)} alt={s.label} className="w-full h-full object-cover" />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center font-mono text-[9px] uppercase tracking-[0.2em] text-[#595959]">no image</div>
+                            )}
+                          </div>
+                          <div className="p-2">
+                            <div className="text-[12px] font-body truncate">{s.label}</div>
+                            <div className="text-[9px] font-mono uppercase tracking-[0.2em] text-[#595959] truncate">/{s.value}/ · {s.product_count}{s.custom ? " · custom" : ""}</div>
+                            <div className="flex gap-1 mt-2">
+                              <button type="button" data-testid={`edit-cat-${s.id}`} disabled={busy} onClick={() => setEditingCat({ ...s })} className={`flex-1 ${btnDark}`}>
+                                <Pencil className="w-3 h-3" /> Edit
+                              </button>
+                              <button type="button" data-testid={`del-cat-${s.id}`} disabled={busy} onClick={() => deleteCategory(s)} className={btnRed} aria-label="Delete">
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
         {/* ---- Sets ---- */}
         {tab === "sets" && (
           <div data-testid="admin-sets" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -410,6 +565,40 @@ export default function Admin() {
           <DialogFooter className="mt-4 gap-2">
             <button type="button" data-testid="edit-product-cancel" onClick={() => setEditing(null)} className={btnGhost}>Cancel</button>
             <button type="button" data-testid="edit-product-save" disabled={busy} onClick={saveProductEdit} className={btnRedFill}>
+              {busy ? "Saving…" : "Save changes"}
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ---- Edit Category Dialog ---- */}
+      <Dialog open={!!editingCat} onOpenChange={(open) => !open && setEditingCat(null)}>
+        <DialogContent className="rounded-none border-[#E5E5E5]" data-testid="edit-cat-dialog">
+          <DialogHeader>
+            <DialogTitle className="font-heading text-2xl">Edit category</DialogTitle>
+          </DialogHeader>
+          {editingCat && (
+            <div className="space-y-3">
+              {editingCat.thumbnail_url && (
+                <div className="aspect-video bg-[#FAFAFA] overflow-hidden">
+                  <img src={resolveImageUrl(editingCat.thumbnail_url)} alt="" className="w-full h-full object-cover" />
+                </div>
+              )}
+              <label className="block">
+                <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">Label</span>
+                <Input data-testid="edit-cat-label" value={editingCat.label} onChange={(e) => setEditingCat({ ...editingCat, label: e.target.value })} className="rounded-none border-[#E5E5E5] mt-1" />
+              </label>
+              <label className="block">
+                <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">Thumbnail URL</span>
+                <Input data-testid="edit-cat-thumb" value={editingCat.thumbnail_url || ""} onChange={(e) => setEditingCat({ ...editingCat, thumbnail_url: e.target.value })} className="rounded-none border-[#E5E5E5] mt-1" placeholder="https://…" />
+                <p className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#595959] mt-1">Leave blank to auto-pick a recent product image.</p>
+              </label>
+              <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">Slug: <code className="text-[#1A1A1A]">/{editingCat.value}/</code> · Level: {editingCat.level}{editingCat.parent ? ` · in ${editingCat.parent}` : ""}</p>
+            </div>
+          )}
+          <DialogFooter className="mt-4 gap-2">
+            <button type="button" data-testid="edit-cat-cancel" onClick={() => setEditingCat(null)} className={btnGhost}>Cancel</button>
+            <button type="button" data-testid="edit-cat-save" disabled={busy} onClick={saveCategoryEdit} className={btnRedFill}>
               {busy ? "Saving…" : "Save changes"}
             </button>
           </DialogFooter>
