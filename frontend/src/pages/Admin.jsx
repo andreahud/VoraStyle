@@ -6,7 +6,7 @@ import { CATEGORIES, getSubcats } from "@/lib/categories";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { Trash2, Shield, Star, Pencil, Search } from "lucide-react";
+import { Trash2, Shield, Star, Pencil, Search, Sparkles } from "lucide-react";
 
 const SectionLabel = ({ children }) => (
   <div className="font-mono text-[11px] uppercase tracking-[0.3em] text-[#E03C31] mb-3">{children}</div>
@@ -188,6 +188,17 @@ export default function Admin() {
       setNewCatForm({ value: "", label: "", thumbnail_url: "" });
       setNewCatTop("");
     } catch (e) { toast.error(formatApiError(e)); }
+    finally { setBusy(false); }
+  };
+  const aiSuggestCategory = async () => {
+    if (!newCatForm.label) { toast.error("Type a label first (e.g. 'Workout Wear')"); return; }
+    setBusy(true);
+    const t = toast.loading("Generating slug + thumbnail with AI…");
+    try {
+      const { data } = await api.post("/admin/categories/suggest", { label: newCatForm.label });
+      setNewCatForm(f => ({ ...f, value: data.value || f.value, thumbnail_url: data.thumbnail_url || f.thumbnail_url }));
+      toast.success(data.thumbnail_url ? "AI suggestion ready" : `Slug: ${data.value} (thumbnail unavailable)`, { id: t });
+    } catch (e) { toast.error(formatApiError(e), { id: t }); }
     finally { setBusy(false); }
   };
   const saveCategoryEdit = async () => {
@@ -381,7 +392,10 @@ export default function Admin() {
             {/* Add new */}
             <div className="bg-white border border-[#EFEFEF] p-5">
               <SectionLabel>+ Add a category</SectionLabel>
-              <div className="grid grid-cols-1 md:grid-cols-[180px_1fr_1fr_1fr_140px] gap-3 items-end">
+              <p className="font-body text-xs text-[#595959] -mt-1 mb-3">
+                Tip: type a label like <em>“Workout Wear”</em>, then hit <span className="font-mono uppercase tracking-widest text-[#E03C31]">AI Suggest</span> — it generates the slug and a Gemini Nano Banana thumbnail in one click.
+              </p>
+              <div className="grid grid-cols-1 md:grid-cols-[180px_1fr_1fr_1fr_140px_140px] gap-3 items-end">
                 <label className="block">
                   <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#595959]">Type</span>
                   <select
@@ -417,10 +431,21 @@ export default function Admin() {
                     onChange={(e) => setNewCatForm(f => ({ ...f, thumbnail_url: e.target.value }))}
                     className="rounded-none border-[#E5E5E5] mt-1" />
                 </label>
+                <button type="button" data-testid="admin-newcat-aisuggest" disabled={busy || !newCatForm.label} onClick={aiSuggestCategory} className={`${btnDark} h-10 mt-5`}>
+                  <Sparkles className="w-3 h-3" /> AI Suggest
+                </button>
                 <button type="button" data-testid="admin-newcat-add" disabled={busy} onClick={addCategory} className={`${btnRedFill} h-10 mt-5`}>
                   Add
                 </button>
               </div>
+              {newCatForm.thumbnail_url && (
+                <div className="mt-4 flex items-center gap-3">
+                  <div className="w-16 h-16 bg-[#FAFAFA] border border-[#E5E5E5] overflow-hidden">
+                    <img src={resolveImageUrl(newCatForm.thumbnail_url)} alt="preview" className="w-full h-full object-cover" />
+                  </div>
+                  <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#595959]">Thumbnail preview</span>
+                </div>
+              )}
             </div>
 
             {/* Top-level groups */}
