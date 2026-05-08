@@ -11,6 +11,7 @@ import {
   Sparkles, FlipHorizontal, FlipVertical, Plus, X, Crop, Zap
 } from "lucide-react";
 import ManualEditModal from "@/components/ManualEditModal";
+import ProductCardWithVariants from "@/components/ProductCardWithVariants";
 
 const baseBtn = "inline-flex items-center justify-center gap-1 px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.18em] border transition-colors";
 
@@ -86,17 +87,19 @@ export default function Editor() {
     return () => window.removeEventListener("keydown", h);
   }, [selectedId]);
 
-  const newItem = (p, x, y) => ({
+  const newItem = (p, x, y, variant = null) => ({
     id: `it-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    product_id: p.id, image_url: p.image_url,
+    product_id: p.id,
+    image_url: variant ? variant.image_url : p.image_url,
+    variant_id: variant?.id || "",
     category: p.category || "", subcategory: p.subcategory || "",
     x, y, width: 180, height: 180, rotation: 0,
     flipped_x: false, flipped_y: false,
     z_index: items.length + 1,
   });
 
-  const addProduct = (p) => {
-    const it = newItem(p, 80 + Math.random() * 60, 60 + Math.random() * 40);
+  const addProduct = (p, variant = null) => {
+    const it = newItem(p, 80 + Math.random() * 60, 60 + Math.random() * 40, variant);
     setItems((prev) => [...prev, it]); setSelectedId(it.id);
   };
 
@@ -577,33 +580,11 @@ export default function Editor() {
             </div>
           <div className="overflow-y-auto p-3 grid grid-cols-2 gap-2 flex-1">
             {products.map((p) => (
-              <div
+              <ProductCardWithVariants
                 key={p.id}
-                data-testid={`product-card-${p.id}`}
-                draggable
-                onDragStart={(e) => {
-                  e.dataTransfer.setData("application/moodly-product", JSON.stringify(p));
-                  e.dataTransfer.effectAllowed = "copy";
-                }}
-                onClick={() => addProduct(p)}
-                className="group relative border border-[#EFEFEF] bg-white hover:border-[#1A1A1A] transition-colors cursor-pointer"
-              >
-                <div className="aspect-square bg-[#FAFAFA] overflow-hidden">
-                  <img
-                    src={resolveImageUrl(p.image_url)}
-                    alt={p.title}
-                    draggable={false}
-                    className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
-                  />
-                </div>
-                <div className="p-2">
-                  <div className="text-[11px] font-body truncate">{p.title}</div>
-                  <div className="text-[9px] font-mono uppercase tracking-[0.18em] text-[#595959] truncate">{p.brand}{p.price ? ` · ${p.price}` : ""}</div>
-                </div>
-                <div className="absolute top-1.5 right-1.5 opacity-0 group-hover:opacity-100 transition-opacity bg-[#1A1A1A] text-white p-1">
-                  <Plus className="w-3 h-3" />
-                </div>
-              </div>
+                product={p}
+                onAdd={(prod, variant) => addProduct(prod, variant)}
+              />
             ))}
             {products.length === 0 && (
               <div className="col-span-2 text-center py-10 font-body text-sm text-[#595959]">

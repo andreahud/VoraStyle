@@ -721,6 +721,14 @@ async def create_set(body: SetIn, user: dict = Depends(get_current_user)):
     }
     await db.sets.insert_one(doc)
     await db.users.update_one({"id": user["id"]}, {"$inc": {"sets_count": 1}})
+    # Bump used_count on every community variant referenced in this set so the
+    # "Most-used" sort + the "× N" badge surface the variants curators actually use.
+    variant_ids = [i.variant_id for i in body.items if getattr(i, "variant_id", "")]
+    if variant_ids:
+        await db.product_variants.update_many(
+            {"id": {"$in": variant_ids}},
+            {"$inc": {"used_count": 1}},
+        )
     doc.pop("_id", None)
     return await _enrich_set(doc, user)
 
@@ -1068,13 +1076,17 @@ class VariantIn(BaseModel):
 
 
 @api_router.get("/products/{product_id}/variants")
-async def list_variants(product_id: str, user: Optional[dict] = Depends(get_optional_user)):
+async def list_variants(product_id: str, sort: Optional[str] = None,
+                        user: Optional[dict] = Depends(get_optional_user)):
     """List every community-saved edit of this product.
-    Each curator can pick one (or the original) when adding the item to a set."""
-    docs = await db.product_variants.find(
-        {"product_id": product_id}, {"_id": 0}
-    ).sort("created_at", -1).to_list(50)
-    # Attach author username
+    Each curator can pick one (or the original) when adding the item to a set.
+    Pass ?sort=most_used to surface the variants curators reach for most often."""
+    cursor = db.product_variants.find({"product_id": product_id}, {"_id": 0})
+    if sort == "most_used":
+        cursor = cursor.sort([("used_count", -1), ("created_at", -1)])
+    else:
+        cursor = cursor.sort("created_at", -1)
+    docs = await cursor.to_list(50)
     user_ids = list({d.get("author_id") for d in docs if d.get("author_id")})
     authors = {}
     if user_ids:
@@ -1082,6 +1094,7 @@ async def list_variants(product_id: str, user: Optional[dict] = Depends(get_opti
             authors[u["id"]] = u["username"]
     for d in docs:
         d["author_username"] = authors.get(d.get("author_id"), "")
+        d.setdefault("used_count", 0)
     return docs
 
 
@@ -1105,6 +1118,7 @@ async def create_variant(product_id: str, body: VariantIn, user: dict = Depends(
         "note": (body.note or "")[:120],
         "author_id": user["id"],
         "author_username": user.get("username", ""),
+        "used_count": 0,
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
     await db.product_variants.insert_one(doc)
