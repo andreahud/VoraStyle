@@ -1335,6 +1335,16 @@ async def seed():
                 {"$set": {"subcategory": new, "subcategory_remapped_v2": True}},
             )
 
+    # Phase-2 catch-up remap: items previously seeded as 'accessories' that are
+    # actually bags / jewelry (now their own subcategories) — match by source slug.
+    PHASE2_DUMMY_REMAP = [
+        ({"via": "dummyjson", "title": {"$regex": "bag", "$options": "i"}, "subcategory": "accessories"},      "bags"),
+        ({"via": "dummyjson", "title": {"$regex": "jewell|ring|bracelet|earring|necklace", "$options": "i"}, "subcategory": "accessories"}, "jewelry"),
+        ({"via": "dummyjson", "subcategory": "decor", "title": {"$regex": "kitchen|knife|sieve|microwave|lunch", "$options": "i"}}, "kitchen"),
+    ]
+    for filt, new in PHASE2_DUMMY_REMAP:
+        await db.products.update_many(filt, {"$set": {"subcategory": new}})
+
     # Curator account for masterpiece featured sets
     curator_email = "studio@vorastyle.com"
     curator = await db.users.find_one({"email": curator_email})

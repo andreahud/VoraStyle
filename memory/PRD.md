@@ -18,12 +18,12 @@ Subsequent pivots: free-to-use + tip jar; modernised Polyvore UI (slim header, m
 
 ## Implemented (Feb 2026)
 - JWT auth (register/login/logout/me) with httpOnly cookies + Bearer token fallback. **Bearer takes priority over cookie** so an active admin tab is never silently re-auth'd if a different account registers in the same tab.
-- **Three-category taxonomy** (`/api/categories`):
-  - Fashion: dresses · tops · bottoms · shoes · accessories · outerwear
-  - Interior: furniture · lighting · decor · rugs · textiles
-  - Design Elements: scenes (empty rooms) · backgrounds · paint chips & colors
-- Single-source-of-truth canonical list at `/app/frontend/src/lib/categories.js` mirrored by `CATEGORY_TAXONOMY` in `server.py`. `normalise_category` / `normalise_subcategory` silently coerce invalid input to the default rather than 422'ing the clipper.
-- One-shot **legacy slug backfill** at boot — DummyJSON seed used `womens-dresses`, `mens-shirts` etc. — now mapped to canonical subcategories (`dresses`, `tops`…).
+- **Three-category taxonomy** (`/api/categories`) — Phase 2 expanded:
+  - **Fashion (18):** women · men · kids · dresses · outerwear · denim · pants · knitwear · tops · shorts · skirts · shoes · bags · beachwear · intimates · accessories · jewelry · beauty
+  - **Home (10):** furniture · art · lighting · bath · bedding · decor · dining · kitchen · outdoors · rugs (DB value remains `interior` for backward compat; display label is "Home")
+  - **Design Elements (8):** people_print · typography · shapes · frames_borders · magazine_articles · writings_pictures · scenes · paints
+- Single source of truth: `CATEGORY_TAXONOMY` in `server.py` mirrored by `/app/frontend/src/lib/categories.js`.
+- Boot-time **legacy slug backfill** + **Phase-2 remap**: existing dummyjson `womens-bags` → `bags`, `womens-jewellery` → `jewelry`, `kitchen-accessories` → `kitchen`. Old `bottoms`/`textiles`/`backgrounds` values mapped to new taxonomy.
 - Product library with search + category + **subcategory** filter; **138+ products**.
 - `GET /api/products?mine=true&subcategory=…` — filters to the signed-in user's own clips/uploads (My Library view).
 - `/api/products/clip` — robust scraper (UA-spoof, OG/twitter/JSON-LD/largest-img fallback). For JS-only retailers (Talbots, Zara, Nordstrom…) returns a clear 400 pointing to the browser extension.
@@ -31,7 +31,7 @@ Subsequent pivots: free-to-use + tip jar; modernised Polyvore UI (slim header, m
 - `/api/products/upload` — multipart upload via Emergent object storage; supports subcategory.
 - `/api/images/remove-bg` — AI background removal (rembg + u2netp local model, no third-party key).
 - Sets CRUD with canvas items (x/y/w/h/rotation/z_index/flipped_x/flipped_y).
-- Drag-and-drop canvas editor: items panel on **right** with All/Fashion/Interior/Design Elements + sub-category dropdown filter, search, **Clip URL** dialog now embeds category+subcategory selectors, floating contextual toolbar (Remove BG, Flip H, Flip V, Rotate, Front, Back, Delete), keyboard delete, in-place resize.
+- Drag-and-drop canvas editor: items panel on **right with TABBED layout** (All · Fashion · Home · Design Elements), search bar that re-prompts per tab, horizontally-scrollable sub-category chip row, Clip-URL dialog with category+sub-category selectors, floating contextual toolbar (Remove BG, Flip H, Flip V, Rotate, Front, Back, Delete), keyboard delete, in-place resize.
 - Set detail page with proportional canvas render, likes, comments.
 - Discover feed + Landing community feed with category filter (now incl. Design Elements) + search + 4-col Polyvore-style mosaic grid.
 - Profile pages with follow/unfollow.
