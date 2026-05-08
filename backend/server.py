@@ -1141,7 +1141,7 @@ async def admin_create_category(body: CategoryIn, _: dict = Depends(get_admin_us
         "value": value,
         "label": body.label.strip(),
         "level": body.level,
-        "parent": body.parent if body.level == "sub" else None,
+        "parent": body.parent if body.level == "sub" else None,  # explicitly None for tops
         "thumbnail_url": body.thumbnail_url or "",
         "sort_order": siblings + 1,
         "custom": True,
@@ -1177,12 +1177,17 @@ async def admin_delete_category(cat_id: str, _: dict = Depends(get_admin_user)):
     cat = await db.categories.find_one({"id": cat_id})
     if not cat:
         raise HTTPException(status_code=404, detail="Category not found")
-    # Block deletion of top-level categories that still have sub-categories
     if cat["level"] == "top":
         if await db.categories.count_documents({"level": "sub", "parent": cat["value"]}) > 0:
             raise HTTPException(status_code=400, detail="Delete or reassign all sub-categories first")
         if await db.products.count_documents({"category": cat["value"]}) > 0:
             raise HTTPException(status_code=400, detail="Top-level categories with products cannot be removed")
+    else:
+        # sub-category: orphaned products keep their cat but lose their sub
+        await db.products.update_many(
+            {"category": cat.get("parent"), "subcategory": cat["value"]},
+            {"$set": {"subcategory": ""}},
+        )
     await db.categories.delete_one({"id": cat_id})
     await _refresh_taxonomy_cache()
     return {"ok": True}
