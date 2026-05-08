@@ -92,6 +92,8 @@ export default function Editor() {
     product_id: p.id,
     image_url: variant ? variant.image_url : p.image_url,
     variant_id: variant?.id || "",
+    variant_author_username: variant?.author_username || "",
+    variant_kind: variant?.kind || "",
     category: p.category || "", subcategory: p.subcategory || "",
     x, y, width: 180, height: 180, rotation: 0,
     flipped_x: false, flipped_y: false,

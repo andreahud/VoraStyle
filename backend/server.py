@@ -104,6 +104,8 @@ class CanvasItem(BaseModel):
     category: Optional[str] = ""
     subcategory: Optional[str] = ""
     variant_id: Optional[str] = ""  # if user picked a community variant
+    variant_author_username: Optional[str] = ""
+    variant_kind: Optional[str] = ""  # "crop" / "bg-remove" / "edit"
 
 
 class SetIn(BaseModel):
