@@ -1,5 +1,5 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
-body { width: 320px; background: #fff; color: #1A1A1A; font-family: 'Outfit', system-ui, sans-serif; padding: 16px; }
+body { width: 360px; background: #fff; color: #1A1A1A; font-family: 'Outfit', system-ui, sans-serif; padding: 16px; }
 header { border-bottom: 1px solid #EFEFEF; padding-bottom: 12px; margin-bottom: 14px; display: flex; align-items: baseline; justify-content: space-between; }
 .brand { display: flex; align-items: baseline; gap: 8px; }
 .logo { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 600; }
@@ -8,8 +8,8 @@ h2 { font-family: 'Playfair Display', serif; font-weight: 500; font-size: 22px; 
 p { font-size: 13px; line-height: 1.5; }
 .muted { color: #595959; margin-bottom: 14px; }
 label { display: block; font-family: 'JetBrains Mono', monospace; font-size: 10px; text-transform: uppercase; letter-spacing: 0.2em; color: #595959; margin-top: 10px; }
-input { display: block; width: 100%; padding: 10px 12px; border: 1px solid #E5E5E5; font-family: 'Outfit', sans-serif; font-size: 13px; margin-top: 6px; outline: none; border-radius: 0; }
-input:focus { border-color: #1A1A1A; }
+input, select { display: block; width: 100%; padding: 10px 12px; border: 1px solid #E5E5E5; font-family: 'Outfit', sans-serif; font-size: 13px; margin-top: 6px; outline: none; border-radius: 0; background: #fff; cursor: pointer; }
+input:focus, select:focus { border-color: #1A1A1A; }
 button { width: 100%; padding: 11px 14px; font-family: 'JetBrains Mono', monospace; font-size: 11px; text-transform: uppercase; letter-spacing: 0.18em; cursor: pointer; border: 1px solid #1A1A1A; background: #1A1A1A; color: #fff; margin-top: 12px; border-radius: 0; transition: background-color 0.15s; }
 button:hover { background: #333; }
 button.primary { background: #E03C31; border-color: #E03C31; }
@@ -23,3 +23,10 @@ button.link { background: transparent; color: #595959; border: none; padding: 6p
 .hidden { display: none; }
 footer { margin-top: 18px; padding-top: 12px; border-top: 1px solid #EFEFEF; display: flex; justify-content: space-between; font-family: 'JetBrains Mono', monospace; font-size: 10px; text-transform: uppercase; letter-spacing: 0.18em; color: #595959; }
 footer a { color: #E03C31; text-decoration: none; }
+
+/* Prominent category panel — primary action */
+.category-panel { background: #FAF8F5; border: 1px solid #1A1A1A; padding: 12px; margin-top: 14px; }
+.category-panel .heading { font-family: 'JetBrains Mono', monospace; font-size: 9px; text-transform: uppercase; letter-spacing: 0.25em; color: #E03C31; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
+.category-panel .sub { font-size: 12px; color: #595959; margin-bottom: 8px; }
+.category-panel label { margin-top: 8px; }
+.category-panel select { font-weight: 500; }

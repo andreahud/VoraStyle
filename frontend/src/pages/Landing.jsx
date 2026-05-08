@@ -123,19 +123,23 @@ export default function Landing() {
   const [products, setProducts] = useState([]);
   const [cat, setCat] = useState("all");
   const [q, setQ] = useState("");
+  const [sub, setSub] = useState("all");
 
   useEffect(() => {
     api.get("/products?limit=8").then(({ data }) => setProducts(data));
   }, []);
 
+  useEffect(() => { setSub("all"); }, [cat]);
+
   useEffect(() => {
     const params = new URLSearchParams();
     if (cat !== "all") params.set("category", cat);
+    if (sub !== "all") params.set("subcategory", sub);
     if (q) params.set("q", q);
     params.set("limit", "32");
     const t = setTimeout(() => api.get(`/sets?${params.toString()}`).then(({ data }) => setSets(data)), 200);
     return () => clearTimeout(t);
-  }, [cat, q]);
+  }, [cat, sub, q]);
 
   return (
     <div className="bg-[#FAFAFA] text-[#1A1A1A] min-h-screen">
@@ -195,14 +199,42 @@ export default function Landing() {
               {CATS.map((c) => (
                 <button
                   key={c}
+                  type="button"
                   data-testid={`feed-filter-${c}`}
                   onClick={() => setCat(c)}
-                  className={`px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.2em] border ${cat === c ? "bg-[#1A1A1A] text-white border-[#1A1A1A]" : "bg-white text-[#1A1A1A] border-[#E5E5E5] hover:border-[#1A1A1A]"}`}
+                  className={`px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.2em] border cursor-pointer transition-colors ${cat === c ? "bg-[#1A1A1A] text-white border-[#1A1A1A]" : "bg-white text-[#1A1A1A] border-[#E5E5E5] hover:border-[#1A1A1A]"}`}
                 >
                   {c === "design_elements" ? "elements" : c === "interior" ? "home" : c}
                 </button>
               ))}
             </div>
+            {/* Sub-cat chips appear when a top-level filter is active */}
+            {cat !== "all" && (
+              <div className="flex gap-1 flex-wrap" data-testid="feed-subcat-row">
+                {[{ value: "all", label: "all" }, ...((cat === "fashion" ? [
+                  { value: "women", label: "women" }, { value: "men", label: "men" }, { value: "dresses", label: "dresses" },
+                  { value: "outerwear", label: "outerwear" }, { value: "shoes", label: "shoes" }, { value: "bags", label: "bags" },
+                  { value: "jewelry", label: "jewelry" }, { value: "accessories", label: "accessories" },
+                ] : cat === "interior" ? [
+                  { value: "furniture", label: "furniture" }, { value: "lighting", label: "lighting" },
+                  { value: "decor", label: "decor" }, { value: "art", label: "art" },
+                  { value: "rugs", label: "rugs" }, { value: "kitchen", label: "kitchen" },
+                ] : [
+                  { value: "scenes", label: "scenes" }, { value: "typography", label: "typography" },
+                  { value: "frames_borders", label: "frames" }, { value: "shapes", label: "shapes" },
+                ]))].map((s) => (
+                  <button
+                    key={s.value}
+                    type="button"
+                    data-testid={`feed-sub-${s.value}`}
+                    onClick={() => setSub(s.value)}
+                    className={`px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.18em] border cursor-pointer transition-colors ${sub === s.value ? "bg-[#E03C31] text-white border-[#E03C31]" : "bg-white text-[#595959] border-[#E5E5E5] hover:border-[#E03C31] hover:text-[#E03C31]"}`}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="relative">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#595959]" />
               <input

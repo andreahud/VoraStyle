@@ -1,0 +1,55 @@
+{
+  "summary": "Phase-3 backend testing — Sub-category filter on Sets, rembg fast/quality switch + pre-warm, Product Variants endpoints, generic image upload. Added 15 new tests. Final result: 93/93 passing (78 prior + 15 new) against the public preview URL in ~33s. One real backend bug found while writing tests: the documented `items.subcategory` branch of GET /api/sets?subcategory=… filter is dead code because the CanvasItem Pydantic model does NOT include a `subcategory` field, so item-level subcategories are silently stripped on persist. The other two OR branches (set.subcategory and tags) work correctly and are now covered by tests.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {
+        "endpoint": "GET /api/sets?subcategory=…",
+        "issue": "The `items.subcategory` branch of the $or filter (server.py L734) never matches because CanvasItem (server.py L90-100) has no `subcategory` field — Pydantic strips it before insert. Effectively the filter is set.subcategory OR tags only. Either (a) add `subcategory: Optional[str] = ''` to CanvasItem, or (b) drop the dead `items.subcategory` clause and update the spec."
+      },
+      {
+        "endpoint": "POST /api/images/upload",
+        "issue": "Size validation happens AFTER `await file.read()` (server.py L1129-1131). For a 9MB upload the entire body is buffered in memory before the 8MB check fails. Should stream-read with a chunked size guard, or rely on Starlette's `max_request_body_size`."
+      },
+      {
+        "endpoint": "POST /api/products/{id}/variants",
+        "issue": "`body.image_url` validation accepts any `http*` URL — no host-allowlist or extension check. A malicious user could save a variant pointing to an arbitrary external image. Acceptable for MVP but should be tightened (e.g., require /api/files/ prefix produced by /api/images/upload or /api/images/remove-bg)."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/iteration_10.xml"
+  ],
+  "action_items": [
+    "Either add `subcategory: Optional[str] = ''` to the CanvasItem model OR remove the dead {items.subcategory: ...} clause from list_sets — currently the spec advertises a behaviour that cannot fire.",
+    "Move the 8MB size check in /api/images/upload BEFORE `await file.read()` (use Content-Length header or chunked read) so we don't buffer rejected files.",
+    "Consider tightening /api/products/{id}/variants image_url validation to /api/files/-only URLs."
+  ],
+  "critical_code_review_comments": [
+    "CanvasItem (server.py L90) has no `subcategory` field but list_sets filters on `items.subcategory` — the OR clause is dead code. Add the field or remove the clause; ship one of the two with the next merge.",
+    "/api/images/upload reads the full multipart body before checking size — DoS risk for large uploads. Switch to streaming or rely on a global request-size cap.",
+    "/api/products/{id}/variants accepts any http://* URL for image_url. Combined with no rate-limit on POST, a user could spam variants pointing at external CDNs. Tighten to /api/files/ prefix or add a fetcher that re-hosts the image.",
+    "_get_rembg_session caches by quality globally; pre-warm runs on every cold boot — fine for now but the 170MB `isnet-general-use` model is loaded synchronously inside on_startup() so first cold boot blocks request handling for 2-3s. Consider lazy/background pre-warm.",
+    "server.py is now 1846 lines (up from 1677). Modularising into routers/{auth,sets,products,variants,images,admin}.py is overdue and previously flagged in iter-5/6/7/8/9. Each Phase keeps adding new endpoints.",
+    "/api/products/{id}/variants creates a doc but DOES NOT verify that body.image_url actually resolves (via get_object or HEAD). Garbage URLs are silently accepted."
+  ],
+  "updated_files": [
+    "/app/backend/tests/backend_test.py"
+  ],
+  "success_rate": {
+    "backend": "100% (93/93)",
+    "frontend": "not tested (backend-only request)"
+  },
+  "test_credentials": "admin@moodly.com / Admin@123 (admin); demo@moodly.com / Demo@123 (regular). Phase-3 variant tests register fresh ephemeral users each run (TEST_variant*_<hex>).",
+  "seed_data_creation": "All Phase-3 tests are self-cleaning: the per-module `phase3_product` fixture creates a TEST_Phase3Variant_<hex> product and DELETEs it on teardown via /api/admin/products/{id}; sets created in the two subcategory-filter tests are DELETEd in finally; variants created in the delete-permission test are explicitly cleaned. Ephemeral TEST_variant* users are picked up by the existing test_zz_cleanup_temp_test_users sweep at end-of-run. No persistent residue introduced by this iteration.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "All 93 backend tests pass. Phase-3 is fully verified — sub-category filter on /api/sets works for set.subcategory and tags branches (the items.subcategory branch is dead code as of this iteration; see backend_issues); rembg fast/quality both return PNG and the `quality` param defaults to 'quality' when omitted; /api/images/upload requires auth, accepts <8MB images, rejects bad extensions and >8MB bodies; /api/products/{id}/variants supports auth-only POST with product_id mismatch validation, public GET with author_username enrichment, and DELETE limited to author+admin (other users get 403, double-delete returns 404); regressions on /api/categories (3 top cats with thumbnails), /api/products?subcategory=jewelry, and /api/admin/categories/suggest auth all green. Open watch-items: (1) CanvasItem has no subcategory field — need to decide whether to add it or drop the dead $or clause, (2) /api/images/upload size check happens after full read, (3) variants accept arbitrary http URLs. None block this iteration. Frontend not tested.",
+  "rca of the issue": "N/A — all 15 new tests pass against current code. The CanvasItem-missing-subcategory finding is a latent bug in the spec/implementation contract, not a runtime failure: the endpoint still returns 200 and matches sets via the other two OR branches (set.subcategory, tags). Reproduction: POST /api/sets with items[].subcategory='furniture'; GET /api/sets?subcategory=furniture won't return the set. Mitigation: add `subcategory: Optional[str] = ''` to CanvasItem in server.py L90-100 so Pydantic preserves the field on insert."
+}

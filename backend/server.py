@@ -87,10 +87,6 @@ class ClipImageIn(BaseModel):
     subcategory: Optional[str] = ""
 
 
-class RemoveBgIn(BaseModel):
-    image_url: str
-
-
 class CanvasItem(BaseModel):
     product_id: str
     image_url: str
@@ -111,6 +107,7 @@ class SetIn(BaseModel):
     items: List[CanvasItem] = []
     tags: List[str] = []
     category: str = "fashion"
+    subcategory: Optional[str] = ""
     palette: List[str] = []
 
 
@@ -623,19 +620,25 @@ async def serve_file(path: str):
         raise HTTPException(status_code=404, detail=f"Not found: {e}")
 
 
-# ---------- Image tools ----------
-_rembg_session = None
+class RemoveBgIn(BaseModel):
+    image_url: str
+    quality: Optional[str] = "quality"  # "quality" | "fast"
 
-def _get_rembg_session():
-    global _rembg_session
-    if _rembg_session is None:
+
+# ---------- Image tools ----------
+_rembg_sessions = {}  # cache by quality
+
+def _get_rembg_session(quality: str = "quality"):
+    """Two cached rembg sessions:
+      • quality → `isnet-general-use` (~170MB) — robust on furniture/lamps/glass
+      • fast    → `u2netp`           (~4MB)   — ~5× faster, good for clean apparel
+    Both are downloaded into ~/.u2net/ on first use and kept in memory thereafter."""
+    quality = quality if quality in ("quality", "fast") else "quality"
+    if quality not in _rembg_sessions:
         from rembg import new_session
-        # `isnet-general-use` (DIS / IS-Net) is significantly more robust than
-        # u2netp on furniture, lamps, multi-part objects and reflective metal.
-        # Slightly larger model (~170MB vs 4MB) but downloaded once and cached
-        # to disk by rembg, then served from memory.
-        _rembg_session = new_session("isnet-general-use")
-    return _rembg_session
+        model = "isnet-general-use" if quality == "quality" else "u2netp"
+        _rembg_sessions[quality] = new_session(model)
+    return _rembg_sessions[quality]
 
 
 @api_router.post("/images/remove-bg")
@@ -661,7 +664,7 @@ async def remove_bg(body: RemoveBgIn, user: dict = Depends(get_current_user)):
         raise HTTPException(status_code=400, detail=f"Could not fetch image: {e}")
 
     try:
-        out = rembg_remove(data, session=_get_rembg_session())
+        out = rembg_remove(data, session=_get_rembg_session(body.quality or "quality"))
         # Re-encode as PNG
         img = Image.open(BytesIO(out)).convert("RGBA")
         buf = BytesIO()
@@ -702,6 +705,7 @@ async def create_set(body: SetIn, user: dict = Depends(get_current_user)):
         "items": [i.model_dump() for i in body.items],
         "tags": body.tags,
         "category": body.category,
+        "subcategory": body.subcategory or "",
         "palette": body.palette or [],
         "featured": False,
         "author_id": user["id"],
@@ -717,19 +721,33 @@ async def create_set(body: SetIn, user: dict = Depends(get_current_user)):
 
 @api_router.get("/sets")
 async def list_sets(request: Request, category: Optional[str] = None,
+                    subcategory: Optional[str] = None,
                     author_id: Optional[str] = None, q: Optional[str] = None,
                     limit: int = 30):
     query = {}
     if category and category != "all":
         query["category"] = category
+    if subcategory and subcategory != "all":
+        # Filter against either the set's own subcategory OR any item inside the set
+        query["$or"] = [
+            {"subcategory": subcategory},
+            {"items.subcategory": subcategory},
+            {"tags": subcategory},
+        ]
     if author_id:
         query["author_id"] = author_id
     if q:
-        query["$or"] = [
+        text_or = [
             {"title": {"$regex": q, "$options": "i"}},
             {"description": {"$regex": q, "$options": "i"}},
             {"tags": {"$regex": q, "$options": "i"}},
         ]
+        # AND-merge: if subcategory already set $or, combine with $and
+        if "$or" in query:
+            query = {"$and": [{"$or": query["$or"]}, {"$or": text_or}],
+                     **{k: v for k, v in query.items() if k != "$or"}}
+        else:
+            query["$or"] = text_or
     items = await db.sets.find(query, {"_id": 0}).sort([("featured", -1), ("created_at", -1)]).limit(limit).to_list(limit)
     cu = await get_optional_user(request)
     out = [await _enrich_set(s, cu) for s in items]
@@ -1030,7 +1048,89 @@ async def admin_delete_product(product_id: str, _: dict = Depends(get_admin_user
     res = await db.products.delete_one({"id": product_id})
     if res.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Product not found")
+    # Cascade: delete every variant attached to this product
+    await db.product_variants.delete_many({"product_id": product_id})
     return {"ok": True}
+
+
+# ---------- Product Variants (community edits) ----------
+class VariantIn(BaseModel):
+    product_id: str
+    image_url: str  # /api/files/... — must already be uploaded
+    kind: str = "edit"  # "crop" | "bg-remove" | "edit"
+    note: Optional[str] = ""
+
+
+@api_router.get("/products/{product_id}/variants")
+async def list_variants(product_id: str, user: Optional[dict] = Depends(get_optional_user)):
+    """List every community-saved edit of this product.
+    Each curator can pick one (or the original) when adding the item to a set."""
+    docs = await db.product_variants.find(
+        {"product_id": product_id}, {"_id": 0}
+    ).sort("created_at", -1).to_list(50)
+    # Attach author username
+    user_ids = list({d.get("author_id") for d in docs if d.get("author_id")})
+    authors = {}
+    if user_ids:
+        async for u in db.users.find({"id": {"$in": user_ids}}, {"_id": 0, "id": 1, "username": 1}):
+            authors[u["id"]] = u["username"]
+    for d in docs:
+        d["author_username"] = authors.get(d.get("author_id"), "")
+    return docs
+
+
+@api_router.post("/products/{product_id}/variants")
+async def create_variant(product_id: str, body: VariantIn, user: dict = Depends(get_current_user)):
+    """User saves their cropped / cleaned version of a product as a community
+    variant. The original product is never overwritten — visitors see the
+    canonical image plus a small strip of variant thumbnails to choose from."""
+    if body.product_id != product_id:
+        raise HTTPException(status_code=400, detail="product_id mismatch")
+    p = await db.products.find_one({"id": product_id}, {"_id": 0})
+    if not p:
+        raise HTTPException(status_code=404, detail="Product not found")
+    if not body.image_url.startswith("/api/files/") and not body.image_url.startswith("http"):
+        raise HTTPException(status_code=400, detail="image_url must be an uploaded file URL")
+    doc = {
+        "id": str(uuid.uuid4()),
+        "product_id": product_id,
+        "image_url": body.image_url,
+        "kind": body.kind if body.kind in ("crop", "bg-remove", "edit") else "edit",
+        "note": (body.note or "")[:120],
+        "author_id": user["id"],
+        "author_username": user.get("username", ""),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    await db.product_variants.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+
+@api_router.delete("/products/variants/{variant_id}")
+async def delete_variant(variant_id: str, user: dict = Depends(get_current_user)):
+    v = await db.product_variants.find_one({"id": variant_id})
+    if not v:
+        raise HTTPException(status_code=404, detail="Variant not found")
+    if v.get("author_id") != user["id"] and user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Only the author or an admin can delete a variant")
+    await db.product_variants.delete_one({"id": variant_id})
+    return {"ok": True}
+
+
+# ---------- Image upload (used by canvas crop/edit, returns a /api/files/ URL) ----------
+@api_router.post("/images/upload")
+async def upload_image(file: UploadFile = File(...), user: dict = Depends(get_current_user)):
+    """Generic image upload — used by the editor's Crop / Manual-Edit modal
+    to get a stable URL for a canvas-edited PNG before saving as a variant."""
+    ext = (file.filename or "img.png").rsplit(".", 1)[-1].lower()
+    if ext not in {"png", "jpg", "jpeg", "webp"}:
+        raise HTTPException(status_code=400, detail="Only PNG/JPG/WEBP supported")
+    path = f"{APP_NAME}/edits/{user['id']}/{uuid.uuid4()}.{ext}"
+    data = await file.read()
+    if len(data) > 8 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Image too large (max 8 MB)")
+    result = put_object(path, data, file.content_type or f"image/{ext}")
+    return {"image_url": f"/api/files/{result['path']}"}
 
 
 @api_router.post("/admin/sets/{set_id}/feature")
@@ -1712,6 +1812,18 @@ async def seed():
 async def on_startup():
     await seed()
     init_storage()
+    # Pre-warm the rembg models in a background thread so the first user-facing
+    # /api/images/remove-bg call doesn't pay the model-load cost (~2-3s for
+    # u2netp, ~5-8s for isnet-general-use). This keeps the request itself snappy.
+    import asyncio, threading
+    def _warm():
+        try:
+            _get_rembg_session("fast")
+            _get_rembg_session("quality")
+            logger.info("rembg sessions pre-warmed")
+        except Exception as e:
+            logger.warning(f"rembg pre-warm failed: {e}")
+    threading.Thread(target=_warm, daemon=True).start()
     logger.info("Moodly backend started")
 
 

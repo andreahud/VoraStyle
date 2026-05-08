@@ -8,8 +8,9 @@ import { CATEGORIES, getSubcats } from "@/lib/categories";
 import { toast } from "sonner";
 import {
   Search, RotateCw, ArrowUp, ArrowDown, Trash2, Link2, Upload, ChevronLeft,
-  Sparkles, FlipHorizontal, FlipVertical, Plus, X
+  Sparkles, FlipHorizontal, FlipVertical, Plus, X, Crop, Zap
 } from "lucide-react";
+import ManualEditModal from "@/components/ManualEditModal";
 
 const baseBtn = "inline-flex items-center justify-center gap-1 px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.18em] border transition-colors";
 
@@ -35,6 +36,8 @@ export default function Editor() {
   const [clipping, setClipping] = useState(false);
   const [saving, setSaving] = useState(false);
   const [removingBg, setRemovingBg] = useState(false);
+  const [bgQuality, setBgQuality] = useState(() => localStorage.getItem("vs_bg_quality") || "quality"); // "quality" | "fast"
+  const [editingItem, setEditingItem] = useState(null); // canvas item under Manual Edit
   const fileInputRef = useRef(null);
   const canvasRef = useRef(null);
   const dragState = useRef(null);
@@ -144,14 +147,21 @@ export default function Editor() {
   const removeBg = async (item) => {
     if (!item) return;
     setRemovingBg(true);
-    toast.loading("Removing background…", { id: "rmbg" });
+    const t0 = Date.now();
+    toast.loading(`Removing background${bgQuality === "fast" ? " (fast)" : ""}…`, { id: "rmbg" });
     try {
-      const { data } = await api.post("/images/remove-bg", { image_url: item.image_url });
+      const { data } = await api.post("/images/remove-bg", { image_url: item.image_url, quality: bgQuality });
       update(item.id, { image_url: data.image_url });
-      toast.success("Background removed", { id: "rmbg" });
+      toast.success(`Background removed in ${((Date.now() - t0) / 1000).toFixed(1)}s`, { id: "rmbg" });
     } catch {
       toast.error("Could not remove background", { id: "rmbg" });
     } finally { setRemovingBg(false); }
+  };
+  const toggleBgQuality = () => {
+    const next = bgQuality === "fast" ? "quality" : "fast";
+    setBgQuality(next);
+    localStorage.setItem("vs_bg_quality", next);
+    toast(`AI mode: ${next === "fast" ? "Fast (~3s, basic)" : "Quality (~7s, robust)"}`, { duration: 2200 });
   };
 
   const clipFromUrl = async () => {
@@ -185,8 +195,16 @@ export default function Editor() {
     setSaving(true);
     try {
       const cover = items[0]?.image_url;
+      // Pick the most common subcategory across canvas items as the set's tag
+      const subCounts = {};
+      for (const it of items) {
+        const s = it.subcategory || "";
+        if (s) subCounts[s] = (subCounts[s] || 0) + 1;
+      }
+      const dominantSub = Object.entries(subCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || "";
       const payload = {
         title, description, cover_image: cover, category: setCategory,
+        subcategory: dominantSub,
         tags: tags.split(",").map((t) => t.trim()).filter(Boolean),
         items: items.map(({ id: _, ...rest }) => rest),
       };
@@ -322,6 +340,12 @@ export default function Editor() {
             >
               <ToolBtn testid="remove-bg" onClick={() => removeBg(selected)} disabled={removingBg} accent>
                 <Sparkles className="w-3.5 h-3.5" /> {removingBg ? "Removing…" : "Remove BG"}
+              </ToolBtn>
+              <ToolBtn testid="bg-quality-toggle" onClick={toggleBgQuality} active={bgQuality === "fast"} title={bgQuality === "fast" ? "Fast mode (~3s)" : "Quality mode (~7s)"}>
+                <Zap className="w-3.5 h-3.5" /> {bgQuality === "fast" ? "Fast" : "Quality"}
+              </ToolBtn>
+              <ToolBtn testid="manual-edit" onClick={() => setEditingItem(selected)}>
+                <Crop className="w-3.5 h-3.5" /> Edit
               </ToolBtn>
               <ToolBtn testid="flip-h" onClick={() => update(selected.id, { flipped_x: !selected.flipped_x })} active={selected.flipped_x}>
                 <FlipHorizontal className="w-3.5 h-3.5" /> Flip H
@@ -604,6 +628,19 @@ export default function Editor() {
           </div>
         </aside>
       </div>
+
+      {/* Manual Edit modal — crop now, eraser/lasso coming soon */}
+      <ManualEditModal
+        open={!!editingItem}
+        item={editingItem}
+        productId={editingItem?.product_id}
+        onClose={() => setEditingItem(null)}
+        onApply={(payload) => {
+          if (editingItem && payload?.image_url) {
+            update(editingItem.id, { image_url: payload.image_url });
+          }
+        }}
+      />
     </div>
   );
 }

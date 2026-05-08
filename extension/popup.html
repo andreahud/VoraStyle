@@ -33,13 +33,19 @@
 
     <section id="signed-in" class="hidden">
       <h2 id="hello">@user</h2>
-      <p class="muted">Right-click any image on the web and choose <em>Clip image to VoraStyle</em>.</p>
-      <label>Default category
-        <select id="default-category"></select>
-      </label>
-      <label>Default sub-category
-        <select id="default-subcategory"></select>
-      </label>
+      <p class="muted">Right-click any image and choose <em>Clip image to VoraStyle</em>.</p>
+
+      <div class="category-panel">
+        <div class="heading">◇ Categorise everything you clip</div>
+        <p class="sub">Pick a category once — every clip you make gets organised into your library automatically.</p>
+        <label>Category
+          <select id="default-category"></select>
+        </label>
+        <label>Sub-category
+          <select id="default-subcategory"></select>
+        </label>
+      </div>
+
       <div class="actions">
         <button id="clip-page" class="primary">Clip current page</button>
         <button id="open-lib" class="secondary">Open library</button>

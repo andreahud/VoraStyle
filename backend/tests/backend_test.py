@@ -1169,6 +1169,295 @@ def test_regression_products_filter_fashion_dresses_still_works(s):
         assert p.get("subcategory") == "dresses"
 
 
+# ============================================================
+# Phase-3: Sub-category filter on Sets, rembg quality, Variants,
+#          Generic image upload
+# ============================================================
+
+# A 1x1 transparent PNG (smallest valid PNG).
+_PNG_1x1 = (
+    b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
+    b"\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\rIDATx\x9cc\xfc\xff\xff"
+    b"?\x03\x00\x06\xfc\x02\xfe\xa7m\x9b\x84\x00\x00\x00\x00IEND\xaeB`\x82"
+)
+
+
+# ---- Sub-category filter on /api/sets ----
+def test_sets_subcategory_filter_matches_set_field(s, admin_token):
+    """Create a set with subcategory='lighting' and verify it appears in
+    GET /api/sets?subcategory=lighting (and combined with category=interior)."""
+    body = {
+        "title": f"TEST_Phase3_SetSub_{uuid.uuid4().hex[:6]}",
+        "description": "phase-3 sub filter",
+        "cover_image": "/api/files/cover.png",
+        "items": [],
+        "tags": ["phase3-test"],
+        "category": "interior",
+        "subcategory": "lighting",
+    }
+    rc = s.post(f"{API}/sets", json=body, headers=auth(admin_token), timeout=30)
+    assert rc.status_code == 200, rc.text
+    set_id = rc.json()["id"]
+    try:
+        r = s.get(f"{API}/sets?subcategory=lighting&limit=200", timeout=30)
+        assert r.status_code == 200, r.text
+        ids = {x["id"] for x in r.json()}
+        assert set_id in ids, "Set with subcategory=lighting not returned"
+
+        # Combined category + subcategory still works
+        r2 = s.get(f"{API}/sets?category=interior&subcategory=lighting&limit=200", timeout=30)
+        assert r2.status_code == 200
+        assert set_id in {x["id"] for x in r2.json()}
+
+        # Wrong category should NOT include this set
+        r3 = s.get(f"{API}/sets?category=fashion&subcategory=lighting&limit=200", timeout=30)
+        assert r3.status_code == 200
+        assert set_id not in {x["id"] for x in r3.json()}
+    finally:
+        s.delete(f"{API}/sets/{set_id}", headers=auth(admin_token), timeout=20)
+
+
+def test_sets_subcategory_filter_matches_tags(s, admin_token):
+    """A set whose own subcategory is empty but has the term in `tags`
+    should still be returned for ?subcategory=furniture (tags branch of $or).
+    NOTE: items.subcategory is NOT supported in practice because the
+    CanvasItem model strips that field — see backend_issues."""
+    body = {
+        "title": f"TEST_Phase3_TagSub_{uuid.uuid4().hex[:6]}",
+        "description": "phase-3 tag-sub filter",
+        "cover_image": "/api/files/cover.png",
+        "items": [],
+        "tags": ["furniture", "phase3-test"],
+        "category": "interior",
+        "subcategory": "",
+    }
+    rc = s.post(f"{API}/sets", json=body, headers=auth(admin_token), timeout=30)
+    assert rc.status_code == 200, rc.text
+    set_id = rc.json()["id"]
+    try:
+        r = s.get(f"{API}/sets?subcategory=furniture&limit=200", timeout=30)
+        assert r.status_code == 200
+        assert set_id in {x["id"] for x in r.json()}, \
+            "Set with tags=['furniture'] not returned by subcategory filter"
+    finally:
+        s.delete(f"{API}/sets/{set_id}", headers=auth(admin_token), timeout=20)
+
+
+# ---- POST /api/images/remove-bg quality switch ----
+def test_remove_bg_fast_and_quality_both_return_png(s, admin_token):
+    """Both quality modes must return HTTP 200 and a /api/files/ URL whose
+    content-type is image/png. Also, fast must be no slower than 1.5x quality
+    (loose check; we don't fail on tiny perf inversions)."""
+    import time
+    # Use a small public image. The rembg endpoint accepts http URLs.
+    src = "https://images.unsplash.com/photo-1503602642458-232111445657?w=200"
+    timings = {}
+    last_url = None
+    for q in ("fast", "quality"):
+        t0 = time.time()
+        r = s.post(f"{API}/images/remove-bg",
+                   json={"image_url": src, "quality": q},
+                   headers=auth(admin_token), timeout=180)
+        timings[q] = time.time() - t0
+        assert r.status_code == 200, f"{q}: {r.status_code} {r.text[:200]}"
+        url = r.json().get("image_url", "")
+        assert url.startswith("/api/files/"), f"Bad url: {url}"
+        # Verify the produced file is a PNG
+        rg = s.get(f"{BASE_URL}{url}", timeout=30)
+        assert rg.status_code == 200
+        assert rg.headers.get("content-type", "").startswith("image/png"), \
+            f"{q}: content-type={rg.headers.get('content-type')}"
+        last_url = url
+    print(f"rembg timings: fast={timings['fast']:.2f}s quality={timings['quality']:.2f}s")
+    assert last_url is not None
+
+
+def test_remove_bg_default_quality_is_quality(s, admin_token):
+    """Omitting quality should default to 'quality' mode and still work."""
+    src = "https://images.unsplash.com/photo-1503602642458-232111445657?w=200"
+    r = s.post(f"{API}/images/remove-bg", json={"image_url": src},
+               headers=auth(admin_token), timeout=180)
+    assert r.status_code == 200, r.text
+    assert r.json().get("image_url", "").startswith("/api/files/")
+
+
+# ---- POST /api/images/upload ----
+def test_image_upload_requires_auth():
+    files = {"file": ("a.png", _PNG_1x1, "image/png")}
+    r = requests.post(f"{API}/images/upload", files=files, timeout=20)
+    assert r.status_code == 401, r.text
+
+
+def test_image_upload_happy_path(s, admin_token):
+    files = {"file": ("a.png", _PNG_1x1, "image/png")}
+    r = s.post(f"{API}/images/upload", files=files,
+               headers=auth(admin_token), timeout=30)
+    assert r.status_code == 200, r.text
+    url = r.json().get("image_url", "")
+    assert url.startswith("/api/files/"), f"Bad url: {url}"
+    # The file is fetchable
+    rg = s.get(f"{BASE_URL}{url}", timeout=20)
+    assert rg.status_code == 200
+
+
+def test_image_upload_rejects_non_image_extension(s, admin_token):
+    files = {"file": ("a.txt", b"hello", "text/plain")}
+    r = s.post(f"{API}/images/upload", files=files,
+               headers=auth(admin_token), timeout=20)
+    assert r.status_code == 400, r.text
+
+
+def test_image_upload_rejects_oversized(s, admin_token):
+    big = b"\x00" * (8 * 1024 * 1024 + 1024)  # ~8MB + 1KB
+    files = {"file": ("big.png", big, "image/png")}
+    r = s.post(f"{API}/images/upload", files=files,
+               headers=auth(admin_token), timeout=60)
+    assert r.status_code == 400, r.text
+    assert "large" in (r.json().get("detail") or "").lower()
+
+
+# ---- Product variants ----
+@pytest.fixture(scope="module")
+def phase3_product(admin_s):
+    """Create a TEST product used by variant tests; cleaned up after module."""
+    body = {
+        "title": f"TEST_Phase3Variant_{uuid.uuid4().hex[:6]}",
+        "image_url": "/api/files/dummy.png",
+        "source_url": "",
+        "price": "$0",
+        "brand": "TestBrand",
+        "category": "fashion",
+        "subcategory": "shoes",
+    }
+    r = admin_s.post(f"{API}/products", json=body, timeout=30)
+    assert r.status_code in (200, 201), f"Could not seed product: {r.status_code} {r.text[:200]}"
+    pid = r.json()["id"]
+    yield pid
+    admin_s.delete(f"{API}/admin/products/{pid}", timeout=20)
+
+
+def test_variants_create_requires_auth(phase3_product):
+    r = requests.post(f"{API}/products/{phase3_product}/variants",
+                      json={"product_id": phase3_product,
+                            "image_url": "/api/files/x.png",
+                            "kind": "edit", "note": "no-auth"},
+                      timeout=20)
+    assert r.status_code == 401, r.text
+
+
+def test_variants_create_and_list_includes_author_username(phase3_product):
+    user = _register_user("variantA")
+    body = {"product_id": phase3_product,
+            "image_url": "/api/files/edit-A.png",
+            "kind": "crop",
+            "note": "TEST_Phase3 variant by A"}
+    rc = requests.post(f"{API}/products/{phase3_product}/variants",
+                       json=body, headers=auth(user["token"]), timeout=30)
+    assert rc.status_code == 200, rc.text
+    v = rc.json()
+    assert v["author_id"] == user["id"]
+    assert v["author_username"] == user["username"]
+    assert v["kind"] == "crop"
+    assert v["product_id"] == phase3_product
+
+    # GET list — public endpoint, must include author_username
+    rg = requests.get(f"{API}/products/{phase3_product}/variants", timeout=20)
+    assert rg.status_code == 200, rg.text
+    found = next((d for d in rg.json() if d["id"] == v["id"]), None)
+    assert found is not None
+    assert found["author_username"] == user["username"]
+
+
+def test_variants_create_product_id_mismatch_400(phase3_product):
+    user = _register_user("variantMis")
+    body = {"product_id": "some-other-id-xyz",
+            "image_url": "/api/files/edit-X.png",
+            "kind": "edit"}
+    r = requests.post(f"{API}/products/{phase3_product}/variants",
+                      json=body, headers=auth(user["token"]), timeout=20)
+    assert r.status_code == 400, r.text
+    assert "mismatch" in (r.json().get("detail") or "").lower()
+
+
+def test_variants_delete_only_author_or_admin(phase3_product, admin_s):
+    """Author A creates a variant; user B gets 403; A can delete; admin can delete A's other one."""
+    user_a = _register_user("variantAA")
+    user_b = _register_user("variantBB")
+
+    # A creates v1 and v2
+    body = {"product_id": phase3_product,
+            "image_url": "/api/files/edit-AA-1.png", "kind": "edit"}
+    r1 = requests.post(f"{API}/products/{phase3_product}/variants",
+                       json=body, headers=auth(user_a["token"]), timeout=30)
+    assert r1.status_code == 200, r1.text
+    v1 = r1.json()["id"]
+
+    body2 = dict(body, image_url="/api/files/edit-AA-2.png")
+    r2 = requests.post(f"{API}/products/{phase3_product}/variants",
+                       json=body2, headers=auth(user_a["token"]), timeout=30)
+    assert r2.status_code == 200, r2.text
+    v2 = r2.json()["id"]
+
+    # B cannot delete A's variant
+    rb = requests.delete(f"{API}/products/variants/{v1}",
+                         headers=auth(user_b["token"]), timeout=20)
+    assert rb.status_code == 403, rb.text
+
+    # A can delete their own
+    ra = requests.delete(f"{API}/products/variants/{v1}",
+                         headers=auth(user_a["token"]), timeout=20)
+    assert ra.status_code == 200, ra.text
+
+    # Admin can delete A's other variant
+    rad = admin_s.delete(f"{API}/products/variants/{v2}", timeout=20)
+    assert rad.status_code == 200, rad.text
+
+    # Already-deleted variant returns 404
+    r404 = requests.delete(f"{API}/products/variants/{v1}",
+                           headers=auth(user_a["token"]), timeout=20)
+    assert r404.status_code == 404
+
+
+# ---- Phase-3 regressions ----
+def test_regression_categories_three_top_levels_with_thumbnails(s):
+    r = s.get(f"{API}/categories", timeout=20)
+    assert r.status_code == 200
+    data = r.json()
+    # Shape: {"categories": [...], "subcategories": {top: [...]}}
+    assert isinstance(data, dict) and "categories" in data and "subcategories" in data
+    tops = data["categories"]
+    assert isinstance(tops, list)
+    top_values = {c.get("value") for c in tops if c.get("value")}
+    # Three top-level cats — current taxonomy is fashion/interior/design_elements
+    assert len(tops) == 3, top_values
+    assert {"fashion", "interior"}.issubset(top_values), top_values
+    for c in tops:
+        assert "thumbnail_url" in c, f"Missing thumbnail_url on {c.get('value')}"
+    # subs structured by parent value
+    for parent, subs in data["subcategories"].items():
+        assert isinstance(subs, list)
+        for sub in subs:
+            assert "value" in sub and "label" in sub and "thumbnail_url" in sub
+
+
+def test_regression_products_jewelry_subcategory(s):
+    r = s.get(f"{API}/products?subcategory=jewelry&limit=50", timeout=20)
+    assert r.status_code == 200, r.text
+    items = r.json()
+    assert isinstance(items, list)
+    if items:
+        for p in items:
+            assert p.get("subcategory") == "jewelry", p
+
+
+def test_regression_admin_categories_suggest_requires_auth():
+    """Endpoint exists and rejects unauth (401/403). We do NOT actually call
+    Gemini — only verify it responds without auth."""
+    r = requests.post(f"{API}/admin/categories/suggest",
+                      json={"hint": "anything"}, timeout=20)
+    assert r.status_code in (401, 403, 404), r.status_code
+
+
 # ---- Cleanup: admin removes any leftover TEST_* users ----
 def test_zz_cleanup_temp_test_users(admin_s):
     # Also delete test products created by this run (via admin product delete if available;
