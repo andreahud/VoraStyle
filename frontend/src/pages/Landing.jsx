@@ -7,19 +7,25 @@ import { Plus, Sparkles, Search, ArrowRight } from "lucide-react";
 
 const CATS = ["all", "fashion", "interior", "design_elements"];
 
-/* Curated hero example: a hand-picked Black · White · Red collage that bridges
-   fashion + interior. 5 items in a tidy 3+2 grid — no overlaps. */
-const CURATED_BWR = [
-  { src: "https://images.unsplash.com/photo-1771591393474-1c32da40db7d?w=600&auto=format", x: 24,  y: 30,  w: 170, h: 200, label: "B/W · Editorial",  fit: "cover",   bg: "#F5F5F3" },
-  { src: "https://images.unsplash.com/photo-1547587091-f883cf8f0c12?w=600&auto=format", x: 232, y: 38,  w: 168, h: 168, label: "Eames Chair",     fit: "contain", bg: "#FFFFFF" },
-  { src: "https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?w=600&auto=format", x: 436, y: 30,  w: 170, h: 200, label: "Velvet Armchair", fit: "contain", bg: "#FFFFFF" },
-  { src: "https://images.unsplash.com/photo-1572635196237-14b3f281503f?w=600&auto=format", x: 132, y: 240, w: 170, h: 170, label: "Black Sunglasses",  fit: "contain", bg: "#FFFFFF" },
-  { src: "https://images.unsplash.com/photo-1493663284031-b7e3aefcae8e?w=600&auto=format", x: 340, y: 240, w: 170, h: 170, label: "Ceramic Vase",   fit: "contain", bg: "#FFFFFF" },
+/* Curated hero example: a hand-picked, neutral, gallery-style collage that
+ * bridges Fashion + Interior + a Design-Element scene. Soft linen palette,
+ * no overlaps, designed to feel like a magazine spread. */
+const CURATED_NEUTRAL = [
+  // 1. Empty room scene — anchors the composition like a backdrop
+  { src: "https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?w=900&auto=format", x: 36,  y: 28,  w: 280, h: 380, label: "Linen room", fit: "cover", bg: "#F5F2EC" },
+  // 2. Marble side table / vase
+  { src: "https://images.unsplash.com/photo-1582582494705-f8ce0b0c24f0?w=600&auto=format", x: 348, y: 30,  w: 220, h: 180, label: "Ceramic vase", fit: "cover", bg: "#FFFFFF" },
+  // 3. Camel coat / outerwear
+  { src: "https://images.unsplash.com/photo-1551803091-e20673f15770?w=600&auto=format", x: 600, y: 30,  w: 200, h: 280, label: "Camel coat", fit: "cover", bg: "#FFFFFF" },
+  // 4. Leather loafer
+  { src: "https://images.unsplash.com/photo-1531310197839-ccf54634509e?w=600&auto=format", x: 348, y: 240, w: 200, h: 168, label: "Leather loafer", fit: "cover", bg: "#FFFFFF" },
+  // 5. Open book / typography element
+  { src: "https://images.unsplash.com/photo-1519682337058-a94d519337bc?w=600&auto=format", x: 600, y: 340, w: 200, h: 70,  label: "Editorial print", fit: "cover", bg: "#FFFFFF" },
 ];
 
 function HeroCollage() {
   const ref = useRef(null);
-  const [items, setItems] = useState(() => CURATED_BWR.map((it, i) => ({ ...it, id: `bwr-${i}`, z: i + 1 })));
+  const [items, setItems] = useState(() => CURATED_NEUTRAL.map((it, i) => ({ ...it, id: `n-${i}`, z: i + 1 })));
   const drag = useRef(null);
 
   useEffect(() => () => {
@@ -42,25 +48,19 @@ function HeroCollage() {
   const onUp = () => { drag.current = null; window.removeEventListener("mousemove", onMove); window.removeEventListener("mouseup", onUp); };
 
   return (
-    <div className="relative">
-      {/* Ticker */}
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.2em] text-[#1A1A1A]">
-          <span className="w-2 h-2 bg-[#1A1A1A]"></span> Black
-          <span className="w-2 h-2 bg-white border border-[#1A1A1A] ml-2"></span> White
-          <span className="w-2 h-2 bg-[#E03C31] ml-2"></span> Red
-          <span className="text-[#595959] ml-3">— curated example</span>
-        </div>
+    <div className="relative" data-testid="hero-collage">
+      {/* Minimal "live · drag" hint, no colour ticker */}
+      <div className="flex items-center justify-end mb-3">
         <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#E03C31]">● live · drag</div>
       </div>
 
       <div
         ref={ref}
-        className="relative w-full h-[440px] bg-white border border-[#1A1A1A] overflow-hidden select-none"
+        className="relative w-full h-[440px] bg-[#FAF8F5] border border-[#1A1A1A] overflow-hidden select-none"
       >
-        {/* Vertical hairlines for editorial grid */}
-        <div className="absolute top-0 bottom-0 left-1/3 w-px bg-[#1A1A1A]/[0.06] pointer-events-none" />
-        <div className="absolute top-0 bottom-0 left-2/3 w-px bg-[#1A1A1A]/[0.06] pointer-events-none" />
+        {/* Soft hairlines — gallery grid */}
+        <div className="absolute top-0 bottom-0 left-1/3 w-px bg-[#1A1A1A]/[0.05] pointer-events-none" />
+        <div className="absolute top-0 bottom-0 left-2/3 w-px bg-[#1A1A1A]/[0.05] pointer-events-none" />
 
         {items.map((it) => (
           <div
@@ -79,16 +79,12 @@ function HeroCollage() {
               alt={it.label}
               draggable={false}
               onError={(e) => {
-                const tone = (it.label || "").toLowerCase();
-                const fb = tone.includes("velvet") || tone.includes("red") ? "#E03C31"
-                  : (tone.includes("editorial") || tone.includes("print")) ? "#1A1A1A"
-                  : "#F5F5F3";
-                const txt = fb === "#F5F5F3" ? "#1A1A1A" : "#FFFFFF";
+                // Calm linen fallback so a broken image still looks editorial
                 e.currentTarget.style.display = "none";
                 const parent = e.currentTarget.parentElement;
                 if (parent) {
                   Object.assign(parent.style, {
-                    background: fb, color: txt,
+                    background: "#F5F2EC", color: "#1A1A1A",
                     fontFamily: "'JetBrains Mono', monospace",
                     fontSize: "10px", letterSpacing: "0.2em",
                     textTransform: "uppercase",
@@ -105,10 +101,10 @@ function HeroCollage() {
         ))}
       </div>
 
-      {/* Caption — outside the canvas so it never overlaps items */}
+      {/* Caption — minimalist, no colour-name title */}
       <div className="mt-4 flex items-end justify-between gap-4">
         <div>
-          <div className="font-heading text-[18px] leading-tight">"Black · White · Red"</div>
+          <div className="font-heading text-[18px] leading-tight">A quiet morning</div>
           <div className="font-mono text-[9px] uppercase tracking-[0.25em] text-[#595959] mt-1">
             Fashion + Interior · 5 items · By @vorastyle_studio
           </div>
