@@ -1,0 +1,126 @@
+import { useEffect, useState } from "react";
+import api, { resolveImageUrl, formatApiError } from "@/lib/api";
+import { Input } from "@/components/ui/input";
+import { Sparkles, X, Wand2 } from "lucide-react";
+import { toast } from "sonner";
+
+const baseBtn = "inline-flex items-center justify-center gap-1 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] border cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed";
+
+/**
+ * Floating popover that lets the curator drop an AI-generated backdrop behind
+ * the canvas. Hits POST /api/images/generate-backdrop (Gemini Nano Banana).
+ *
+ * Props:
+ *   - open: bool
+ *   - currentUrl: string | "" (active backdrop)
+ *   - onClose()
+ *   - onApply(url|"")  — "" clears the backdrop
+ */
+export default function BackdropPopover({ open, currentUrl, onClose, onApply }) {
+  const [presets, setPresets] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [busyKey, setBusyKey] = useState("");
+  const [prompt, setPrompt] = useState("");
+
+  useEffect(() => {
+    if (!open) return;
+    api.get("/images/backdrop-presets").then(({ data }) => setPresets(data)).catch(() => {});
+  }, [open]);
+
+  if (!open) return null;
+
+  const generate = async (preset, customPrompt) => {
+    setBusy(true);
+    setBusyKey(preset || "custom");
+    toast.loading("Generating backdrop with Nano Banana…", { id: "backdrop" });
+    try {
+      const { data } = await api.post("/images/generate-backdrop", {
+        preset: preset || "",
+        prompt: customPrompt || "",
+      });
+      onApply?.(data.image_url);
+      toast.success("Backdrop applied", { id: "backdrop" });
+      onClose?.();
+    } catch (e) {
+      toast.error(formatApiError(e) || "Backdrop generation failed", { id: "backdrop" });
+    } finally {
+      setBusy(false);
+      setBusyKey("");
+    }
+  };
+
+  return (
+    <div
+      data-testid="backdrop-popover"
+      className="absolute top-4 right-4 z-30 w-80 bg-white border border-[#1A1A1A] shadow-lg p-4"
+      onClick={(e) => e.stopPropagation()}
+      onMouseDown={(e) => e.stopPropagation()}
+    >
+      <div className="flex items-center justify-between mb-3">
+        <div className="flex items-center gap-1.5">
+          <Sparkles className="w-3.5 h-3.5 text-[#E03C31]" />
+          <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#1A1A1A]">AI backdrop</span>
+        </div>
+        <button data-testid="backdrop-close" type="button" onClick={onClose} className="text-[#595959] hover:text-[#1A1A1A] cursor-pointer">
+          <X className="w-3.5 h-3.5" />
+        </button>
+      </div>
+
+      <div className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#595959] mb-2">Pick a preset</div>
+      <div className="grid grid-cols-2 gap-1.5 mb-3">
+        {presets.map((p) => (
+          <button
+            key={p.key}
+            type="button"
+            data-testid={`backdrop-preset-${p.key}`}
+            disabled={busy}
+            onClick={() => generate(p.key, "")}
+            className={`${baseBtn} border-[#E5E5E5] text-[#1A1A1A] hover:border-[#E03C31] hover:text-[#E03C31] py-2`}
+          >
+            {busy && busyKey === p.key ? "…" : p.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#595959] mb-2">Or describe one</div>
+      <div className="flex gap-1.5">
+        <Input
+          data-testid="backdrop-prompt"
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter" && prompt.trim() && !busy) generate("", prompt); }}
+          placeholder="e.g. dusty pink plaster wall"
+          className="rounded-none border-[#E5E5E5] focus-visible:ring-0 focus-visible:border-[#1A1A1A] text-xs h-8 flex-1"
+        />
+        <button
+          type="button"
+          data-testid="backdrop-generate"
+          disabled={busy || !prompt.trim()}
+          onClick={() => generate("", prompt)}
+          className={`${baseBtn} bg-[#E03C31] text-white border-[#E03C31] hover:bg-[#C02F25]`}
+        >
+          <Wand2 className="w-3 h-3" /> Make
+        </button>
+      </div>
+
+      {currentUrl && (
+        <div className="mt-3 pt-3 border-t border-[#EFEFEF] flex items-center gap-2">
+          <img src={resolveImageUrl(currentUrl)} alt="" className="w-10 h-10 object-cover border border-[#E5E5E5]" />
+          <div className="flex-1 font-mono text-[9px] uppercase tracking-[0.2em] text-[#595959]">Current backdrop</div>
+          <button
+            type="button"
+            data-testid="backdrop-clear"
+            onClick={() => { onApply?.(""); onClose?.(); }}
+            className={`${baseBtn} border-[#E5E5E5] text-[#595959] hover:border-[#E03C31] hover:text-[#E03C31]`}
+          >
+            Clear
+          </button>
+        </div>
+      )}
+
+      <div className="mt-3 font-mono text-[8px] uppercase tracking-[0.22em] text-[#A0A0A0] leading-relaxed">
+        Generated by Gemini Nano Banana · 8–12s · saved to your set
+      </div>
+    </div>
+  );
+}

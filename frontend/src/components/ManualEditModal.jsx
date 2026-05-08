@@ -3,26 +3,53 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Input } from "@/components/ui/input";
 import api, { resolveImageUrl, formatApiError } from "@/lib/api";
 import { toast } from "sonner";
-import { Crop, Save, RotateCcw } from "lucide-react";
+import { Crop, Save, RotateCcw, Eraser, Lasso, Undo2 } from "lucide-react";
 
 const baseBtn = "inline-flex items-center justify-center gap-1 px-3 py-2 font-mono text-[11px] uppercase tracking-[0.18em] border cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed";
 
+const TOOLS = [
+  { key: "crop", label: "Crop", icon: Crop },
+  { key: "eraser", label: "Eraser", icon: Eraser },
+  { key: "lasso", label: "Lasso", icon: Lasso },
+];
+
 /**
- * Crop + (later) eraser modal for a canvas item.
+ * Three-tool manual editor for a canvas item:
+ *  - Crop: drag a rectangle to trim the image to.
+ *  - Eraser: paint to make pixels transparent (PNG output).
+ *  - Lasso: click points to enclose a polygon, keep only what's inside.
+ *
  * Saves the result either:
  *   - just to the local canvas (no community contribution)
- *   - OR as a `product_variant` so other curators see this as an option when they drag the same product
+ *   - OR as a `product_variant` so other curators see this as an option
  */
 export default function ManualEditModal({ open, item, productId, onClose, onApply }) {
+  const [tool, setTool] = useState("crop");
   const [imgEl, setImgEl] = useState(null);
-  const [box, setBox] = useState(null); // {x,y,w,h} in image-natural coords
+  const [box, setBox] = useState(null); // crop: {x,y,w,h} in image-natural coords
   const [drag, setDrag] = useState(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [brushSize, setBrushSize] = useState(40); // eraser radius (display px)
+  const [strokes, setStrokes] = useState([]); // eraser strokes; each: {points:[{x,y}], r}
+  const [poly, setPoly] = useState([]); // lasso polygon, image-natural coords
+  const [polyClosed, setPolyClosed] = useState(false);
+  const [paintingId, setPaintingId] = useState(null); // current eraser stroke index
   const wrapRef = useRef(null);
   const imgRef = useRef(null);
 
-  // Initialise crop box to the centre 80% of the image once it loads
+  // Reset every time a new item is opened
+  useEffect(() => {
+    if (!open) return;
+    setTool("crop");
+    setBox(null);
+    setNote("");
+    setStrokes([]);
+    setPoly([]);
+    setPolyClosed(false);
+  }, [open, item?.id]);
+
+  // Initialise crop box to centre 80% once image loads
   useEffect(() => {
     if (!imgEl) return;
     const w = imgEl.naturalWidth, h = imgEl.naturalHeight;
@@ -34,9 +61,9 @@ export default function ManualEditModal({ open, item, productId, onClose, onAppl
   const wrapRect = wrap?.getBoundingClientRect();
   const scale = wrapRect && naturalSize.w ? wrapRect.width / naturalSize.w : 1;
 
-  // Drag handlers — must be declared before any early return so all hooks run unconditionally
+  // Crop drag handlers (ALWAYS registered so hooks order is stable)
   useEffect(() => {
-    if (!drag || !box) return;
+    if (!drag || !box || tool !== "crop") return;
     const onMove = (e) => {
       const dx = (e.clientX - drag.sx) / scale;
       const dy = (e.clientY - drag.sy) / scale;
@@ -65,31 +92,145 @@ export default function ManualEditModal({ open, item, productId, onClose, onAppl
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseup", onUp);
     };
-  }, [drag, scale, naturalSize.w, naturalSize.h, box]);
+  }, [drag, scale, naturalSize.w, naturalSize.h, box, tool]);
+
+  // Eraser drag handlers
+  useEffect(() => {
+    if (paintingId === null || tool !== "eraser") return;
+    const onMove = (e) => {
+      if (!wrapRect) return;
+      const px = (e.clientX - wrapRect.left) / scale;
+      const py = (e.clientY - wrapRect.top) / scale;
+      setStrokes(s => {
+        const next = s.slice();
+        const cur = { ...next[paintingId] };
+        cur.points = [...cur.points, { x: px, y: py }];
+        next[paintingId] = cur;
+        return next;
+      });
+    };
+    const onUp = () => setPaintingId(null);
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+  }, [paintingId, scale, wrapRect, tool]);
 
   if (!open || !item) return null;
 
+  // ---------- Crop interactions ----------
   const onMouseDown = (e, mode) => {
     e.preventDefault(); e.stopPropagation();
     setDrag({ mode, sx: e.clientX, sy: e.clientY, sb: { ...box } });
   };
 
-  const renderCroppedBlob = async () => {
-    if (!imgEl || !box) return null;
-    const c = document.createElement("canvas");
-    c.width = box.w; c.height = box.h;
-    const ctx = c.getContext("2d");
-    ctx.drawImage(imgEl, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
-    return await new Promise((res) => c.toBlob(res, "image/png", 0.95));
+  // ---------- Eraser interactions ----------
+  const startStroke = (e) => {
+    if (!wrapRect) return;
+    e.preventDefault(); e.stopPropagation();
+    const px = (e.clientX - wrapRect.left) / scale;
+    const py = (e.clientY - wrapRect.top) / scale;
+    setStrokes(s => {
+      const next = [...s, { points: [{ x: px, y: py }], r: brushSize / scale }];
+      setPaintingId(next.length - 1);
+      return next;
+    });
+  };
+
+  // ---------- Lasso interactions ----------
+  const addLassoPoint = (e) => {
+    if (polyClosed || !wrapRect) return;
+    e.preventDefault(); e.stopPropagation();
+    const px = (e.clientX - wrapRect.left) / scale;
+    const py = (e.clientY - wrapRect.top) / scale;
+    setPoly(p => [...p, { x: px, y: py }]);
+  };
+  const closeLasso = () => { if (poly.length >= 3) setPolyClosed(true); };
+  const undoLasso = () => { setPolyClosed(false); setPoly(p => p.slice(0, -1)); };
+
+  // ---------- Reset ----------
+  const reset = () => {
+    if (tool === "crop" && imgEl) {
+      const w = imgEl.naturalWidth, h = imgEl.naturalHeight;
+      setBox({ x: Math.round(w * 0.1), y: Math.round(h * 0.1), w: Math.round(w * 0.8), h: Math.round(h * 0.8) });
+    } else if (tool === "eraser") {
+      setStrokes([]); setPaintingId(null);
+    } else if (tool === "lasso") {
+      setPoly([]); setPolyClosed(false);
+    }
+  };
+
+  // ---------- Render output ----------
+  const renderBlob = async () => {
+    if (!imgEl) return null;
+    if (tool === "crop") {
+      if (!box) return null;
+      const c = document.createElement("canvas");
+      c.width = box.w; c.height = box.h;
+      const ctx = c.getContext("2d");
+      ctx.drawImage(imgEl, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
+      return await new Promise((res) => c.toBlob(res, "image/png", 0.95));
+    }
+
+    if (tool === "eraser") {
+      const c = document.createElement("canvas");
+      c.width = naturalSize.w; c.height = naturalSize.h;
+      const ctx = c.getContext("2d");
+      ctx.drawImage(imgEl, 0, 0);
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      for (const s of strokes) {
+        if (!s.points.length) continue;
+        ctx.lineWidth = Math.max(2, s.r * 2);
+        ctx.beginPath();
+        ctx.moveTo(s.points[0].x, s.points[0].y);
+        for (let i = 1; i < s.points.length; i++) ctx.lineTo(s.points[i].x, s.points[i].y);
+        ctx.stroke();
+      }
+      ctx.globalCompositeOperation = "source-over";
+      return await new Promise((res) => c.toBlob(res, "image/png", 0.95));
+    }
+
+    if (tool === "lasso") {
+      if (poly.length < 3) return null;
+      const c = document.createElement("canvas");
+      c.width = naturalSize.w; c.height = naturalSize.h;
+      const ctx = c.getContext("2d");
+      // Build a clipping path of the polygon, draw the image inside it
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(poly[0].x, poly[0].y);
+      for (let i = 1; i < poly.length; i++) ctx.lineTo(poly[i].x, poly[i].y);
+      ctx.closePath();
+      ctx.clip();
+      ctx.drawImage(imgEl, 0, 0);
+      ctx.restore();
+      // Crop to polygon bbox so the canvas item isn't padded with empty space
+      const xs = poly.map(p => p.x), ys = poly.map(p => p.y);
+      const minX = Math.max(0, Math.floor(Math.min(...xs)));
+      const minY = Math.max(0, Math.floor(Math.min(...ys)));
+      const maxX = Math.min(naturalSize.w, Math.ceil(Math.max(...xs)));
+      const maxY = Math.min(naturalSize.h, Math.ceil(Math.max(...ys)));
+      const w = maxX - minX, h = maxY - minY;
+      if (w < 4 || h < 4) return null;
+      const out = document.createElement("canvas");
+      out.width = w; out.height = h;
+      out.getContext("2d").drawImage(c, minX, minY, w, h, 0, 0, w, h);
+      return await new Promise((res) => out.toBlob(res, "image/png", 0.95));
+    }
+    return null;
   };
 
   const applyToCanvas = async () => {
     setBusy(true);
     try {
-      const blob = await renderCroppedBlob();
-      if (!blob) throw new Error("Crop failed");
+      const blob = await renderBlob();
+      if (!blob) throw new Error("Nothing to save yet");
       const fd = new FormData();
-      fd.append("file", blob, "crop.png");
+      fd.append("file", blob, `${tool}.png`);
       const { data } = await api.post("/images/upload", fd, { headers: { "Content-Type": "multipart/form-data" } });
       onApply?.({ image_url: data.image_url, asVariant: false });
       onClose?.();
@@ -102,16 +243,17 @@ export default function ManualEditModal({ open, item, productId, onClose, onAppl
     if (!productId) { toast.error("This item isn't linked to a product, so it can't be shared as a variant."); return; }
     setBusy(true);
     try {
-      const blob = await renderCroppedBlob();
-      if (!blob) throw new Error("Crop failed");
+      const blob = await renderBlob();
+      if (!blob) throw new Error("Nothing to save yet");
       const fd = new FormData();
-      fd.append("file", blob, "crop.png");
+      fd.append("file", blob, `${tool}.png`);
       const { data: up } = await api.post("/images/upload", fd, { headers: { "Content-Type": "multipart/form-data" } });
+      const kind = tool === "crop" ? "crop" : "edit";
       await api.post(`/products/${productId}/variants`, {
         product_id: productId,
         image_url: up.image_url,
-        kind: "crop",
-        note: note,
+        kind,
+        note,
       });
       onApply?.({ image_url: up.image_url, asVariant: true });
       onClose?.();
@@ -120,11 +262,12 @@ export default function ManualEditModal({ open, item, productId, onClose, onAppl
     finally { setBusy(false); }
   };
 
-  const reset = () => {
-    if (!imgEl) return;
-    const w = imgEl.naturalWidth, h = imgEl.naturalHeight;
-    setBox({ x: Math.round(w * 0.1), y: Math.round(h * 0.1), w: Math.round(w * 0.8), h: Math.round(h * 0.8) });
-  };
+  // ---------- Hint per tool ----------
+  const hint = tool === "crop"
+    ? "Crop · drag the corners to trim."
+    : tool === "eraser"
+      ? "Eraser · click & drag to paint pixels transparent. Adjust the brush below."
+      : "Lasso · click to add polygon points. ‘Close’ when ready.";
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose?.()}>
@@ -136,12 +279,71 @@ export default function ManualEditModal({ open, item, productId, onClose, onAppl
           </DialogTitle>
         </DialogHeader>
 
-        <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#595959]">
-          Crop · drag the corners to trim. Eraser & lasso tools coming soon.
+        {/* Tool tabs */}
+        <div className="flex border border-[#E5E5E5] divide-x divide-[#E5E5E5]" data-testid="manual-edit-tools">
+          {TOOLS.map((t) => {
+            const Icon = t.icon;
+            const active = tool === t.key;
+            return (
+              <button
+                key={t.key}
+                type="button"
+                data-testid={`tool-${t.key}`}
+                onClick={() => setTool(t.key)}
+                className={`flex-1 py-2.5 font-mono text-[10px] uppercase tracking-[0.22em] cursor-pointer transition-colors inline-flex items-center justify-center gap-1.5 ${active ? "bg-[#1A1A1A] text-white" : "bg-white text-[#1A1A1A] hover:bg-[#FAFAFA]"}`}
+              >
+                <Icon className="w-3 h-3" /> {t.label}
+              </button>
+            );
+          })}
         </div>
 
-        <div ref={wrapRef} className="relative bg-[#FAFAFA] border border-[#E5E5E5] mt-2 mx-auto" style={{ maxWidth: 720 }}>
-          {/* Hidden source image — used as the canvas drawImage source */}
+        <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#595959] mt-2">{hint}</div>
+
+        {/* Eraser brush controls */}
+        {tool === "eraser" && (
+          <div className="flex items-center gap-3 mt-2">
+            <span className="font-mono text-[9px] uppercase tracking-[0.22em] text-[#595959]">Brush</span>
+            <input
+              type="range"
+              min="6"
+              max="120"
+              value={brushSize}
+              onChange={(e) => setBrushSize(Number(e.target.value))}
+              data-testid="eraser-brush-size"
+              className="flex-1 accent-[#E03C31]"
+            />
+            <span className="font-mono text-[10px] text-[#1A1A1A] w-8 text-right">{brushSize}</span>
+            <button type="button" data-testid="eraser-clear" onClick={() => setStrokes([])} className={`${baseBtn} border-[#E5E5E5] text-[#595959] hover:border-[#1A1A1A] hover:text-[#1A1A1A]`}>
+              <Undo2 className="w-3 h-3" /> Clear strokes
+            </button>
+          </div>
+        )}
+
+        {/* Lasso controls */}
+        {tool === "lasso" && (
+          <div className="flex items-center gap-2 mt-2">
+            <span className="font-mono text-[9px] uppercase tracking-[0.22em] text-[#595959]">Points</span>
+            <span className="font-mono text-[10px] text-[#1A1A1A]">{poly.length}</span>
+            <span className="ml-3 font-mono text-[9px] uppercase tracking-[0.22em] text-[#595959]">{polyClosed ? "Closed" : "Open"}</span>
+            <div className="ml-auto flex gap-2">
+              <button type="button" data-testid="lasso-undo" onClick={undoLasso} disabled={poly.length === 0} className={`${baseBtn} border-[#E5E5E5] text-[#595959] hover:border-[#1A1A1A] hover:text-[#1A1A1A]`}>
+                <Undo2 className="w-3 h-3" /> Undo point
+              </button>
+              <button type="button" data-testid="lasso-close" onClick={closeLasso} disabled={poly.length < 3 || polyClosed} className={`${baseBtn} border-[#1A1A1A] text-[#1A1A1A] hover:bg-[#1A1A1A] hover:text-white`}>
+                Close path
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div
+          ref={wrapRef}
+          className="relative bg-[#FAFAFA] border border-[#E5E5E5] mt-2 mx-auto select-none"
+          style={{ maxWidth: 720, cursor: tool === "lasso" ? "crosshair" : tool === "eraser" ? "cell" : "default" }}
+          onMouseDown={tool === "eraser" ? startStroke : undefined}
+          onClick={tool === "lasso" ? addLassoPoint : undefined}
+        >
           <img
             ref={imgRef}
             src={resolveImageUrl(item.image_url)}
@@ -150,8 +352,11 @@ export default function ManualEditModal({ open, item, productId, onClose, onAppl
             onLoad={(e) => setImgEl(e.currentTarget)}
             className="block w-full h-auto select-none"
             draggable={false}
+            style={{ pointerEvents: "none" }}
           />
-          {box && imgEl && (
+
+          {/* Crop overlay */}
+          {tool === "crop" && box && imgEl && (
             <div
               data-testid="crop-box"
               onMouseDown={(e) => onMouseDown(e, "move")}
@@ -165,6 +370,56 @@ export default function ManualEditModal({ open, item, productId, onClose, onAppl
               <div data-testid="crop-handle-tl" onMouseDown={(e) => onMouseDown(e, "tl")} className="absolute -left-1.5 -top-1.5 w-3 h-3 bg-[#E03C31] cursor-nwse-resize" />
               <div data-testid="crop-handle-br" onMouseDown={(e) => onMouseDown(e, "br")} className="absolute -right-1.5 -bottom-1.5 w-3 h-3 bg-[#E03C31] cursor-nwse-resize" />
             </div>
+          )}
+
+          {/* Eraser stroke preview */}
+          {tool === "eraser" && imgEl && (
+            <svg
+              data-testid="eraser-overlay"
+              className="absolute inset-0 w-full h-full pointer-events-none"
+              viewBox={`0 0 ${naturalSize.w} ${naturalSize.h}`}
+              preserveAspectRatio="none"
+            >
+              {strokes.map((s, i) => {
+                if (s.points.length < 1) return null;
+                const d = s.points.reduce(
+                  (acc, p, idx) => acc + (idx === 0 ? `M ${p.x} ${p.y}` : ` L ${p.x} ${p.y}`),
+                  ""
+                );
+                return (
+                  <path
+                    key={i}
+                    d={d}
+                    stroke="rgba(224,60,49,0.55)"
+                    strokeWidth={s.r * 2}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    fill="none"
+                  />
+                );
+              })}
+            </svg>
+          )}
+
+          {/* Lasso polygon preview */}
+          {tool === "lasso" && imgEl && poly.length > 0 && (
+            <svg
+              data-testid="lasso-overlay"
+              className="absolute inset-0 w-full h-full pointer-events-none"
+              viewBox={`0 0 ${naturalSize.w} ${naturalSize.h}`}
+              preserveAspectRatio="none"
+            >
+              <polygon
+                points={poly.map(p => `${p.x},${p.y}`).join(" ")}
+                fill={polyClosed ? "rgba(224,60,49,0.18)" : "rgba(224,60,49,0.08)"}
+                stroke="#E03C31"
+                strokeWidth={Math.max(1, naturalSize.w / 320)}
+                strokeDasharray={polyClosed ? "" : `${naturalSize.w / 80} ${naturalSize.w / 160}`}
+              />
+              {poly.map((p, i) => (
+                <circle key={i} cx={p.x} cy={p.y} r={Math.max(2, naturalSize.w / 200)} fill="#fff" stroke="#E03C31" strokeWidth={Math.max(1, naturalSize.w / 320)} />
+              ))}
+            </svg>
           )}
         </div>
 

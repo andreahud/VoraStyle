@@ -8,10 +8,11 @@ import { CATEGORIES, getSubcats } from "@/lib/categories";
 import { toast } from "sonner";
 import {
   Search, RotateCw, ArrowUp, ArrowDown, Trash2, Link2, Upload, ChevronLeft,
-  Sparkles, FlipHorizontal, FlipVertical, Plus, X, Crop, Zap
+  Sparkles, FlipHorizontal, FlipVertical, Plus, X, Crop, Zap, Image as ImageIcon
 } from "lucide-react";
 import ManualEditModal from "@/components/ManualEditModal";
 import ProductCardWithVariants from "@/components/ProductCardWithVariants";
+import BackdropPopover from "@/components/BackdropPopover";
 
 const baseBtn = "inline-flex items-center justify-center gap-1 px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.18em] border transition-colors";
 
@@ -39,6 +40,8 @@ export default function Editor() {
   const [removingBg, setRemovingBg] = useState(false);
   const [bgQuality, setBgQuality] = useState(() => localStorage.getItem("vs_bg_quality") || "quality"); // "quality" | "fast"
   const [editingItem, setEditingItem] = useState(null); // canvas item under Manual Edit
+  const [backdropUrl, setBackdropUrl] = useState("");
+  const [backdropOpen, setBackdropOpen] = useState(false);
   const fileInputRef = useRef(null);
   const canvasRef = useRef(null);
   const dragState = useRef(null);
@@ -59,6 +62,7 @@ export default function Editor() {
       setTitle(data.title); setDescription(data.description || "");
       setSetCategory(data.category || "fashion");
       setTags((data.tags || []).join(", "));
+      setBackdropUrl(data.backdrop_url || "");
       setItems((data.items || []).map((it, i) => ({ ...it, id: `it-${i}-${Math.random().toString(36).slice(2, 8)}` })));
     }).catch(() => {});
   }, [id]);
@@ -211,6 +215,7 @@ export default function Editor() {
       const payload = {
         title, description, cover_image: cover, category: setCategory,
         subcategory: dominantSub,
+        backdrop_url: backdropUrl || "",
         tags: tags.split(",").map((t) => t.trim()).filter(Boolean),
         items: items.map(({ id: _, ...rest }) => rest),
       };
@@ -263,6 +268,15 @@ export default function Editor() {
         <div className="ml-auto flex items-center gap-2">
           <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959] hidden md:inline">{items.length} items</span>
           <button
+            data-testid="open-backdrop"
+            type="button"
+            onClick={() => setBackdropOpen(o => !o)}
+            className={`px-3 py-2 font-mono text-[10px] uppercase tracking-[0.18em] border cursor-pointer transition-colors ${backdropUrl ? "bg-[#E03C31] text-white border-[#E03C31] hover:bg-[#C02F25]" : "bg-white text-[#1A1A1A] border-[#1A1A1A] hover:bg-[#1A1A1A] hover:text-white"}`}
+            title="AI backdrop"
+          >
+            <span className="inline-flex items-center gap-1"><ImageIcon className="w-3 h-3" /> Backdrop</span>
+          </button>
+          <button
             data-testid="editor-save"
             onClick={save}
             disabled={saving}
@@ -290,7 +304,13 @@ export default function Editor() {
             onDrop={onCanvasDrop}
             onClick={() => setSelectedId(null)}
             className="relative mx-auto my-8 bg-white shadow-[0_0_0_1px_#E5E5E5]"
-            style={{ width: 800, height: 800 }}
+            style={{
+              width: 800,
+              height: 800,
+              backgroundImage: backdropUrl ? `url(${resolveImageUrl(backdropUrl)})` : undefined,
+              backgroundSize: "cover",
+              backgroundPosition: "center",
+            }}
           >
             {items.map((it) => {
               const sx = it.flipped_x ? -1 : 1;
@@ -314,6 +334,17 @@ export default function Editor() {
                     draggable={false}
                     className="w-full h-full object-contain pointer-events-none"
                   />
+                  {it.variant_author_username && (
+                    <div
+                      data-testid={`attribution-chip-${it.id}`}
+                      title={`Edited by @${it.variant_author_username}${it.variant_kind ? ` · ${it.variant_kind}` : ""}`}
+                      className="absolute -top-2 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 px-1.5 py-[2px] bg-white border border-[#E03C31] font-mono text-[8px] uppercase tracking-[0.2em] text-[#E03C31] whitespace-nowrap pointer-events-none shadow-sm"
+                      style={{ transform: `translateX(-50%) scale(${sx}, ${sy})` }}
+                    >
+                      <span className="text-[#E03C31]">◇</span>
+                      <span className="text-[#1A1A1A]">@{it.variant_author_username}</span>
+                    </div>
+                  )}
                   {selectedId === it.id && (
                     <div
                       onMouseDown={(e) => onResizeStart(e, it)}
@@ -335,6 +366,14 @@ export default function Editor() {
               </div>
             )}
           </div>
+
+          {/* AI Backdrop popover (floats over the canvas area, top-right) */}
+          <BackdropPopover
+            open={backdropOpen}
+            currentUrl={backdropUrl}
+            onClose={() => setBackdropOpen(false)}
+            onApply={(url) => setBackdropUrl(url)}
+          />
 
           {/* Floating contextual toolbar */}
           {selected && (

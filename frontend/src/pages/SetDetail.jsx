@@ -45,25 +45,48 @@ export default function SetDetail() {
         <ArrowLeft className="w-3 h-3" /> Back to discover
       </Link>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
-        <div className="md:col-span-2 border border-[#E5E5E5] bg-white relative" style={{ aspectRatio: "1 / 1" }} data-testid="set-canvas-view">
+        <div
+          className="md:col-span-2 border border-[#E5E5E5] bg-white relative"
+          style={{
+            aspectRatio: "1 / 1",
+            backgroundImage: set.backdrop_url ? `url(${resolveImageUrl(set.backdrop_url)})` : undefined,
+            backgroundSize: "cover",
+            backgroundPosition: "center",
+          }}
+          data-testid="set-canvas-view"
+        >
           {set.items.map((it, i) => {
             const sx = it.flipped_x ? -1 : 1;
             const sy = it.flipped_y ? -1 : 1;
             return (
-            <img
+            <div
               key={i}
-              src={resolveImageUrl(it.image_url)}
-              alt=""
-              className="absolute object-contain"
+              className="absolute"
               style={{
                 left: `${(it.x / 800) * 100}%`,
                 top: `${(it.y / 800) * 100}%`,
                 width: `${(it.width / 800) * 100}%`,
                 height: `${(it.height / 800) * 100}%`,
-                transform: `rotate(${it.rotation}deg) scale(${sx}, ${sy})`,
                 zIndex: it.z_index,
               }}
-            />
+            >
+              <img
+                src={resolveImageUrl(it.image_url)}
+                alt=""
+                className="w-full h-full object-contain"
+                style={{ transform: `rotate(${it.rotation}deg) scale(${sx}, ${sy})` }}
+              />
+              {it.variant_author_username && (
+                <div
+                  data-testid={`set-attribution-chip-${i}`}
+                  title={`Edited by @${it.variant_author_username}${it.variant_kind ? ` · ${it.variant_kind}` : ""}`}
+                  className="absolute -top-2 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 px-1.5 py-[2px] bg-white border border-[#E03C31] font-mono text-[8px] uppercase tracking-[0.2em] whitespace-nowrap shadow-sm"
+                >
+                  <span className="text-[#E03C31]">◇</span>
+                  <span className="text-[#1A1A1A]">@{it.variant_author_username}</span>
+                </div>
+              )}
+            </div>
           );})}
         </div>
 

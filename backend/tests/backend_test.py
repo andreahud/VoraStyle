@@ -1472,3 +1472,173 @@ def test_zz_cleanup_temp_test_users(admin_s):
     r = admin_s.post(f"{API}/admin/users/bulk-delete",
                      json={"user_ids": leftovers}, timeout=30)
     assert r.status_code == 200, r.text
+
+
+
+# ============================================================
+# Phase-4: AI Backdrop generation + set.backdrop_url persistence
+# ============================================================
+
+EXPECTED_BACKDROP_PRESETS = {
+    "soft_studio", "marble", "linen", "concrete",
+    "wood", "paper", "gradient_warm", "gradient_cool",
+}
+
+
+def test_backdrop_presets_list_returns_8(s):
+    r = s.get(f"{API}/images/backdrop-presets", timeout=20)
+    assert r.status_code == 200, r.text
+    presets = r.json()
+    assert isinstance(presets, list), presets
+    keys = {p.get("key") for p in presets}
+    assert keys == EXPECTED_BACKDROP_PRESETS, \
+        f"Preset key mismatch: missing={EXPECTED_BACKDROP_PRESETS - keys}, extra={keys - EXPECTED_BACKDROP_PRESETS}"
+    for p in presets:
+        assert p.get("label") and isinstance(p["label"], str)
+
+
+def test_backdrop_generate_requires_auth():
+    r = requests.post(f"{API}/images/generate-backdrop",
+                      json={"preset": "soft_studio"}, timeout=20)
+    assert r.status_code == 401, r.text
+
+
+def test_backdrop_generate_empty_body_400(s, admin_token):
+    r = s.post(f"{API}/images/generate-backdrop", json={},
+               headers=auth(admin_token), timeout=30)
+    # If LLM key missing, server returns 503 BEFORE the 400 check — accept that.
+    assert r.status_code in (400, 503), r.text
+
+
+def test_backdrop_generate_with_preset_returns_image_url(s, admin_token):
+    """Real call to Nano Banana via Emergent. Allow up to 60s."""
+    r = s.post(f"{API}/images/generate-backdrop",
+               json={"preset": "soft_studio"},
+               headers=auth(admin_token), timeout=90)
+    if r.status_code == 503:
+        pytest.skip("EMERGENT_LLM_KEY not configured — backdrop disabled")
+    assert r.status_code == 200, r.text
+    data = r.json()
+    url = data.get("image_url", "")
+    assert url.startswith("/api/files/"), f"Bad url: {url}"
+    # The file must resolve and be a PNG
+    rg = s.get(f"{BASE_URL}{url}", timeout=30)
+    assert rg.status_code == 200
+    ct = rg.headers.get("content-type", "")
+    # Server stores file as .png but Nano Banana returns image/jpeg sometimes;
+    # accept any image/* content-type and verify magic bytes are an image.
+    assert ct.startswith("image/"), f"content-type={ct}"
+    head = rg.content[:8]
+    is_png = head[:8] == b"\x89PNG\r\n\x1a\n"
+    is_jpeg = head[:3] == b"\xff\xd8\xff"
+    assert is_png or is_jpeg, f"Returned bytes are not PNG/JPEG: {head!r}"
+
+
+def test_backdrop_generate_with_custom_prompt(s, admin_token):
+    r = s.post(f"{API}/images/generate-backdrop",
+               json={"prompt": "dusty pink plaster wall"},
+               headers=auth(admin_token), timeout=90)
+    if r.status_code == 503:
+        pytest.skip("EMERGENT_LLM_KEY not configured")
+    assert r.status_code == 200, r.text
+    url = r.json().get("image_url", "")
+    assert url.startswith("/api/files/")
+
+
+def test_set_persists_backdrop_url(s, demo_token):
+    body = {
+        "title": f"TEST_Phase4_Backdrop_{uuid.uuid4().hex[:6]}",
+        "description": "phase-4 backdrop persistence",
+        "cover_image": "/api/files/cover.png",
+        "items": [],
+        "tags": ["phase4-test"],
+        "category": "interior",
+        "backdrop_url": "/api/files/test-backdrop.png",
+    }
+    rc = s.post(f"{API}/sets", json=body, headers=auth(demo_token), timeout=30)
+    assert rc.status_code == 200, rc.text
+    sid = rc.json()["id"]
+    try:
+        # The create response itself should echo backdrop_url
+        assert rc.json().get("backdrop_url") == "/api/files/test-backdrop.png", \
+            f"create response missing backdrop_url: {rc.json()}"
+        # GET returns it
+        rg = s.get(f"{API}/sets/{sid}", timeout=20)
+        assert rg.status_code == 200
+        assert rg.json().get("backdrop_url") == "/api/files/test-backdrop.png", \
+            f"GET set did not persist backdrop_url: {rg.json().get('backdrop_url')!r}"
+    finally:
+        s.delete(f"{API}/sets/{sid}", headers=auth(demo_token), timeout=20)
+
+
+def test_set_without_backdrop_url_defaults_empty(s, demo_token):
+    """Regression: existing flow without backdrop_url still works."""
+    body = {
+        "title": f"TEST_Phase4_NoBackdrop_{uuid.uuid4().hex[:6]}",
+        "description": "no backdrop",
+        "cover_image": "/api/files/cover.png",
+        "items": [],
+        "tags": ["phase4-test"],
+        "category": "fashion",
+    }
+    rc = s.post(f"{API}/sets", json=body, headers=auth(demo_token), timeout=30)
+    assert rc.status_code == 200, rc.text
+    sid = rc.json()["id"]
+    try:
+        rg = s.get(f"{API}/sets/{sid}", timeout=20)
+        assert rg.status_code == 200
+        # Must be present and empty (or missing-as-empty)
+        assert rg.json().get("backdrop_url", "") == ""
+    finally:
+        s.delete(f"{API}/sets/{sid}", headers=auth(demo_token), timeout=20)
+
+
+# Variants regression: used_count increments when set is saved with variant_id
+def test_variant_used_count_increments_on_set_save(phase3_product, admin_s, demo_token):
+    """When a set is published with an item carrying variant_id, the variant's
+    used_count must increment by 1."""
+    # Create a variant
+    user = _register_user("phase4Var")
+    body = {"product_id": phase3_product,
+            "image_url": "/api/files/edit-phase4.png",
+            "kind": "edit",
+            "note": "TEST_Phase4 used_count check"}
+    rc = requests.post(f"{API}/products/{phase3_product}/variants",
+                       json=body, headers=auth(user["token"]), timeout=30)
+    assert rc.status_code == 200, rc.text
+    variant = rc.json()
+    vid = variant["id"]
+    used_before = variant.get("used_count", 0)
+
+    # Save a set that uses this variant via the canvas item
+    set_body = {
+        "title": f"TEST_Phase4_VariantUse_{uuid.uuid4().hex[:6]}",
+        "description": "uses variant",
+        "cover_image": "/api/files/cover.png",
+        "items": [{
+            "product_id": phase3_product,
+            "image_url": "/api/files/edit-phase4.png",
+            "x": 0, "y": 0, "width": 100, "height": 100,
+            "rotation": 0, "z_index": 1,
+            "variant_id": vid,
+        }],
+        "tags": ["phase4-test"],
+        "category": "fashion",
+    }
+    rs = requests.post(f"{API}/sets", json=set_body,
+                       headers=auth(demo_token), timeout=30)
+    assert rs.status_code == 200, rs.text
+    sid = rs.json()["id"]
+    try:
+        # Re-list variants and confirm used_count went up by at least 1
+        rg = requests.get(f"{API}/products/{phase3_product}/variants", timeout=20)
+        assert rg.status_code == 200
+        found = next((d for d in rg.json() if d["id"] == vid), None)
+        assert found is not None, "Variant disappeared after set save"
+        assert found.get("used_count", 0) >= used_before + 1, \
+            f"used_count did not increment: before={used_before}, after={found.get('used_count')}"
+    finally:
+        # cleanup
+        requests.delete(f"{API}/sets/{sid}", headers=auth(demo_token), timeout=20)
+        requests.delete(f"{API}/products/variants/{vid}",
+                        headers=auth(user["token"]), timeout=20)

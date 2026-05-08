@@ -117,6 +117,7 @@ class SetIn(BaseModel):
     category: str = "fashion"
     subcategory: Optional[str] = ""
     palette: List[str] = []
+    backdrop_url: Optional[str] = ""
 
 
 class CommentIn(BaseModel):
@@ -715,6 +716,7 @@ async def create_set(body: SetIn, user: dict = Depends(get_current_user)):
         "category": body.category,
         "subcategory": body.subcategory or "",
         "palette": body.palette or [],
+        "backdrop_url": body.backdrop_url or "",
         "featured": False,
         "author_id": user["id"],
         "likes_count": 0,
@@ -1153,6 +1155,82 @@ async def upload_image(file: UploadFile = File(...), user: dict = Depends(get_cu
         raise HTTPException(status_code=400, detail="Image too large (max 8 MB)")
     result = put_object(path, data, file.content_type or f"image/{ext}")
     return {"image_url": f"/api/files/{result['path']}"}
+
+
+# ---------- AI Backdrop generation (Nano Banana) ----------
+BACKDROP_PRESETS = {
+    "soft_studio": "A clean, minimalist studio backdrop. Soft warm white seamless paper sweep, gentle gradient from top to bottom, subtle natural studio lighting falling from upper left, no objects, no text, photo-realistic editorial fashion magazine background, square 1:1 framing.",
+    "marble": "A flat overhead photograph of a polished white Carrara marble surface with subtle grey veining, soft natural daylight, no objects, no text, magazine-quality editorial background, square 1:1 framing.",
+    "linen": "A flat overhead photograph of natural undyed linen fabric, gentle creases and weave texture, warm off-white tone, soft window light, no objects, no text, editorial magazine backdrop, square 1:1 framing.",
+    "concrete": "A flat polished pale grey concrete surface, subtle aggregate texture, even diffused daylight, no objects, no text, minimalist editorial backdrop, square 1:1 framing.",
+    "gradient_warm": "A smooth abstract gradient backdrop transitioning from warm cream at the top to soft terracotta at the bottom, no objects, no text, painterly editorial magazine style, square 1:1 framing.",
+    "gradient_cool": "A smooth abstract gradient backdrop transitioning from pale ice blue at the top to deep navy at the bottom, no objects, no text, painterly editorial magazine style, square 1:1 framing.",
+    "wood": "A flat overhead photograph of natural oak wood planks, warm honey tone, subtle grain, soft natural daylight, no objects, no text, editorial backdrop, square 1:1 framing.",
+    "paper": "A flat sheet of textured handmade off-white paper with very subtle deckle edges, soft even daylight, no objects, no text, minimalist editorial backdrop, square 1:1 framing.",
+}
+
+
+class BackdropIn(BaseModel):
+    preset: Optional[str] = ""
+    prompt: Optional[str] = ""
+
+
+@api_router.post("/images/generate-backdrop")
+async def generate_backdrop(body: BackdropIn, user: dict = Depends(get_current_user)):
+    """AI-generate a square backdrop for the moodboard canvas using Gemini Nano
+    Banana. Pass either a `preset` key from BACKDROP_PRESETS or a free-text
+    `prompt`. Returns {image_url: /api/files/...}."""
+    import base64 as _b64
+    api_key = os.environ.get("EMERGENT_LLM_KEY", "")
+    if not api_key:
+        raise HTTPException(status_code=503, detail="Emergent LLM key not configured")
+
+    if body.preset and body.preset in BACKDROP_PRESETS:
+        prompt = BACKDROP_PRESETS[body.preset]
+    elif body.prompt and body.prompt.strip():
+        prompt = (
+            f"A flat editorial magazine moodboard backdrop: {body.prompt.strip()}. "
+            "No objects, no people, no text, soft natural lighting, square 1:1 framing."
+        )
+    else:
+        raise HTTPException(status_code=400, detail="Provide either a preset or a prompt")
+
+    try:
+        from emergentintegrations.llm.chat import LlmChat, UserMessage
+        chat = LlmChat(
+            api_key=api_key,
+            session_id=f"backdrop-{uuid.uuid4()}",
+            system_message="You generate clean, editorial magazine-style square backdrops. Never include any subject, text, or watermark.",
+        )
+        chat.with_model("gemini", "gemini-3.1-flash-image-preview").with_params(modalities=["image", "text"])
+        _, images = await chat.send_message_multimodal_response(UserMessage(text=prompt))
+        if not images:
+            raise HTTPException(status_code=502, detail="Backdrop generation returned no image")
+        img = images[0]
+        img_bytes = _b64.b64decode(img["data"])
+        path = f"{APP_NAME}/backdrops/{user['id']}/{uuid.uuid4()}.png"
+        put_object(path, img_bytes, img.get("mime_type", "image/png"))
+        return {"image_url": f"/api/files/{path}", "preset": body.preset or "", "prompt": body.prompt or ""}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.warning(f"Backdrop generation failed: {e}")
+        raise HTTPException(status_code=502, detail=f"Backdrop generation failed: {e}")
+
+
+@api_router.get("/images/backdrop-presets")
+async def list_backdrop_presets():
+    """Public list of named backdrop presets the editor surfaces in its popover."""
+    return [
+        {"key": "soft_studio", "label": "Soft Studio"},
+        {"key": "marble", "label": "Marble"},
+        {"key": "linen", "label": "Linen"},
+        {"key": "concrete", "label": "Concrete"},
+        {"key": "wood", "label": "Oak Wood"},
+        {"key": "paper", "label": "Handmade Paper"},
+        {"key": "gradient_warm", "label": "Warm Gradient"},
+        {"key": "gradient_cool", "label": "Cool Gradient"},
+    ]
 
 
 @api_router.post("/admin/sets/{set_id}/feature")
