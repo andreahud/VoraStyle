@@ -1926,3 +1926,239 @@ def test_backdrop_image_url_is_same_origin(s, admin_token):
     rf = s.get(f"{BASE_URL}{iu}", timeout=30)
     assert rf.status_code == 200
     assert rf.headers.get("content-type", "").startswith("image/")
+
+
+# ============================================================
+# Iteration 9 — multi-file upload, category Form() fix,
+#               admin rebuild-thumbnails, all 8 backdrop presets
+# ============================================================
+import io
+
+
+def _png_bytes(color=(220, 220, 220), size=(64, 64)):
+    """Tiny in-memory PNG for upload tests."""
+    try:
+        from PIL import Image
+    except Exception:
+        pytest.skip("Pillow not installed")
+    buf = io.BytesIO()
+    Image.new("RGB", size, color).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+# -- (1) /products/upload now respects FormData category/subcategory (Form() fix) --
+def test_products_upload_respects_form_category(s, admin_token):
+    png = _png_bytes()
+    files = {"file": ("test_iter9.png", png, "image/png")}
+    data = {
+        "title": "TEST_iter9_classify",
+        "brand": "TEST",
+        "price": "10",
+        "category": "interior",
+        "subcategory": "lighting",
+    }
+    r = s.post(f"{API}/products/upload",
+               files=files, data=data,
+               headers=auth(admin_token), timeout=60)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    # The bug: category fell back to 'fashion' regardless. Verify fix.
+    assert body["category"] == "interior", f"category mis-classified: {body}"
+    assert body["subcategory"] == "lighting", f"subcategory mis-classified: {body}"
+    assert body["title"] == "TEST_iter9_classify"
+    assert body["image_url"].startswith("/api/files/")
+    # Persisted in DB? GET /api/products and find by id
+    pid = body["id"]
+    rg = s.get(f"{API}/products?limit=500", timeout=30)
+    assert rg.status_code == 200
+    items = rg.json()
+    found = next((p for p in items if p["id"] == pid), None)
+    assert found is not None, "uploaded product did not persist"
+    assert found["category"] == "interior"
+    assert found["subcategory"] == "lighting"
+    # cleanup
+    s.delete(f"{API}/admin/products/{pid}", headers=auth(admin_token), timeout=20)
+
+
+def test_products_upload_requires_auth():
+    png = _png_bytes()
+    files = {"file": ("noauth.png", png, "image/png")}
+    r = requests.post(f"{API}/products/upload",
+                      files=files, data={"category": "fashion"}, timeout=30)
+    assert r.status_code in (401, 403), f"expected auth error, got {r.status_code}"
+
+
+# -- (2) /products/upload-batch --
+def test_products_upload_batch_all_succeed(s, admin_token):
+    files = [
+        ("files", ("a.png", _png_bytes((255, 0, 0)), "image/png")),
+        ("files", ("b.png", _png_bytes((0, 255, 0)), "image/png")),
+        ("files", ("c.png", _png_bytes((0, 0, 255)), "image/png")),
+    ]
+    data = {"category": "interior", "subcategory": "lighting", "brand": "TEST_BATCH"}
+    r = s.post(f"{API}/products/upload-batch",
+               files=files, data=data,
+               headers=auth(admin_token), timeout=120)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["count"] == 3, body
+    assert len(body["created"]) == 3
+    assert body["errors"] == []
+    for p in body["created"]:
+        assert p["category"] == "interior"
+        assert p["subcategory"] == "lighting"
+        assert p["brand"] == "TEST_BATCH"
+        assert p["image_url"].startswith("/api/files/")
+    # cleanup
+    for p in body["created"]:
+        s.delete(f"{API}/admin/products/{p['id']}",
+                 headers=auth(admin_token), timeout=20)
+
+
+def test_products_upload_batch_partial_errors(s, admin_token):
+    """Non-image is rejected per-file; valid files still succeed."""
+    files = [
+        ("files", ("ok.png", _png_bytes(), "image/png")),
+        ("files", ("bad.txt", b"not an image", "text/plain")),
+    ]
+    data = {"category": "fashion", "subcategory": "shoes"}
+    r = s.post(f"{API}/products/upload-batch",
+               files=files, data=data,
+               headers=auth(admin_token), timeout=60)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["count"] == 1
+    assert len(body["created"]) == 1
+    assert len(body["errors"]) == 1
+    assert body["errors"][0]["filename"] == "bad.txt"
+    assert body["created"][0]["category"] == "fashion"
+    assert body["created"][0]["subcategory"] == "shoes"
+    s.delete(f"{API}/admin/products/{body['created'][0]['id']}",
+             headers=auth(admin_token), timeout=20)
+
+
+def test_products_upload_batch_requires_auth():
+    files = [("files", ("a.png", _png_bytes(), "image/png"))]
+    r = requests.post(f"{API}/products/upload-batch",
+                      files=files, data={"category": "fashion"}, timeout=30)
+    assert r.status_code in (401, 403), f"expected auth error, got {r.status_code}"
+
+
+# -- (3) generate-backdrop across all 8 presets --
+@pytest.mark.parametrize("preset", [
+    "soft_studio", "marble", "linen", "concrete",
+    "wood", "paper", "gradient_warm", "gradient_cool",
+])
+def test_generate_backdrop_all_presets(s, admin_token, preset):
+    r = s.post(f"{API}/images/generate-backdrop",
+               json={"preset": preset},
+               headers=auth(admin_token), timeout=120)
+    if r.status_code == 503:
+        pytest.skip("EMERGENT_LLM_KEY not configured")
+    assert r.status_code == 200, f"{preset} failed: {r.text[:300]}"
+    body = r.json()
+    assert "image_url" in body
+    assert body["image_url"].startswith("/api/files/"), body
+    # response should expose attempts metadata
+    assert "attempts" in body
+
+
+def test_generate_backdrop_custom_prompt(s, admin_token):
+    r = s.post(f"{API}/images/generate-backdrop",
+               json={"prompt": "soft pastel pink studio backdrop"},
+               headers=auth(admin_token), timeout=120)
+    if r.status_code == 503:
+        pytest.skip("EMERGENT_LLM_KEY not configured")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["image_url"].startswith("/api/files/")
+
+
+# -- (4) admin/categories/rebuild-thumbnails --
+def test_admin_rebuild_thumbnails_admin_only(s, demo_token):
+    r = s.post(f"{API}/admin/categories/rebuild-thumbnails",
+               headers=auth(demo_token), timeout=30)
+    assert r.status_code == 403
+
+
+def test_admin_rebuild_thumbnails_unauth(s):
+    r = requests.post(f"{API}/admin/categories/rebuild-thumbnails", timeout=30)
+    assert r.status_code in (401, 403)
+
+
+def test_admin_rebuild_thumbnails_idempotent(s, admin_token):
+    # First call — may update some
+    r1 = s.post(f"{API}/admin/categories/rebuild-thumbnails",
+                headers=auth(admin_token), timeout=60)
+    assert r1.status_code == 200, r1.text
+    b1 = r1.json()
+    assert b1.get("ok") is True
+    assert "updated" in b1
+    assert "remaining" in b1
+    assert b1["remaining"] == 0, f"remaining should be 0 after rebuild: {b1}"
+    # Second call — must be idempotent: nothing new to update
+    r2 = s.post(f"{API}/admin/categories/rebuild-thumbnails",
+                headers=auth(admin_token), timeout=60)
+    assert r2.status_code == 200, r2.text
+    b2 = r2.json()
+    assert b2["ok"] is True
+    assert b2["updated"] == 0, f"second call should be no-op: {b2}"
+    assert b2["remaining"] == 0
+
+
+def test_categories_have_thumbnails_after_rebuild(s, admin_token):
+    """All categories — including paints / magazine_articles / frames_borders —
+    must end up with a thumbnail_url."""
+    s.post(f"{API}/admin/categories/rebuild-thumbnails",
+           headers=auth(admin_token), timeout=60)
+    r = s.get(f"{API}/admin/categories",
+              headers=auth(admin_token), timeout=20)
+    assert r.status_code == 200
+    cats = r.json()
+    missing = [c["value"] for c in cats if not c.get("thumbnail_url")]
+    assert missing == [], f"categories without thumbnail: {missing}"
+    # specifically check the 3 the user complained about
+    for v in ("paints", "magazine_articles", "frames_borders"):
+        match = next((c for c in cats if c["value"] == v), None)
+        if match:
+            assert match["thumbnail_url"], f"{v} has no thumbnail"
+
+
+# -- (5) Regression: DELETE /api/admin/products/{id} cascade --
+def test_admin_product_delete_regression(s, admin_token):
+    # Create
+    png = _png_bytes()
+    files = {"file": ("delreg.png", png, "image/png")}
+    data = {"title": "TEST_delreg", "category": "fashion", "subcategory": "shoes"}
+    rc = s.post(f"{API}/products/upload", files=files, data=data,
+                headers=auth(admin_token), timeout=60)
+    assert rc.status_code == 200
+    pid = rc.json()["id"]
+    # Delete
+    rd = s.delete(f"{API}/admin/products/{pid}",
+                  headers=auth(admin_token), timeout=30)
+    assert rd.status_code == 200, rd.text
+    # GET should no longer find it
+    rg = s.get(f"{API}/products?limit=500", timeout=30)
+    items = rg.json()
+    assert not any(p["id"] == pid for p in items), "product not deleted"
+
+
+# -- (6) Regression: PUT /api/admin/settings still works --
+def test_admin_settings_put_regression(s, admin_token):
+    g = s.get(f"{API}/settings", timeout=20)
+    assert g.status_code == 200
+    original = g.json()
+    snapshot_version = original.get("version_label", "v0.1 · Beta")
+    try:
+        new_label = f"TEST_iter9_{uuid.uuid4().hex[:6]}"
+        rp = s.put(f"{API}/admin/settings",
+                   json={"version_label": new_label},
+                   headers=auth(admin_token), timeout=20)
+        assert rp.status_code == 200, rp.text
+        gp = s.get(f"{API}/settings", timeout=20)
+        assert gp.json().get("version_label") == new_label
+    finally:
+        s.put(f"{API}/admin/settings",
+              json={"version_label": snapshot_version},
+              headers=auth(admin_token), timeout=20)

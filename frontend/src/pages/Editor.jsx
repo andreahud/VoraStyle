@@ -42,8 +42,8 @@ export default function Editor() {
   const [editingItem, setEditingItem] = useState(null); // canvas item under Manual Edit
   const [backdropUrl, setBackdropUrl] = useState("");
   const [backdropOpen, setBackdropOpen] = useState(false);
-  // Upload dialog state — file + category + sub-category picked by the curator
-  const [uploadFile, setUploadFile] = useState(null);
+  // Upload dialog state — file(s) + category + sub-category picked by the curator
+  const [uploadFiles, setUploadFiles] = useState([]); // multi-file
   const [uploadCat, setUploadCat] = useState("fashion");
   const [uploadSub, setUploadSub] = useState("");
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -206,20 +206,23 @@ export default function Editor() {
   };
 
   const onUpload = async () => {
-    if (!uploadFile) { toast.error("Pick a file to upload"); return; }
+    if (!uploadFiles.length) { toast.error("Pick at least one file"); return; }
     setUploading(true);
     const fd = new FormData();
-    fd.append("file", uploadFile);
-    fd.append("title", uploadFile.name.replace(/\.[^.]+$/, ""));
+    uploadFiles.forEach((f) => fd.append("files", f));
     fd.append("category", uploadCat || "fashion");
     if (uploadSub) fd.append("subcategory", uploadSub);
     try {
-      const { data } = await api.post("/products/upload", fd, { headers: { "Content-Type": "multipart/form-data" } });
-      toast.success(`Saved to ${uploadCat}${uploadSub ? ` · ${uploadSub}` : ""}`);
+      const { data } = await api.post("/products/upload-batch", fd, { headers: { "Content-Type": "multipart/form-data" } });
+      const created = data.created || [];
+      const errs = data.errors || [];
+      if (errs.length) toast.error(`${errs.length} file(s) failed: ${errs.map(e => e.filename).join(", ")}`);
+      if (created.length) toast.success(`${created.length} item${created.length === 1 ? "" : "s"} saved to ${uploadCat}${uploadSub ? ` · ${uploadSub}` : ""}`);
       loadProducts();
-      addProduct(data);
+      // Drop the FIRST item onto the canvas as a quick affordance.
+      if (created[0]) addProduct(created[0]);
       setUploadOpen(false);
-      setUploadFile(null);
+      setUploadFiles([]);
     } catch (e) {
       toast.error(e?.response?.data?.detail || "Upload failed");
     } finally { setUploading(false); }
@@ -707,29 +710,40 @@ export default function Editor() {
 
       {/* Upload-with-category dialog */}
       <Dialog open={uploadOpen} onOpenChange={(o) => !o && setUploadOpen(false)}>
-        <DialogContent className="rounded-none border-[#E5E5E5]" data-testid="upload-dialog">
+        <DialogContent className="rounded-none border-[#E5E5E5] max-w-xl" data-testid="upload-dialog">
           <DialogHeader>
             <DialogTitle className="font-heading text-2xl">Upload to library</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#595959] -mt-1">
-              Pick a category so the item lives in the right shelf — not just on this canvas.
+              Pick a category once — every file you select lands in that shelf, not just on this canvas.
             </p>
             <input
               data-testid="upload-input"
               type="file"
               accept="image/*"
-              onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
+              multiple
+              onChange={(e) => setUploadFiles(Array.from(e.target.files || []))}
               className="block w-full text-sm font-body file:mr-3 file:px-4 file:py-2 file:border file:border-[#1A1A1A] file:bg-white file:font-mono file:text-[10px] file:uppercase file:tracking-[0.18em] file:cursor-pointer file:hover:bg-[#1A1A1A] file:hover:text-white"
             />
-            {uploadFile && (
-              <div className="flex items-center gap-3 p-2 border border-[#EFEFEF] bg-[#FAFAFA]">
-                <div className="w-14 h-14 bg-white border border-[#E5E5E5] overflow-hidden">
-                  <img src={URL.createObjectURL(uploadFile)} alt="" className="w-full h-full object-cover" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="font-body text-sm truncate">{uploadFile.name}</div>
-                  <div className="font-mono text-[9px] uppercase tracking-[0.18em] text-[#595959]">{Math.round(uploadFile.size / 1024)} KB</div>
+            {uploadFiles.length > 0 && (
+              <div className="border border-[#EFEFEF] bg-[#FAFAFA] p-2 max-h-44 overflow-y-auto" data-testid="upload-preview">
+                <div className="font-mono text-[9px] uppercase tracking-[0.22em] text-[#E03C31] mb-1">◇ {uploadFiles.length} file{uploadFiles.length === 1 ? "" : "s"}</div>
+                <div className="grid grid-cols-6 gap-1">
+                  {uploadFiles.map((f, i) => (
+                    <div key={i} className="relative group">
+                      <div className="aspect-square bg-white border border-[#E5E5E5] overflow-hidden">
+                        <img src={URL.createObjectURL(f)} alt="" className="w-full h-full object-cover" />
+                      </div>
+                      <button
+                        type="button"
+                        data-testid={`upload-remove-${i}`}
+                        onClick={() => setUploadFiles(arr => arr.filter((_, idx) => idx !== i))}
+                        className="absolute -top-1 -right-1 w-4 h-4 bg-[#E03C31] text-white text-[10px] leading-none rounded-full opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                        title="Remove"
+                      >×</button>
+                    </div>
+                  ))}
                 </div>
               </div>
             )}
@@ -764,8 +778,8 @@ export default function Editor() {
               <button type="button" data-testid="upload-cancel" onClick={() => setUploadOpen(false)} className={`${baseBtn} border-[#E5E5E5] text-[#595959] hover:border-[#1A1A1A] hover:text-[#1A1A1A]`}>
                 Cancel
               </button>
-              <button type="button" data-testid="upload-submit" onClick={onUpload} disabled={!uploadFile || uploading} className={`${baseBtn} bg-[#E03C31] text-white border-[#E03C31] hover:bg-[#C02F25]`}>
-                {uploading ? "Uploading…" : "Upload to library"}
+              <button type="button" data-testid="upload-submit" onClick={onUpload} disabled={!uploadFiles.length || uploading} className={`${baseBtn} bg-[#E03C31] text-white border-[#E03C31] hover:bg-[#C02F25]`}>
+                {uploading ? "Uploading…" : `Upload ${uploadFiles.length || ""} to library`}
               </button>
             </div>
           </div>

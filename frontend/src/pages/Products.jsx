@@ -83,17 +83,20 @@ export default function Products() {
     } finally { setClipping(false); }
   };
 
-  const onUpload = async (file) => {
+  const onUpload = async (filesList) => {
     if (!user) { toast.error("Login to upload"); return nav("/login"); }
-    if (!file) return;
+    const files = Array.from(filesList || []);
+    if (!files.length) return;
     const fd = new FormData();
-    fd.append("file", file);
-    fd.append("title", file.name.replace(/\.[^.]+$/, ""));
+    files.forEach((f) => fd.append("files", f));
     fd.append("category", cat === "all" ? "fashion" : cat);
     if (sub !== "all") fd.append("subcategory", sub);
     try {
-      await api.post("/products/upload", fd, { headers: { "Content-Type": "multipart/form-data" } });
-      toast.success("Uploaded");
+      const { data } = await api.post("/products/upload-batch", fd, { headers: { "Content-Type": "multipart/form-data" } });
+      const created = data.created?.length || 0;
+      const failed = data.errors?.length || 0;
+      if (created) toast.success(`${created} item${created === 1 ? "" : "s"} uploaded`);
+      if (failed) toast.error(`${failed} file(s) failed`);
       setScope("mine");
       load();
     } catch {
@@ -261,7 +264,7 @@ export default function Products() {
               </DialogContent>
             </Dialog>
             <label className="cursor-pointer">
-              <input data-testid="products-upload" type="file" accept="image/*" className="hidden" onChange={(e) => onUpload(e.target.files[0])} />
+              <input data-testid="products-upload" type="file" accept="image/*" multiple className="hidden" onChange={(e) => onUpload(e.target.files)} />
               <span className="inline-flex items-center px-4 py-2.5 border border-[#1A1A1A] text-xs font-mono uppercase tracking-widest hover:bg-[#F5F5F3]">
                 <Upload className="w-3.5 h-3.5 mr-2" /> Upload
               </span>

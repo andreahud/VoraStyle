@@ -14,7 +14,7 @@ from datetime import datetime, timezone, timedelta
 from typing import List, Optional
 from io import BytesIO
 
-from fastapi import FastAPI, APIRouter, HTTPException, Request, Response, UploadFile, File, Depends, Header, Query
+from fastapi import FastAPI, APIRouter, HTTPException, Request, Response, UploadFile, File, Form, Depends, Header, Query
 from fastapi.responses import Response as FastAPIResponse
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -620,12 +620,14 @@ async def clip_image(body: ClipImageIn, user: dict = Depends(get_current_user)):
 
 @api_router.post("/products/upload")
 async def upload_product(file: UploadFile = File(...),
-                         title: str = "Uploaded Product",
-                         brand: str = "",
-                         price: str = "",
-                         category: str = "fashion",
-                         subcategory: str = "",
+                         title: str = Form("Uploaded Product"),
+                         brand: str = Form(""),
+                         price: str = Form(""),
+                         category: str = Form("fashion"),
+                         subcategory: str = Form(""),
                          user: dict = Depends(get_current_user)):
+    """Single-file product upload. Reads category/subcategory from the
+    FormData body (must use Form() so they don't fall back to query params)."""
     ext = (file.filename or "img.png").rsplit(".", 1)[-1].lower()
     path = f"{APP_NAME}/products/{user['id']}/{uuid.uuid4()}.{ext}"
     data = await file.read()
@@ -648,6 +650,56 @@ async def upload_product(file: UploadFile = File(...),
     await db.products.insert_one(doc)
     doc.pop("_id", None)
     return doc
+
+
+@api_router.post("/products/upload-batch")
+async def upload_products_batch(
+    files: List[UploadFile] = File(...),
+    category: str = Form("fashion"),
+    subcategory: str = Form(""),
+    brand: str = Form(""),
+    user: dict = Depends(get_current_user),
+):
+    """Multi-file upload — every file lands in the same category + sub-category.
+    Returns the list of created products. Files larger than 8 MB are skipped
+    with an `errors` entry so the curator sees per-file feedback."""
+    if not files:
+        raise HTTPException(status_code=400, detail="No files provided")
+    cat = normalise_category(category)
+    sub = normalise_subcategory(subcategory, cat)
+    created = []
+    errors = []
+    for f in files:
+        try:
+            data = await f.read()
+            if len(data) > 8 * 1024 * 1024:
+                errors.append({"filename": f.filename, "error": "File too large (max 8 MB)"})
+                continue
+            ext = (f.filename or "img.png").rsplit(".", 1)[-1].lower()
+            if ext not in {"png", "jpg", "jpeg", "webp", "gif"}:
+                errors.append({"filename": f.filename, "error": "Unsupported file type"})
+                continue
+            path = f"{APP_NAME}/products/{user['id']}/{uuid.uuid4()}.{ext}"
+            result = put_object(path, data, f.content_type or f"image/{ext}")
+            img_url = f"/api/files/{result['path']}"
+            doc = {
+                "id": str(uuid.uuid4()),
+                "title": (f.filename or "Untitled").rsplit(".", 1)[0][:120],
+                "image_url": img_url,
+                "source_url": "",
+                "price": "",
+                "brand": brand,
+                "category": cat,
+                "subcategory": sub,
+                "added_by": user["id"],
+                "created_at": datetime.now(timezone.utc).isoformat(),
+            }
+            await db.products.insert_one(doc)
+            doc.pop("_id", None)
+            created.append(doc)
+        except Exception as e:
+            errors.append({"filename": getattr(f, "filename", "?"), "error": str(e)})
+    return {"created": created, "errors": errors, "count": len(created)}
 
 
 @api_router.get("/files/{path:path}")
@@ -1568,6 +1620,71 @@ async def admin_delete_category(cat_id: str, _: dict = Depends(get_admin_user)):
     return {"ok": True}
 
 
+@api_router.post("/admin/categories/rebuild-thumbnails")
+async def admin_rebuild_thumbnails(_: dict = Depends(get_admin_user)):
+    """One-shot: replace empty `thumbnail_url`s with the latest matching product
+    image, or a curated editorial default. Useful after bulk-deleting products
+    or adding new sub-categories. Existing custom thumbnails are NOT overwritten."""
+    DEFAULT_THUMBS = {
+        "fashion":         "https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=800&auto=format&fit=crop",
+        "interior":        "https://images.unsplash.com/photo-1505691938895-1758d7feb511?w=800&auto=format&fit=crop",
+        "design_elements": "https://images.unsplash.com/photo-1513475382585-d06e58bcb0e0?w=800&auto=format&fit=crop",
+        "women":      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=600&auto=format&fit=crop",
+        "men":        "https://images.unsplash.com/photo-1490578474895-699cd4e2cf59?w=600&auto=format&fit=crop",
+        "kids":       "https://images.unsplash.com/photo-1519278409-1f56fdda7fe5?w=600&auto=format&fit=crop",
+        "dresses":    "https://images.unsplash.com/photo-1539008835657-9e8e9680c956?w=600&auto=format&fit=crop",
+        "outerwear":  "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=600&auto=format&fit=crop",
+        "denim":      "https://images.unsplash.com/photo-1542272604-787c3835535d?w=600&auto=format&fit=crop",
+        "pants":      "https://images.unsplash.com/photo-1473966968600-fa801b869a1a?w=600&auto=format&fit=crop",
+        "knitwear":   "https://images.unsplash.com/photo-1576566588028-4147f3842f27?w=600&auto=format&fit=crop",
+        "tops":       "https://images.unsplash.com/photo-1503342217505-b0a15ec3261c?w=600&auto=format&fit=crop",
+        "shorts":     "https://images.unsplash.com/photo-1591195853828-11db59a44f6b?w=600&auto=format&fit=crop",
+        "skirts":     "https://images.unsplash.com/photo-1577900232427-18219b9166a0?w=600&auto=format&fit=crop",
+        "shoes":      "https://images.unsplash.com/photo-1525966222134-fcfa99b8ae77?w=600&auto=format&fit=crop",
+        "bags":       "https://images.unsplash.com/photo-1591561954557-26941169b49e?w=600&auto=format&fit=crop",
+        "beachwear":  "https://images.unsplash.com/photo-1502720433255-614171a1835e?w=600&auto=format&fit=crop",
+        "intimates":  "https://images.unsplash.com/photo-1606760227091-3dd870d97f1d?w=600&auto=format&fit=crop",
+        "accessories":"https://images.unsplash.com/photo-1611591437281-460bfbe1220a?w=600&auto=format&fit=crop",
+        "jewelry":    "https://images.unsplash.com/photo-1515562141207-7a88fb7ce338?w=600&auto=format&fit=crop",
+        "beauty":     "https://images.unsplash.com/photo-1522335789203-aaa2f6ea8ee0?w=600&auto=format&fit=crop",
+        "furniture":  "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=600&auto=format&fit=crop",
+        "art":        "https://images.unsplash.com/photo-1531913764164-f85c52e6e654?w=600&auto=format&fit=crop",
+        "lighting":   "https://images.unsplash.com/photo-1524634126442-357e0eac3c14?w=600&auto=format&fit=crop",
+        "bath":       "https://images.unsplash.com/photo-1552321554-5fefe8c9ef14?w=600&auto=format&fit=crop",
+        "bedding":    "https://images.unsplash.com/photo-1540518614846-7eded433c457?w=600&auto=format&fit=crop",
+        "decor":      "https://images.unsplash.com/photo-1513519245088-0e12902e5a38?w=600&auto=format&fit=crop",
+        "dining":     "https://images.unsplash.com/photo-1592078615290-033ee584e267?w=600&auto=format&fit=crop",
+        "kitchen":    "https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?w=600&auto=format&fit=crop",
+        "outdoors":   "https://images.unsplash.com/photo-1503602642458-232111445657?w=600&auto=format&fit=crop",
+        "rugs":       "https://images.unsplash.com/photo-1600166898405-da9535204843?w=600&auto=format&fit=crop",
+        "people_print": "https://images.unsplash.com/photo-1492551557933-34265f7af79e?w=600&auto=format&fit=crop",
+        "typography":   "https://images.unsplash.com/photo-1456081101716-74e3df2b00e8?w=600&auto=format&fit=crop",
+        "shapes":       "https://images.unsplash.com/photo-1530257609354-1ea22c1a7c86?w=600&auto=format&fit=crop",
+        "frames_borders": "https://images.unsplash.com/photo-1513519245088-0e12902e5a38?w=600&auto=format&fit=crop",
+        "magazine_articles":"https://images.unsplash.com/photo-1455390582262-044cdead277a?w=600&auto=format&fit=crop",
+        "writings_pictures":"https://images.unsplash.com/photo-1455390582262-044cdead277a?w=600&auto=format&fit=crop",
+        "scenes":       "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=600&auto=format&fit=crop",
+        "paints":       "https://images.unsplash.com/photo-1513364776144-60967b0f800f?w=600&auto=format&fit=crop",
+    }
+    updated = 0
+    cats = await db.categories.find({"$or": [{"thumbnail_url": ""}, {"thumbnail_url": None}]}).to_list(500)
+    for c in cats:
+        thumb = ""
+        if c["level"] == "top":
+            sample = await db.products.find_one({"category": c["value"]}, sort=[("created_at", -1)])
+        else:
+            sample = await db.products.find_one(
+                {"category": c.get("parent"), "subcategory": c["value"]},
+                sort=[("created_at", -1)],
+            )
+        thumb = (sample or {}).get("image_url") or DEFAULT_THUMBS.get(c["value"], "")
+        if thumb:
+            await db.categories.update_one({"id": c["id"]}, {"$set": {"thumbnail_url": thumb}})
+            updated += 1
+    await _refresh_taxonomy_cache()
+    return {"ok": True, "updated": updated, "remaining": await db.categories.count_documents({"thumbnail_url": ""})}
+
+
 # ---------- Site settings (admin-editable footer / brand chrome) ----------
 DEFAULT_SETTINGS = {
     "id": "site",
@@ -1843,7 +1960,53 @@ async def seed():
     # ----- Auto-thumbnail each category from the first product image found in it.
     # Runs every boot but is cheap (one query per category) and keeps the visual
     # grid populated even after admins create new categories without uploading
-    # a thumbnail.
+    # a thumbnail. Falls back to a curated editorial Unsplash image per sub-cat
+    # when no products exist yet (so the URStyle visual grid never reads "blank").
+    DEFAULT_THUMBS = {
+        # top-level
+        "fashion":         "https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=800&auto=format&fit=crop",
+        "interior":        "https://images.unsplash.com/photo-1505691938895-1758d7feb511?w=800&auto=format&fit=crop",
+        "design_elements": "https://images.unsplash.com/photo-1513475382585-d06e58bcb0e0?w=800&auto=format&fit=crop",
+        # fashion subs
+        "women":           "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=600&auto=format&fit=crop",
+        "men":             "https://images.unsplash.com/photo-1490578474895-699cd4e2cf59?w=600&auto=format&fit=crop",
+        "kids":            "https://images.unsplash.com/photo-1519278409-1f56fdda7fe5?w=600&auto=format&fit=crop",
+        "dresses":         "https://images.unsplash.com/photo-1539008835657-9e8e9680c956?w=600&auto=format&fit=crop",
+        "outerwear":       "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=600&auto=format&fit=crop",
+        "denim":           "https://images.unsplash.com/photo-1542272604-787c3835535d?w=600&auto=format&fit=crop",
+        "pants":           "https://images.unsplash.com/photo-1473966968600-fa801b869a1a?w=600&auto=format&fit=crop",
+        "knitwear":        "https://images.unsplash.com/photo-1576566588028-4147f3842f27?w=600&auto=format&fit=crop",
+        "tops":            "https://images.unsplash.com/photo-1503342217505-b0a15ec3261c?w=600&auto=format&fit=crop",
+        "shorts":          "https://images.unsplash.com/photo-1591195853828-11db59a44f6b?w=600&auto=format&fit=crop",
+        "skirts":          "https://images.unsplash.com/photo-1577900232427-18219b9166a0?w=600&auto=format&fit=crop",
+        "shoes":           "https://images.unsplash.com/photo-1525966222134-fcfa99b8ae77?w=600&auto=format&fit=crop",
+        "bags":            "https://images.unsplash.com/photo-1591561954557-26941169b49e?w=600&auto=format&fit=crop",
+        "beachwear":       "https://images.unsplash.com/photo-1502720433255-614171a1835e?w=600&auto=format&fit=crop",
+        "intimates":       "https://images.unsplash.com/photo-1606760227091-3dd870d97f1d?w=600&auto=format&fit=crop",
+        "accessories":     "https://images.unsplash.com/photo-1611591437281-460bfbe1220a?w=600&auto=format&fit=crop",
+        "jewelry":         "https://images.unsplash.com/photo-1515562141207-7a88fb7ce338?w=600&auto=format&fit=crop",
+        "beauty":          "https://images.unsplash.com/photo-1522335789203-aaa2f6ea8ee0?w=600&auto=format&fit=crop",
+        # home subs
+        "furniture":       "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=600&auto=format&fit=crop",
+        "art":             "https://images.unsplash.com/photo-1531913764164-f85c52e6e654?w=600&auto=format&fit=crop",
+        "lighting":        "https://images.unsplash.com/photo-1524634126442-357e0eac3c14?w=600&auto=format&fit=crop",
+        "bath":            "https://images.unsplash.com/photo-1552321554-5fefe8c9ef14?w=600&auto=format&fit=crop",
+        "bedding":         "https://images.unsplash.com/photo-1540518614846-7eded433c457?w=600&auto=format&fit=crop",
+        "decor":           "https://images.unsplash.com/photo-1513519245088-0e12902e5a38?w=600&auto=format&fit=crop",
+        "dining":          "https://images.unsplash.com/photo-1592078615290-033ee584e267?w=600&auto=format&fit=crop",
+        "kitchen":         "https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?w=600&auto=format&fit=crop",
+        "outdoors":        "https://images.unsplash.com/photo-1503602642458-232111445657?w=600&auto=format&fit=crop",
+        "rugs":            "https://images.unsplash.com/photo-1600166898405-da9535204843?w=600&auto=format&fit=crop",
+        # design_elements subs
+        "people_print":    "https://images.unsplash.com/photo-1492551557933-34265f7af79e?w=600&auto=format&fit=crop",
+        "typography":      "https://images.unsplash.com/photo-1456081101716-74e3df2b00e8?w=600&auto=format&fit=crop",
+        "shapes":          "https://images.unsplash.com/photo-1530257609354-1ea22c1a7c86?w=600&auto=format&fit=crop",
+        "frames_borders":  "https://images.unsplash.com/photo-1513519245088-0e12902e5a38?w=600&auto=format&fit=crop",
+        "magazine_articles":"https://images.unsplash.com/photo-1455390582262-044cdead277a?w=600&auto=format&fit=crop",
+        "writings_pictures":"https://images.unsplash.com/photo-1455390582262-044cdead277a?w=600&auto=format&fit=crop",
+        "scenes":          "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=600&auto=format&fit=crop",
+        "paints":          "https://images.unsplash.com/photo-1513364776144-60967b0f800f?w=600&auto=format&fit=crop",
+    }
     cats_no_thumb = await db.categories.find({"thumbnail_url": ""}).to_list(200)
     for c in cats_no_thumb:
         if c["level"] == "top":
@@ -1853,9 +2016,11 @@ async def seed():
                 {"category": c["parent"], "subcategory": c["value"]},
                 sort=[("created_at", -1)],
             )
-        if sample and sample.get("image_url"):
+        # Prefer a real product photo; fall back to a curated editorial default.
+        thumb = (sample or {}).get("image_url") or DEFAULT_THUMBS.get(c["value"], "")
+        if thumb:
             await db.categories.update_one(
-                {"id": c["id"]}, {"$set": {"thumbnail_url": sample["image_url"]}}
+                {"id": c["id"]}, {"$set": {"thumbnail_url": thumb}}
             )
 
     # Refresh in-memory taxonomy cache so normalisation matches the DB

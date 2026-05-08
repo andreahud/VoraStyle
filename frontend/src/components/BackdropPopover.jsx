@@ -26,6 +26,7 @@ export default function BackdropPopover({ open, currentUrl, onClose, onApply }) 
   const [progress, setProgress] = useState(0); // 0..100 fake easing for ux
   const [elapsed, setElapsed] = useState(0);
   const [prompt, setPrompt] = useState("");
+  const [lastError, setLastError] = useState(""); // surface backend errors inline
   const tickRef = useRef(null);
 
   useEffect(() => {
@@ -57,12 +58,13 @@ export default function BackdropPopover({ open, currentUrl, onClose, onApply }) 
   const generate = async (preset, customPrompt) => {
     setBusy(true);
     setBusyKey(preset || "custom");
+    setLastError("");
     toast.loading("Generating backdrop with Nano Banana…", { id: "backdrop" });
     try {
       const { data } = await api.post(
         "/images/generate-backdrop",
         { preset: preset || "", prompt: customPrompt || "" },
-        { timeout: 90000 } // 90s — model can occasionally take 30s+
+        { timeout: 120000 } // 120s — Nano Banana cold-starts can be slow
       );
       // Preload the result before flipping state — guarantees the canvas
       // never paints a half-loaded URL and the "applied" feels instant.
@@ -72,9 +74,9 @@ export default function BackdropPopover({ open, currentUrl, onClose, onApply }) 
       await new Promise((resolve) => {
         const img = new Image();
         img.onload = resolve;
-        img.onerror = resolve; // fall through anyway after 5s timeout
+        img.onerror = resolve; // fall through anyway after 8s timeout
         img.src = fullUrl;
-        setTimeout(resolve, 5000);
+        setTimeout(resolve, 8000);
       });
       setProgress(100);
       onApply?.(data.image_url);
@@ -82,11 +84,13 @@ export default function BackdropPopover({ open, currentUrl, onClose, onApply }) 
       onClose?.();
     } catch (e) {
       const msg = formatApiError(e) || "Backdrop generation failed";
-      // Friendly hint on timeouts / 502s
-      const friendly = /timeout|502|generation failed|aborted/i.test(msg)
-        ? "Nano Banana is busy — please try a different preset or retry in a moment."
-        : msg;
-      toast.error(friendly, { id: "backdrop", duration: 6000 });
+      const friendly = /timeout|aborted/i.test(msg)
+        ? "Nano Banana timed out — try again or pick a different preset."
+        : /502|generation failed/i.test(msg)
+          ? "Nano Banana is busy. Try this preset again, or pick another."
+          : msg;
+      setLastError(friendly);
+      toast.error(friendly, { id: "backdrop", duration: 5000 });
     } finally {
       setBusy(false);
       setBusyKey("");
@@ -183,6 +187,12 @@ export default function BackdropPopover({ open, currentUrl, onClose, onApply }) 
               >
                 Clear
               </button>
+            </div>
+          )}
+
+          {lastError && (
+            <div data-testid="backdrop-error" className="mt-3 px-2 py-2 border border-[#E03C31] bg-[#FFF5F4] font-mono text-[10px] uppercase tracking-[0.18em] text-[#E03C31] leading-relaxed">
+              ⚠ {lastError}
             </div>
           )}
 

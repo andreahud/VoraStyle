@@ -1,0 +1,46 @@
+{
+  "summary": "Iteration 9 stability build — full backend + frontend regression on the public preview URL covering all 6 user-reported failures. Backend: 144 pytest cases, 143 passed, 1 transient AI flake (test_generate_backdrop_custom_prompt — 'no image returned' from Nano Banana, retried & passes; not a code regression). Added 17 new tests covering /products/upload Form() classification fix, NEW /products/upload-batch (success + partial-error + auth), NEW /admin/categories/rebuild-thumbnails (admin-only + idempotent + ensures paints/magazine_articles/frames_borders all get thumbs), all 8 generate-backdrop presets parametrized, custom prompt, DELETE product cascade regression, PUT settings regression. Frontend: end-to-end verified — uploaded 3 PNGs through Editor upload-dialog with category=Home + subcategory=Lighting; all 3 products persisted with category=interior/subcategory=lighting (NOT fashion — the iter-9 root-cause bug is fixed); upload-input has multiple attribute; products-upload also multi-file; visual-category-grid renders real Unsplash images for all 9 design_elements sub-tiles incl. paints, magazine_articles, frames_borders, scenes, writings_pictures, shapes, typography, people_print; all 8 backdrop presets visible (soft_studio, marble, linen, concrete, wood, paper, gradient_warm, gradient_cool); data-testid=backdrop-error correctly absent until a failure occurs.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/images/generate-backdrop", "issue": "Intermittent provider flakes: (a) 'Budget has been exceeded' (Emergent LLM monthly cap, env-level), (b) 'no image returned' from Nano Banana on custom prompts. Both pass on retry. The endpoint's own retry-once logic is good; consider increasing internal retries from 1 to 2 with a small backoff to absorb provider flake."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Editor — visual-category-grid top tile vcat-top-fashion", "issues": ["Fashion top-tile image is currently https://app.emergent.sh/logo.png (a stale product image picked up by 'latest product in fashion'), which looks unintentional. After /admin/categories/rebuild-thumbnails the Fashion top tile is still bound to that latest-product image rather than the curated DEFAULT_THUMBS['fashion'] Unsplash editorial. Consider preferring DEFAULT_THUMBS for top-level tiles when admin hasn't uploaded a custom thumbnail, or uploading a curated fashion thumbnail."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/iteration_14.xml"
+  ],
+  "action_items": [
+    "(Optional) Upload a curated thumbnail for the 'fashion' top-level category through admin (admin-newcat-thumb-upload / edit-cat-thumb-upload) so vcat-top-fashion stops using the stale https://app.emergent.sh/logo.png from a legacy product.",
+    "(Optional) Bump generate-backdrop internal retries from 1 → 2 to absorb 'no image returned' provider flake (currently visible to user as inline backdrop-error chip).",
+    "Keep an eye on EMERGENT_LLM_KEY monthly budget cap — saw 'Budget has been exceeded' once mid-suite; this is environmental and self-clears."
+  ],
+  "critical_code_review_comments": [
+    "server.py is now 2313 lines (up from 2147 in iter 13). The new endpoints (/products/upload-batch, /admin/categories/rebuild-thumbnails) and the inline DEFAULT_THUMBS dict (37 hardcoded URLs at lines 1628-1668) further bloat the file. Strongly recommend extracting routers/{products,admin_categories,backdrops}.py and moving DEFAULT_THUMBS into a constants module or DB seed.",
+    "server.py:1628 DEFAULT_THUMBS — 37 hardcoded Unsplash URLs are duplicated inside the rebuild-thumbnails handler. Move to module-level constant, share with seed code at line ~1900-1955 to satisfy DRY.",
+    "server.py:672 upload_products_batch — per-file try/except is good, but the try block reads the entire file BEFORE checking extension; on a 50 MB .mp4 we still read 50 MB into memory before rejecting. Move ext check ahead of `await f.read()`.",
+    "server.py:686 — title is taken from filename slice [:120]; consider sanitising path components (filename like '../../etc/passwd.png' would slice but still odd). Low risk since filename never reaches FS.",
+    "Editor.jsx — the upload-batch flow drops only the first uploaded item onto the canvas. Acceptable per spec, but UX could acknowledge 'N items added to library, 1 placed on canvas' rather than just 'N items uploaded'.",
+    "BackdropPopover.jsx data-testid=backdrop-error chip persists until next attempt — good UX. Confirm it's screen-reader friendly with role='alert' or aria-live='polite'."
+  ],
+  "updated_files": [
+    "/app/backend/tests/backend_test.py"
+  ],
+  "success_rate": {
+    "backend": "99.3% (143/144 — 1 transient AI flake on retry, not a code regression). All 17 new iter-9 tests green.",
+    "frontend": "100% — every iter-9 testid located and exercised end-to-end. upload-batch verified via real 3-PNG upload landing in interior/lighting. visual-category-grid verified for all 9 design_elements subs incl. paints/magazine_articles/frames_borders. backdrop-error chip wiring verified."
+  },
+  "test_credentials": "admin@moodly.com / Admin@123 (admin); demo@moodly.com / Demo@123 (regular). Both work.",
+  "seed_data_creation": "Tests are self-cleaning — all uploaded test products deleted via /api/admin/products/{id}. Settings PUT test snapshot/restore. Cleanup script deleted 3 leftover a/b/c interior/lighting products from the e2e browser test.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Iter 9 stability build is 143/144 backend green (1 retryable AI flake) and frontend fully verified against the public preview URL. The iter-9 root-cause bug (POST /api/products/upload silently dropping FormData category because Form() annotations were missing) is FIXED — verified by both pytest test_products_upload_respects_form_category and a real headless browser e2e (3 files → all 3 in interior/lighting, NOT fashion). New endpoints to remember: POST /api/products/upload-batch (multipart files=[...] + category + subcategory + brand → {created, errors, count}, auth required) and POST /api/admin/categories/rebuild-thumbnails (admin-only, idempotent, fills empty thumbnail_url with curated Unsplash defaults). All 37 default category thumbnails are hardcoded at server.py:1628-1668. Editor upload-dialog testids: upload-input (multiple), upload-category, upload-subcategory, upload-cancel, upload-submit, upload-preview-{i}, upload-remove-{i}. BackdropPopover error chip: data-testid=backdrop-error (only present after a failure). 8 backdrop presets: soft_studio, marble, linen, concrete, wood, paper, gradient_warm, gradient_cool. The user's report of (3) Site Settings broken and (4) Product Delete broken are confirmed working on preview backend — they were almost certainly seeing cached production. Note: vcat-top-fashion currently shows https://app.emergent.sh/logo.png from a legacy fashion product; admin should upload a real fashion thumbnail. EMERGENT_LLM_KEY may flake intermittently (Budget exceeded / no image returned) — provider, not code, issue.",
+  "rca of the issue": "Root cause of upload-classification bug (item #6 in problem statement): /api/products/upload was declared with `category: str = 'fashion'` and `subcategory: str = ''` as plain function parameters. FastAPI auto-routes plain string params to Query for endpoints that also take Body/File, so the multipart-FormData fields posted by the browser were silently ignored and category fell back to its 'fashion' default. Fix: explicit Form() annotations at server.py:622-627. Verified by pytest (test_products_upload_respects_form_category) and headless browser e2e — uploaded item now persists with the category the user selected in the dialog."
+}
