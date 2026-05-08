@@ -209,7 +209,7 @@ export default function Contact() {
           <div>
             <div className="font-heading text-2xl">Want to support?</div>
             <p className="font-body text-sm text-[#595959] mt-2 leading-relaxed">
-              VoraStyle is free forever. The tip jar keeps the lights on.
+              VoraStyle stays open to everyone. The tip jar keeps the lights on.
             </p>
             <Link to="/support" className="mt-3 font-mono text-[10px] uppercase tracking-[0.2em] underline underline-offset-4 text-[#E03C31] inline-block">Tip the collective →</Link>
           </div>

@@ -1,7 +1,29 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { Coffee, Plus, LogOut } from "lucide-react";
-import SocialIcons from "@/components/SocialIcons";
+
+/* Social icons hard-coded as inline SVGs at the top of this file so they
+ * are baked into the same JS chunk as the Navbar itself — guaranteeing they
+ * render in production builds even if a shared SocialIcons component fails
+ * to bundle. Do NOT extract into a separate file again. */
+const FB_URL  = process.env.REACT_APP_FACEBOOK_URL  || "https://www.facebook.com/VoraStyle512/";
+const IG_URL  = process.env.REACT_APP_INSTAGRAM_URL || "https://www.instagram.com/vorastyle512";
+const PIN_URL = process.env.REACT_APP_PINTEREST_URL || "https://www.pinterest.com/vorastyle";
+
+function NavSocial({ href, label, testid, children }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`VoraStyle on ${label}`}
+      data-testid={`nav-social-${testid}`}
+      className="w-7 h-7 inline-flex items-center justify-center text-[#595959] hover:text-[#E03C31] hover:bg-[#F5F5F3] transition-colors"
+    >
+      {children}
+    </a>
+  );
+}
 
 export default function Navbar() {
   const { user, logout } = useAuth();
@@ -48,7 +70,28 @@ export default function Navbar() {
 
         {/* Right: social icons + actions */}
         <div className="flex items-center justify-end gap-3">
-          <SocialIcons size="sm" variant="ghost" className="hidden sm:flex mr-1" testidPrefix="nav-" />
+          <div className="hidden sm:flex items-center gap-1 mr-1" data-testid="nav-social-icons">
+            <NavSocial href={FB_URL}  label="Facebook"  testid="facebook">
+              <svg viewBox="0 0 24 24" fill="currentColor" className="w-[13px] h-[13px]" aria-hidden="true">
+                <path d="M13.5 22v-8h2.7l.4-3.2H13.5V8.7c0-.9.3-1.6 1.6-1.6h1.7V4.2c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.5-4 4.1v2.5H7.7V14h2.7v8h3.1z" />
+              </svg>
+            </NavSocial>
+            <NavSocial href={IG_URL}  label="Instagram" testid="instagram">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="w-[13px] h-[13px]" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="5" />
+                <circle cx="12" cy="12" r="4" />
+                <circle cx="17.3" cy="6.7" r="0.9" fill="currentColor" stroke="none" />
+              </svg>
+            </NavSocial>
+            <NavSocial href={PIN_URL} label="Pinterest" testid="pinterest">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="w-[13px] h-[13px]" aria-hidden="true">
+                <circle cx="12" cy="12" r="9.5" />
+                <path d="M9.4 21l3-12" />
+                <path d="M9.5 14.5c.5 1.4 1.7 2 3 2 2.6 0 4.7-2.3 4.7-5.4 0-3-2.4-5.5-5.8-5.5C7.5 5.6 5 8.3 5 11.5c0 1.7.7 3 2 3.5" />
+              </svg>
+            </NavSocial>
+          </div>
+
           <Link
             to="/support"
             data-testid="nav-tip"

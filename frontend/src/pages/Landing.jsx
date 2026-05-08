@@ -149,7 +149,7 @@ export default function Landing() {
         <div className="max-w-[1400px] mx-auto px-6 pt-10 pb-12 grid grid-cols-12 gap-10 items-center">
           <div className="col-span-12 lg:col-span-5">
             <div className="font-mono text-[11px] uppercase tracking-[0.3em] text-[#E03C31] mb-4 inline-flex items-center gap-2">
-              <Sparkles className="w-3 h-3" /> Creative Curation Collective · free forever
+              <Sparkles className="w-3 h-3" /> Creative Curation Collective
             </div>
             {/* Brand wordmark — front-and-center above the slogan */}
             <div className="flex items-baseline gap-2 mb-4" data-testid="hero-brand">
