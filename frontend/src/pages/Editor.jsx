@@ -338,57 +338,74 @@ export default function Editor() {
           )}
         </div>
 
-        {/* Right: Items panel */}
-        <aside className="w-80 lg:w-96 border-l border-[#EFEFEF] bg-white flex flex-col">
+        {/* Right: Items panel — TABBED layout (Fashion · Home · Design Elements) */}
+        <aside className="w-80 lg:w-[420px] border-l border-[#EFEFEF] bg-white flex flex-col">
+          {/* Top tabs */}
+          <div className="flex border-b border-[#EFEFEF] bg-white" data-testid="lib-tabs">
+            <button
+              type="button"
+              data-testid="lib-tab-all"
+              onClick={() => { setCat("all"); setSub("all"); }}
+              className={`flex-1 py-3 font-mono text-[10px] uppercase tracking-[0.22em] cursor-pointer transition-colors ${cat === "all" ? "bg-[#1A1A1A] text-white" : "text-[#595959] hover:text-[#1A1A1A]"}`}
+            >
+              All
+            </button>
+            {CATEGORIES.map((c) => (
+              <button
+                key={c.value}
+                type="button"
+                data-testid={`lib-tab-${c.value}`}
+                onClick={() => { setCat(c.value); setSub("all"); }}
+                className={`flex-1 py-3 font-mono text-[10px] uppercase tracking-[0.22em] cursor-pointer transition-colors border-l border-[#EFEFEF] ${cat === c.value ? "bg-[#1A1A1A] text-white" : "text-[#595959] hover:text-[#1A1A1A]"}`}
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
+
           <div className="p-4 border-b border-[#EFEFEF] space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="font-heading text-xl">Items</div>
-              <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">{products.length} loaded</div>
-            </div>
+            {/* Search */}
             <div className="relative">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#595959]" />
               <Input
                 data-testid="library-search"
-                placeholder="Search fashion + interior"
+                placeholder={cat === "all" ? "Search the whole library" : `Search ${CATEGORIES.find(c=>c.value===cat)?.label || cat}`}
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 className="rounded-none border-[#E5E5E5] focus-visible:ring-0 focus-visible:border-[#1A1A1A] pl-9 h-10"
               />
             </div>
-            <div className="flex gap-1 flex-wrap">
-              <button
-                data-testid="lib-cat-all"
-                onClick={() => setCat("all")}
-                className={`px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] border ${cat === "all" ? "bg-[#1A1A1A] text-white border-[#1A1A1A]" : "bg-white border-[#E5E5E5] hover:border-[#1A1A1A]"}`}
-              >
-                All
-              </button>
-              {CATEGORIES.map((c) => (
-                <button
-                  key={c.value}
-                  data-testid={`lib-cat-${c.value}`}
-                  onClick={() => setCat(c.value)}
-                  className={`px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] border ${cat === c.value ? "bg-[#1A1A1A] text-white border-[#1A1A1A]" : "bg-white border-[#E5E5E5] hover:border-[#1A1A1A]"}`}
-                >
-                  {c.label}
-                </button>
-              ))}
-            </div>
+
+            {/* Sub-category chip row — horizontal scroll, no overflow on long lists */}
             {subOptions.length > 0 && (
-              <select
-                data-testid="lib-subcat"
-                value={sub}
-                onChange={(e) => setSub(e.target.value)}
-                className="border border-[#E5E5E5] bg-white px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] hover:border-[#1A1A1A] focus:outline-none focus:border-[#1A1A1A]"
-              >
-                <option value="all">All sub-categories</option>
-                {subOptions.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-              </select>
+              <div className="flex gap-1.5 overflow-x-auto -mx-1 px-1 pb-1 scrollbar-thin" data-testid="lib-subcat-row">
+                <button
+                  type="button"
+                  data-testid="lib-subcat-all"
+                  onClick={() => setSub("all")}
+                  className={`shrink-0 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] border cursor-pointer transition-colors ${sub === "all" ? "bg-[#1A1A1A] text-white border-[#1A1A1A]" : "bg-white border-[#E5E5E5] text-[#595959] hover:border-[#1A1A1A] hover:text-[#1A1A1A]"}`}
+                >
+                  All
+                </button>
+                {subOptions.map((s) => (
+                  <button
+                    key={s.value}
+                    type="button"
+                    data-testid={`lib-subcat-${s.value}`}
+                    onClick={() => setSub(s.value)}
+                    className={`shrink-0 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] border cursor-pointer transition-colors ${sub === s.value ? "bg-[#E03C31] text-white border-[#E03C31]" : "bg-white border-[#E5E5E5] text-[#595959] hover:border-[#E03C31] hover:text-[#E03C31]"}`}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
             )}
+
+            {/* Action row */}
             <div className="flex gap-2">
               <Dialog>
                 <DialogTrigger asChild>
-                  <button data-testid="open-clip" className={`${baseBtn} flex-1 border-[#1A1A1A] hover:bg-[#1A1A1A] hover:text-white`}>
+                  <button type="button" data-testid="open-clip" className={`${baseBtn} flex-1 border-[#1A1A1A] cursor-pointer hover:bg-[#1A1A1A] hover:text-white`}>
                     <Link2 className="w-3 h-3" /> Clip URL
                   </button>
                 </DialogTrigger>
@@ -403,7 +420,7 @@ export default function Editor() {
                         data-testid="clip-url-category"
                         value={clipCat}
                         onChange={(e) => { setClipCat(e.target.value); setClipSub(""); }}
-                        className="border border-[#E5E5E5] bg-white px-2 py-2 font-mono text-[10px] uppercase tracking-[0.18em]"
+                        className="border border-[#E5E5E5] bg-white px-2 py-2 font-mono text-[10px] uppercase tracking-[0.18em] cursor-pointer"
                       >
                         {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
                       </select>
@@ -411,7 +428,7 @@ export default function Editor() {
                         data-testid="clip-url-subcategory"
                         value={clipSub}
                         onChange={(e) => setClipSub(e.target.value)}
-                        className="border border-[#E5E5E5] bg-white px-2 py-2 font-mono text-[10px] uppercase tracking-[0.18em]"
+                        className="border border-[#E5E5E5] bg-white px-2 py-2 font-mono text-[10px] uppercase tracking-[0.18em] cursor-pointer"
                       >
                         <option value="">— Sub-category —</option>
                         {getSubcats(clipCat).map(s => <option key={s.value} value={s.value}>{s.label}</option>)}

@@ -204,12 +204,44 @@ def set_auth_cookies(response: Response, access_token: str):
 
 # ---------- Category taxonomy (canonical, mirrors /app/frontend/src/lib/categories.js) ----------
 CATEGORY_TAXONOMY = {
-    "fashion":         {"dresses", "tops", "bottoms", "shoes", "accessories", "outerwear"},
-    "interior":        {"furniture", "lighting", "decor", "rugs", "textiles"},
-    "design_elements": {"scenes", "backgrounds", "paints"},
+    "fashion": {
+        "women", "men", "kids", "dresses", "outerwear", "denim", "pants", "knitwear",
+        "tops", "shorts", "skirts", "shoes", "bags", "beachwear", "intimates",
+        "accessories", "jewelry", "beauty",
+    },
+    "interior": {
+        "furniture", "art", "lighting", "bath", "bedding", "decor",
+        "dining", "kitchen", "outdoors", "rugs",
+    },
+    "design_elements": {
+        "people_print", "typography", "shapes", "frames_borders",
+        "magazine_articles", "writings_pictures", "scenes", "paints",
+    },
 }
 VALID_CATEGORIES = set(CATEGORY_TAXONOMY.keys())
 VALID_SUBCATEGORIES = {s for sub in CATEGORY_TAXONOMY.values() for s in sub}
+
+# Subcategory labels — kept in one place so /api/categories stays in sync.
+SUBCATEGORY_LABELS = {
+    # fashion
+    "women": "Women", "men": "Men", "kids": "Kids", "dresses": "Dresses",
+    "outerwear": "Outerwear", "denim": "Denim", "pants": "Pants",
+    "knitwear": "Knitwear", "tops": "Tops", "shorts": "Shorts",
+    "skirts": "Skirts", "shoes": "Shoes", "bags": "Bags",
+    "beachwear": "Beachwear", "intimates": "Intimates",
+    "accessories": "Accessories", "jewelry": "Jewelry", "beauty": "Beauty",
+    # interior
+    "furniture": "Furniture", "art": "Art", "lighting": "Lighting",
+    "bath": "Bath", "bedding": "Bedding", "decor": "Decor",
+    "dining": "Dining", "kitchen": "Kitchen", "outdoors": "Outdoors",
+    "rugs": "Rugs",
+    # design elements
+    "people_print": "People & Print", "typography": "Text & Typography",
+    "shapes": "Shapes", "frames_borders": "Frames & Borders",
+    "magazine_articles": "Magazine Articles",
+    "writings_pictures": "Writings & Pictures",
+    "scenes": "Scenes (empty rooms)", "paints": "Paint chips & colors",
+}
 
 
 def normalise_category(cat: Optional[str], default: str = "fashion") -> str:
@@ -1019,30 +1051,28 @@ async def get_taxonomy():
     return {
         "categories": [
             {"value": "fashion",         "label": "Fashion"},
-            {"value": "interior",        "label": "Interior"},
+            {"value": "interior",        "label": "Home"},
             {"value": "design_elements", "label": "Design Elements"},
         ],
         "subcategories": {
-            "fashion": [
-                {"value": "dresses",     "label": "Dresses"},
-                {"value": "tops",        "label": "Tops"},
-                {"value": "bottoms",     "label": "Bottoms"},
-                {"value": "shoes",       "label": "Shoes"},
-                {"value": "accessories", "label": "Accessories"},
-                {"value": "outerwear",   "label": "Outerwear"},
-            ],
-            "interior": [
-                {"value": "furniture", "label": "Furniture"},
-                {"value": "lighting",  "label": "Lighting"},
-                {"value": "decor",     "label": "Decor"},
-                {"value": "rugs",      "label": "Rugs"},
-                {"value": "textiles",  "label": "Textiles"},
-            ],
-            "design_elements": [
-                {"value": "scenes",      "label": "Scenes (empty rooms)"},
-                {"value": "backgrounds", "label": "Backgrounds"},
-                {"value": "paints",      "label": "Paint chips & colors"},
-            ],
+            cat: [{"value": s, "label": SUBCATEGORY_LABELS.get(s, s.title())}
+                  for s in [
+                      # preserve a stable display order per category
+                      *([
+                          "women", "men", "kids", "dresses", "outerwear", "denim",
+                          "pants", "knitwear", "tops", "shorts", "skirts", "shoes",
+                          "bags", "beachwear", "intimates", "accessories", "jewelry", "beauty",
+                      ] if cat == "fashion" else []),
+                      *([
+                          "furniture", "art", "lighting", "bath", "bedding",
+                          "decor", "dining", "kitchen", "outdoors", "rugs",
+                      ] if cat == "interior" else []),
+                      *([
+                          "people_print", "typography", "shapes", "frames_borders",
+                          "magazine_articles", "writings_pictures", "scenes", "paints",
+                      ] if cat == "design_elements" else []),
+                  ]]
+            for cat in ("fashion", "interior", "design_elements")
         },
     }
 
@@ -1283,6 +1313,27 @@ async def seed():
             {"via": "dummyjson", "subcategory_normalised": {"$exists": False}},
             {"$set": {"subcategory_normalised": True}},
         )
+
+    # ----- Re-normalise after taxonomy v2 (Phase 2 expansion).
+    # Legacy values that no longer exist in the taxonomy must be remapped
+    # so old products still appear under a real filter.
+    LEGACY_REMAP = {
+        "fashion": {
+            "bottoms": "pants",         # consolidated into pants
+        },
+        "interior": {
+            "textiles": "decor",        # absorbed into decor
+        },
+        "design_elements": {
+            "backgrounds": "scenes",    # merged
+        },
+    }
+    for cat, mapping in LEGACY_REMAP.items():
+        for old, new in mapping.items():
+            await db.products.update_many(
+                {"category": cat, "subcategory": old},
+                {"$set": {"subcategory": new, "subcategory_remapped_v2": True}},
+            )
 
     # Curator account for masterpiece featured sets
     curator_email = "studio@vorastyle.com"

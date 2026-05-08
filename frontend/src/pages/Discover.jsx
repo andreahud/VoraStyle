@@ -44,7 +44,7 @@ export default function Discover() {
                 onClick={() => setCat(c)}
                 className={`px-4 py-2 font-mono text-[10px] uppercase tracking-widest border ${cat === c ? "bg-[#1A1A1A] text-white border-[#1A1A1A]" : "bg-white text-[#1A1A1A] border-[#E5E5E5] hover:border-[#1A1A1A]"}`}
               >
-                {c === "design_elements" ? "elements" : c}
+                {c === "design_elements" ? "elements" : c === "interior" ? "home" : c}
               </button>
             ))}
           </div>

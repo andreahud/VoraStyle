@@ -203,7 +203,7 @@ export default function Landing() {
                   onClick={() => setCat(c)}
                   className={`px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.2em] border ${cat === c ? "bg-[#1A1A1A] text-white border-[#1A1A1A]" : "bg-white text-[#1A1A1A] border-[#E5E5E5] hover:border-[#1A1A1A]"}`}
                 >
-                  {c === "design_elements" ? "elements" : c}
+                  {c === "design_elements" ? "elements" : c === "interior" ? "home" : c}
                 </button>
               ))}
             </div>

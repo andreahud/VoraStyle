@@ -1,0 +1,36 @@
+{
+  "summary": "Iteration-8 backend testing for VoraStyle Phase-2 expanded taxonomy (18 fashion + 10 interior + 8 design_elements). Updated the obsolete iteration-6 taxonomy-shape test to assert the new lists/counts and the new top-level 'Home' label for 'interior'. Added 14 new tests: 1 label-coverage test, 7 parametrised filter tests for new subs (women/jewelry/denim/art/outdoors/typography/people_print), 4 legacy-remap tests (bottoms->pants count=0, pants endpoint ok, textiles/backgrounds remapped), 2 clip-image persistence tests for new subs (typography, jewelry), and 1 PATCH-to-jewelry test. All 64/64 tests pass against the public preview URL — including all 49 prior regressions (bulk-delete users, mine=true auth, admin product CRUD, etc.).",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/iteration_8.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "/api/categories endpoint duplicates the subcategory-order definitions that already live in CATEGORY_TAXONOMY (server.py 1058-1074). The dict-comprehension uses spread-ifs to re-list each cat's order — it works but is repetitive and easy to drift if a sub is added in only one place. Consider a single ORDERED_TAXONOMY = {'fashion': [..18..], 'interior': [..10..], 'design_elements': [..8..]} list-of-lists at module top, and derive both CATEGORY_TAXONOMY (sets) and the /api/categories response from it. This will also make the future 'admin manages categories' UI trivially backend-bound.",
+    "LEGACY_REMAP runs every boot for every product matching {category, subcategory:old}. After the first run it's a no-op but still issues 3 update_many calls each cold start. Cheap but easy to gate on the sentinel field 'subcategory_remapped_v2' (already set on touched docs) — query first, remap only if any unremapped legacy doc exists.",
+    "SLUG_TO_SUBCAT (server.py 1290-1304) maps 'womens-jewellery' -> 'accessories' but Phase 2 added 'jewelry' as a real fashion subcategory. Old dummyjson jewellery items will live under 'accessories' forever. If this is not the desired UX, add a one-shot migration: db.products.updateMany({via:'dummyjson', subcategory:'accessories', slug or title contains 'jewell'}, {$set:{subcategory:'jewelry'}}). Same potential issue for shoes/bags vs new 'bags' sub — currently womens-bags goes to 'accessories' even though 'bags' exists.",
+    "CATEGORY_TAXONOMY values are sets (good for membership), but /api/categories must hand-curate the display order. If a future iteration lets admins manage categories at runtime (mentioned in the upcoming task), the order needs to live in MongoDB anyway — recommend driving it from a 'taxonomy' collection now to avoid a second migration later.",
+    "server.py is now ~1494 lines; the upcoming 'Manage Categories' admin endpoints will push it past 1600. Splitting into routers/{categories,admin,products}.py is overdue — flagged in iterations 5/6/7 as well."
+  ],
+  "updated_files": [
+    "/app/backend/tests/backend_test.py"
+  ],
+  "success_rate": {
+    "backend": "100% (64/64)",
+    "frontend": "not tested (backend-only request)"
+  },
+  "test_credentials": "admin@moodly.com / Admin@123 (admin); demo@moodly.com / Demo@123 (regular)",
+  "seed_data_creation": "3 new test products via clip-image with new v2 subs: TEST_ClipTypography (design_elements/typography), TEST_ClipJewelry (fashion/jewelry), TEST_AdminPatchToJewelry (fashion -> patched to jewelry). Plus the inherited 7 TEST_AdminFilter*/TEST_AdminPatch*/TEST_AdminDeleteMe products from iteration-7 (DELETE test still cleans up its own; others persist with TEST_ prefix). No admin-product bulk-delete endpoint, so admin-test products continue to accumulate run over run.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "All 64 backend tests in /app/backend/tests/backend_test.py pass. Phase-2 taxonomy is fully verified: GET /api/categories returns Fashion/Home/Design Elements with 18/10/8 subs; products?category=&subcategory= works for every new sub; legacy remap (bottoms->pants, textiles->decor, backgrounds->scenes) ran on boot and the legacy slugs return zero results; clip-image and admin PATCH both accept the new subs (jewelry, typography). The user's NEXT task in this thread is to build an Admin 'Manage Categories' tab + visual category grid UI — but that is a development task, not part of this testing iteration. When E1 ships those endpoints, expect new routes like POST/PATCH/DELETE /api/admin/categories and a thumbnail-image field per cat — add tests for: admin-only auth, slug uniqueness, cascade behaviour on category delete (products with the deleted sub should be filtered/coerced to ''), and that GET /api/categories now returns whatever is in the categories collection (not the hard-coded list). The hard-coded CATEGORY_TAXONOMY at server.py:206 is the obvious migration source. Frontend not tested in this iteration."
+}

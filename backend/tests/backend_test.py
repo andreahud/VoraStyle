@@ -458,29 +458,116 @@ def test_bulk_delete_filters_self_and_cascades(admin_s):
 # Iteration 6 — Subcategory taxonomy + clip-with-category
 # =====================================================================
 
-# ---- GET /api/categories (public) ----
-def test_categories_taxonomy_shape():
+# ---- GET /api/categories (public) — Phase 2 expanded taxonomy ----
+EXPECTED_FASHION_SUBS = {
+    "women", "men", "kids", "dresses", "outerwear", "denim", "pants", "knitwear",
+    "tops", "shorts", "skirts", "shoes", "bags", "beachwear", "intimates",
+    "accessories", "jewelry", "beauty",
+}
+EXPECTED_INTERIOR_SUBS = {
+    "furniture", "art", "lighting", "bath", "bedding", "decor",
+    "dining", "kitchen", "outdoors", "rugs",
+}
+EXPECTED_DE_SUBS = {
+    "people_print", "typography", "shapes", "frames_borders",
+    "magazine_articles", "writings_pictures", "scenes", "paints",
+}
+
+
+def test_categories_taxonomy_shape_v2():
     r = requests.get(f"{API}/categories", timeout=20)
     assert r.status_code == 200, r.text
     data = r.json()
     assert "categories" in data and "subcategories" in data
 
-    cat_values = [c["value"] for c in data["categories"]]
+    cats = data["categories"]
+    cat_values = [c["value"] for c in cats]
     assert cat_values == ["fashion", "interior", "design_elements"], \
         f"Expected exact 3 top-level categories in order, got {cat_values}"
 
+    # 'interior' must display as 'Home' (DB value unchanged for back-compat).
+    cat_label_map = {c["value"]: c["label"] for c in cats}
+    assert cat_label_map["interior"] == "Home", \
+        f"Top-level label for 'interior' must be 'Home', got {cat_label_map['interior']!r}"
+    assert cat_label_map["fashion"] == "Fashion"
+    assert cat_label_map["design_elements"] == "Design Elements"
+
     subs = data["subcategories"]
     fashion_subs = {s["value"] for s in subs.get("fashion", [])}
-    assert fashion_subs == {"dresses", "tops", "bottoms", "shoes", "accessories", "outerwear"}, \
-        f"Fashion subs mismatch: {fashion_subs}"
+    assert fashion_subs == EXPECTED_FASHION_SUBS, \
+        f"Fashion subs mismatch: missing={EXPECTED_FASHION_SUBS - fashion_subs}, extra={fashion_subs - EXPECTED_FASHION_SUBS}"
+    assert len(subs["fashion"]) == 18, f"Expected exactly 18 fashion subs, got {len(subs['fashion'])}"
 
     interior_subs = {s["value"] for s in subs.get("interior", [])}
-    assert interior_subs == {"furniture", "lighting", "decor", "rugs", "textiles"}, \
-        f"Interior subs mismatch: {interior_subs}"
+    assert interior_subs == EXPECTED_INTERIOR_SUBS, \
+        f"Interior subs mismatch: missing={EXPECTED_INTERIOR_SUBS - interior_subs}, extra={interior_subs - EXPECTED_INTERIOR_SUBS}"
+    assert len(subs["interior"]) == 10, f"Expected exactly 10 interior subs, got {len(subs['interior'])}"
 
     de_subs = {s["value"] for s in subs.get("design_elements", [])}
-    assert de_subs == {"scenes", "backgrounds", "paints"}, \
-        f"Design Elements subs mismatch: {de_subs}"
+    assert de_subs == EXPECTED_DE_SUBS, \
+        f"Design Elements subs mismatch: missing={EXPECTED_DE_SUBS - de_subs}, extra={de_subs - EXPECTED_DE_SUBS}"
+    assert len(subs["design_elements"]) == 8, f"Expected exactly 8 design_elements subs, got {len(subs['design_elements'])}"
+
+
+def test_categories_new_subs_have_labels():
+    """New v2 subs must have non-empty user-facing labels."""
+    r = requests.get(f"{API}/categories", timeout=20)
+    assert r.status_code == 200
+    data = r.json()
+    flat = {s["value"]: s["label"]
+            for cat_list in data["subcategories"].values() for s in cat_list}
+    for v in ("jewelry", "beauty", "art", "typography", "people_print",
+              "frames_borders", "outdoors", "denim"):
+        assert v in flat, f"Missing new subcategory: {v}"
+        assert flat[v] and flat[v].strip(), f"Empty label for subcategory {v}"
+
+
+# ---- New filter endpoints (Phase 2 subs must return 200, never 500) ----
+@pytest.mark.parametrize("category,subcategory", [
+    ("fashion", "women"),
+    ("fashion", "jewelry"),
+    ("fashion", "denim"),
+    ("interior", "art"),
+    ("interior", "outdoors"),
+    ("design_elements", "typography"),
+    ("design_elements", "people_print"),
+])
+def test_products_filter_new_subcategories_return_200(s, category, subcategory):
+    r = s.get(f"{API}/products?category={category}&subcategory={subcategory}&limit=200",
+              timeout=30)
+    assert r.status_code == 200, r.text
+    items = r.json()
+    assert isinstance(items, list)
+    for p in items:
+        assert p["category"] == category
+        assert p.get("subcategory") == subcategory
+
+
+# ---- Legacy remap on boot: bottoms->pants, textiles->decor, backgrounds->scenes ----
+def test_legacy_remap_bottoms_is_zero(s):
+    r = s.get(f"{API}/products?subcategory=bottoms&limit=500", timeout=20)
+    assert r.status_code == 200
+    items = r.json()
+    assert items == [], \
+        f"Legacy 'bottoms' subcategory must have been remapped to 'pants', " \
+        f"got {len(items)} items still under bottoms"
+
+
+def test_legacy_remap_pants_endpoint_ok(s):
+    r = s.get(f"{API}/products?category=fashion&subcategory=pants&limit=500", timeout=20)
+    assert r.status_code == 200
+    items = r.json()
+    for p in items:
+        assert p["category"] == "fashion"
+        assert p.get("subcategory") == "pants"
+
+
+@pytest.mark.parametrize("subcategory", ["textiles", "backgrounds"])
+def test_legacy_remap_other_legacy_subs_zero(s, subcategory):
+    r = s.get(f"{API}/products?subcategory={subcategory}&limit=500", timeout=20)
+    assert r.status_code == 200
+    assert r.json() == [], \
+        f"Legacy subcategory {subcategory!r} must have been remapped on boot"
 
 
 # ---- GET /api/products?category=&subcategory= filters ----
@@ -599,10 +686,8 @@ def test_backfill_legacy_dummyjson_subcategories(s):
         f"Found dummyjson products with un-backfilled legacy subcategory slugs: " \
         f"{[(p.get('id'), p.get('subcategory')) for p in legacy[:5]]}"
 
-    # And every dummyjson sub should be in the canonical set OR empty
-    canonical = {"dresses", "tops", "bottoms", "shoes", "accessories", "outerwear",
-                 "furniture", "lighting", "decor", "rugs", "textiles",
-                 "scenes", "backgrounds", "paints", ""}
+    # And every dummyjson sub should be in the canonical v2 set OR empty
+    canonical = EXPECTED_FASHION_SUBS | EXPECTED_INTERIOR_SUBS | EXPECTED_DE_SUBS | {""}
     bad = [p for p in items
            if p.get("via") == "dummyjson" and (p.get("subcategory") or "") not in canonical]
     assert bad == [], \
@@ -765,6 +850,68 @@ def test_admin_delete_product_removes_it(admin_s):
     # Subsequent DELETE must 404
     r4 = admin_s.delete(f"{API}/admin/products/{pid}", timeout=20)
     assert r4.status_code == 404
+
+
+# =====================================================================
+# Iteration 8 — Phase 2 taxonomy: clip-image with new subs + PATCH jewelry
+# =====================================================================
+
+def test_clip_image_design_elements_typography_persists(admin_s):
+    payload = {
+        "category": "design_elements", "subcategory": "typography",
+        "image_url": "https://images.unsplash.com/photo-1499336315816-097655dcfbda?w=600",
+        "title": "TEST_ClipTypography",
+    }
+    r = admin_s.post(f"{API}/products/clip-image", json=payload, timeout=30)
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert data["category"] == "design_elements"
+    assert data["subcategory"] == "typography"
+    pid = data["id"]
+    rg = admin_s.get(f"{API}/products?category=design_elements&subcategory=typography&limit=200",
+                     timeout=30)
+    assert rg.status_code == 200
+    assert any(p["id"] == pid for p in rg.json()), \
+        "Typography clip should appear in design_elements/typography filter"
+
+
+def test_clip_image_fashion_jewelry_persists(admin_s):
+    payload = {
+        "category": "fashion", "subcategory": "jewelry",
+        "image_url": "https://images.unsplash.com/photo-1515562141207-7a88fb7ce338?w=600",
+        "title": "TEST_ClipJewelry",
+    }
+    r = admin_s.post(f"{API}/products/clip-image", json=payload, timeout=30)
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert data["category"] == "fashion"
+    assert data["subcategory"] == "jewelry"
+    pid = data["id"]
+    rg = admin_s.get(f"{API}/products?category=fashion&subcategory=jewelry&limit=200",
+                     timeout=30)
+    assert rg.status_code == 200
+    assert any(p["id"] == pid for p in rg.json()), \
+        "Jewelry clip should appear in fashion/jewelry filter"
+
+
+def test_admin_patch_product_to_jewelry(admin_s):
+    """PATCH a product to subcategory=jewelry (a brand-new v2 sub)."""
+    p = _create_admin_product(admin_s, title="TEST_AdminPatchToJewelry",
+                              category="fashion", subcategory="dresses")
+    pid = p["id"]
+    r = admin_s.patch(f"{API}/admin/products/{pid}",
+                      json={"subcategory": "jewelry"}, timeout=20)
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert data["subcategory"] == "jewelry"
+    assert data["category"] == "fashion"
+
+    # Confirm via GET that the new sub took effect
+    rg = admin_s.get(
+        f"{API}/admin/products?q=TEST_AdminPatchToJewelry&category=fashion&subcategory=jewelry&limit=50",
+        timeout=20)
+    assert rg.status_code == 200
+    assert any(x["id"] == pid for x in rg.json()), "PATCH to jewelry not persisted"
 
 
 # ---- Cleanup: admin removes any leftover TEST_* users ----

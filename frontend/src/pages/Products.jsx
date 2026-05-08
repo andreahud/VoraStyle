@@ -130,56 +130,75 @@ export default function Products() {
           </div>
         </div>
 
-        {/* Filter bar — scope, category, subcategory */}
-        <div className="mt-8 flex flex-col lg:flex-row gap-4 lg:items-center lg:justify-between">
-          <div className="flex gap-2 flex-wrap items-center">
+        {/* Top-level tabbed nav (Fashion · Home · Design Elements) */}
+        <div className="mt-8 flex border-b border-[#EFEFEF] bg-white" data-testid="products-tabs">
+          <button
+            type="button"
+            data-testid="products-tab-all"
+            onClick={() => { setCat("all"); setSub("all"); }}
+            className={`flex-1 py-3 font-mono text-[11px] uppercase tracking-[0.25em] cursor-pointer transition-colors ${cat === "all" ? "bg-[#1A1A1A] text-white" : "text-[#595959] hover:text-[#1A1A1A]"}`}
+          >
+            All
+          </button>
+          {CATEGORIES.map((c) => (
+            <button
+              key={c.value}
+              type="button"
+              data-testid={`products-tab-${c.value}`}
+              onClick={() => { setCat(c.value); setSub("all"); }}
+              className={`flex-1 py-3 font-mono text-[11px] uppercase tracking-[0.25em] cursor-pointer transition-colors border-l border-[#EFEFEF] ${cat === c.value ? "bg-[#1A1A1A] text-white" : "text-[#595959] hover:text-[#1A1A1A]"}`}
+            >
+              {c.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Filter / search bar */}
+        <div className="mt-6 flex flex-col lg:flex-row gap-4 lg:items-center lg:justify-between">
+          <div className="flex gap-1.5 flex-wrap items-center">
             {user && (
               <div className="flex border border-[#E5E5E5] mr-2" data-testid="products-scope-toggle">
                 <button
+                  type="button"
                   data-testid="products-scope-all"
                   onClick={() => setScope("all")}
-                  className={`px-3 py-2 font-mono text-[10px] uppercase tracking-widest border-r border-[#E5E5E5] ${scope === "all" ? "bg-[#1A1A1A] text-white" : "bg-white text-[#1A1A1A] hover:bg-[#F5F5F3]"}`}
+                  className={`px-3 py-2 font-mono text-[10px] uppercase tracking-widest border-r border-[#E5E5E5] cursor-pointer transition-colors ${scope === "all" ? "bg-[#1A1A1A] text-white" : "bg-white text-[#1A1A1A] hover:bg-[#F5F5F3]"}`}
                 >
                   Everyone
                 </button>
                 <button
+                  type="button"
                   data-testid="products-scope-mine"
                   onClick={() => setScope("mine")}
-                  className={`px-3 py-2 font-mono text-[10px] uppercase tracking-widest ${scope === "mine" ? "bg-[#E03C31] text-white" : "bg-white text-[#1A1A1A] hover:bg-[#F5F5F3]"}`}
+                  className={`px-3 py-2 font-mono text-[10px] uppercase tracking-widest cursor-pointer transition-colors ${scope === "mine" ? "bg-[#E03C31] text-white" : "bg-white text-[#1A1A1A] hover:bg-[#F5F5F3]"}`}
                 >
                   My Library
                 </button>
               </div>
             )}
-            {/* Top-level category */}
-            <button
-              data-testid="products-filter-all"
-              onClick={() => setCat("all")}
-              className={`px-3 py-2 font-mono text-[10px] uppercase tracking-widest border ${cat === "all" ? "bg-[#1A1A1A] text-white border-[#1A1A1A]" : "bg-white text-[#1A1A1A] border-[#E5E5E5] hover:border-[#1A1A1A]"}`}
-            >
-              All
-            </button>
-            {CATEGORIES.map((c) => (
-              <button
-                key={c.value}
-                data-testid={`products-filter-${c.value}`}
-                onClick={() => setCat(c.value)}
-                className={`px-3 py-2 font-mono text-[10px] uppercase tracking-widest border ${cat === c.value ? "bg-[#1A1A1A] text-white border-[#1A1A1A]" : "bg-white text-[#1A1A1A] border-[#E5E5E5] hover:border-[#1A1A1A]"}`}
-              >
-                {c.label}
-              </button>
-            ))}
-            {/* Subcategory dropdown */}
+            {/* Sub-category chip row — only shown when a category tab is active */}
             {subOptions.length > 0 && (
-              <select
-                data-testid="products-subcategory"
-                value={sub}
-                onChange={(e) => setSub(e.target.value)}
-                className="border border-[#E5E5E5] bg-white px-3 py-2 font-mono text-[10px] uppercase tracking-widest hover:border-[#1A1A1A] focus:outline-none focus:border-[#1A1A1A]"
-              >
-                <option value="all">All {CATEGORIES.find(c => c.value === cat)?.label || "items"}</option>
-                {subOptions.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-              </select>
+              <div className="flex gap-1.5 overflow-x-auto max-w-[680px] pb-1" data-testid="products-subcat-row">
+                <button
+                  type="button"
+                  data-testid="products-subcat-all"
+                  onClick={() => setSub("all")}
+                  className={`shrink-0 px-3 py-2 font-mono text-[10px] uppercase tracking-widest border cursor-pointer transition-colors ${sub === "all" ? "bg-[#1A1A1A] text-white border-[#1A1A1A]" : "bg-white border-[#E5E5E5] text-[#595959] hover:border-[#1A1A1A] hover:text-[#1A1A1A]"}`}
+                >
+                  All
+                </button>
+                {subOptions.map((s) => (
+                  <button
+                    key={s.value}
+                    type="button"
+                    data-testid={`products-subcat-${s.value}`}
+                    onClick={() => setSub(s.value)}
+                    className={`shrink-0 px-3 py-2 font-mono text-[10px] uppercase tracking-widest border cursor-pointer transition-colors ${sub === s.value ? "bg-[#E03C31] text-white border-[#E03C31]" : "bg-white border-[#E5E5E5] text-[#595959] hover:border-[#E03C31] hover:text-[#E03C31]"}`}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
             )}
           </div>
           <div className="flex gap-3 flex-wrap items-center">
