@@ -35,6 +35,7 @@ export default function Footer() {
         <div>
           <div className="font-mono text-[10px] uppercase tracking-[0.25em] text-[#1A1A1A] mb-4">Company</div>
           <ul className="space-y-2.5 font-body text-sm text-[#595959]">
+            <li><Link to="/about" data-testid="footer-link-about" className="hover:text-[#1A1A1A]">About</Link></li>
             <li><Link to="/contact" data-testid="footer-link-contact" className="hover:text-[#1A1A1A]">Contact</Link></li>
             <li><Link to="/support" data-testid="footer-link-support" className="hover:text-[#1A1A1A]">Tip the collective</Link></li>
             <li><Link to="/privacy" data-testid="footer-link-privacy" className="hover:text-[#1A1A1A]">Privacy Policy</Link></li>

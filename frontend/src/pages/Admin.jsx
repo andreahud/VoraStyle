@@ -225,6 +225,24 @@ export default function Admin() {
     finally { setBusy(false); }
   };
 
+  // Upload a thumbnail file (file input → /api/images/upload → fills thumbnail_url).
+  // `target` is "new" (the add-form) or "edit" (the edit dialog).
+  const uploadCatThumb = async (file, target) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) { toast.error("Pick an image file"); return; }
+    setBusy(true);
+    const t = toast.loading("Uploading thumbnail…");
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const { data } = await api.post("/images/upload", fd, { headers: { "Content-Type": "multipart/form-data" } });
+      if (target === "new") setNewCatForm(f => ({ ...f, thumbnail_url: data.image_url }));
+      else if (target === "edit" && editingCat) setEditingCat(c => ({ ...c, thumbnail_url: data.image_url }));
+      toast.success("Thumbnail uploaded", { id: t });
+    } catch (e) { toast.error(formatApiError(e) || "Upload failed", { id: t }); }
+    finally { setBusy(false); }
+  };
+
   const tabBtn = (key, label) => (
     <button
       key={key}
@@ -425,11 +443,17 @@ export default function Admin() {
                     className="rounded-none border-[#E5E5E5] mt-1" />
                 </label>
                 <label className="block">
-                  <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#595959]">Thumbnail URL</span>
-                  <Input data-testid="admin-newcat-thumb" placeholder="https://… (optional)"
-                    value={newCatForm.thumbnail_url}
-                    onChange={(e) => setNewCatForm(f => ({ ...f, thumbnail_url: e.target.value }))}
-                    className="rounded-none border-[#E5E5E5] mt-1" />
+                  <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#595959]">Thumbnail</span>
+                  <div className="flex gap-1 mt-1">
+                    <Input data-testid="admin-newcat-thumb" placeholder="https://… or use upload"
+                      value={newCatForm.thumbnail_url}
+                      onChange={(e) => setNewCatForm(f => ({ ...f, thumbnail_url: e.target.value }))}
+                      className="rounded-none border-[#E5E5E5] flex-1" />
+                    <label data-testid="admin-newcat-thumb-upload" className={`${btnDark} cursor-pointer shrink-0`} title="Upload an image">
+                      <input type="file" accept="image/*" className="hidden" onChange={(e) => uploadCatThumb(e.target.files?.[0], "new")} />
+                      ↑
+                    </label>
+                  </div>
                 </label>
                 <button type="button" data-testid="admin-newcat-aisuggest" disabled={busy || !newCatForm.label} onClick={aiSuggestCategory} className={`${btnDark} h-10 mt-5`}>
                   <Sparkles className="w-3 h-3" /> AI Suggest
@@ -614,8 +638,14 @@ export default function Admin() {
                 <Input data-testid="edit-cat-label" value={editingCat.label} onChange={(e) => setEditingCat({ ...editingCat, label: e.target.value })} className="rounded-none border-[#E5E5E5] mt-1" />
               </label>
               <label className="block">
-                <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">Thumbnail URL</span>
-                <Input data-testid="edit-cat-thumb" value={editingCat.thumbnail_url || ""} onChange={(e) => setEditingCat({ ...editingCat, thumbnail_url: e.target.value })} className="rounded-none border-[#E5E5E5] mt-1" placeholder="https://…" />
+                <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">Thumbnail</span>
+                <div className="flex gap-1 mt-1">
+                  <Input data-testid="edit-cat-thumb" value={editingCat.thumbnail_url || ""} onChange={(e) => setEditingCat({ ...editingCat, thumbnail_url: e.target.value })} className="rounded-none border-[#E5E5E5] flex-1" placeholder="https://… or use upload" />
+                  <label data-testid="edit-cat-thumb-upload" className={`${btnDark} cursor-pointer shrink-0`} title="Upload an image">
+                    <input type="file" accept="image/*" className="hidden" onChange={(e) => uploadCatThumb(e.target.files?.[0], "edit")} />
+                    ↑ Upload
+                  </label>
+                </div>
                 <p className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#595959] mt-1">Leave blank to auto-pick a recent product image.</p>
               </label>
               <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">Slug: <code className="text-[#1A1A1A]">/{editingCat.value}/</code> · Level: {editingCat.level}{editingCat.parent ? ` · in ${editingCat.parent}` : ""}</p>

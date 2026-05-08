@@ -1642,3 +1642,108 @@ def test_variant_used_count_increments_on_set_save(phase3_product, admin_s, demo
         requests.delete(f"{API}/sets/{sid}", headers=auth(demo_token), timeout=20)
         requests.delete(f"{API}/products/variants/{vid}",
                         headers=auth(user["token"]), timeout=20)
+
+
+# ============================================================
+# Phase-5: PATCH /users/me, GET /images/proxy,
+#          generate-backdrop attempts field, sets backdrop_url
+# ============================================================
+
+# ---- PATCH /api/users/me ----
+def test_patch_users_me_requires_auth():
+    r = requests.patch(f"{API}/users/me", json={"bio": "no auth"}, timeout=20)
+    assert r.status_code == 401
+
+
+def test_patch_users_me_updates_bio(s, admin_token):
+    new_bio = f"TEST_bio_{uuid.uuid4().hex[:8]}"
+    r = s.patch(f"{API}/users/me", json={"bio": new_bio},
+                headers=auth(admin_token), timeout=20)
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert data.get("bio") == new_bio
+    # Verify persistence
+    rg = s.get(f"{API}/auth/me", headers=auth(admin_token), timeout=20)
+    assert rg.status_code == 200
+    assert rg.json().get("bio") == new_bio
+
+
+def test_patch_users_me_empty_body_400(s, admin_token):
+    r = s.patch(f"{API}/users/me", json={}, headers=auth(admin_token), timeout=20)
+    assert r.status_code == 400, r.text
+
+
+def test_patch_users_me_username_collision_409():
+    """Two real users; user A tries to take user B's username -> 409."""
+    user_a = _register_user("uA")
+    user_b = _register_user("uB")
+    r = requests.patch(f"{API}/users/me",
+                       json={"username": user_b["username"]},
+                       headers=auth(user_a["token"]), timeout=20)
+    assert r.status_code == 409, r.text
+
+
+def test_patch_users_me_caps_bio_at_1000_chars(s, admin_token):
+    long_bio = "x" * 1500
+    r = s.patch(f"{API}/users/me", json={"bio": long_bio},
+                headers=auth(admin_token), timeout=20)
+    assert r.status_code == 200
+    assert len(r.json().get("bio") or "") == 1000
+
+
+# ---- GET /api/images/proxy ----
+def test_image_proxy_returns_image(s):
+    src = "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=200"
+    r = s.get(f"{API}/images/proxy?url={src}", timeout=30)
+    assert r.status_code == 200, r.text
+    ct = r.headers.get("content-type", "")
+    assert ct.startswith("image/"), f"Got content-type={ct}"
+    assert len(r.content) > 100
+
+
+def test_image_proxy_non_http_returns_400(s):
+    r = s.get(f"{API}/images/proxy?url=ftp://foo/bar.jpg", timeout=20)
+    assert r.status_code == 400, r.text
+
+
+def test_image_proxy_non_image_returns_415(s):
+    # example.com returns text/html
+    r = s.get(f"{API}/images/proxy?url=https://example.com/", timeout=20)
+    assert r.status_code in (415, 502), r.text  # 502 if upstream blocks UA, 415 if HTML
+
+
+# ---- generate-backdrop attempts field ----
+def test_backdrop_generate_returns_attempts_field(s, admin_token):
+    r = s.post(f"{API}/images/generate-backdrop",
+               json={"preset": "soft_studio"},
+               headers=auth(admin_token), timeout=120)
+    if r.status_code == 503:
+        pytest.skip("EMERGENT_LLM_KEY not configured")
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert "attempts" in data
+    assert data["attempts"] in (1, 2)
+
+
+# ---- /api/sets backdrop_url regression ----
+def test_sets_persists_backdrop_url(s, admin_token):
+    body = {
+        "title": f"TEST_Phase5_Backdrop_{uuid.uuid4().hex[:6]}",
+        "description": "phase-5 backdrop persistence",
+        "cover_image": "/api/files/cover.png",
+        "items": [],
+        "tags": ["phase5-test"],
+        "category": "interior",
+        "subcategory": "lighting",
+        "backdrop_url": "/api/files/test_backdrop.png",
+    }
+    rc = s.post(f"{API}/sets", json=body, headers=auth(admin_token), timeout=30)
+    assert rc.status_code == 200, rc.text
+    sid = rc.json()["id"]
+    try:
+        rg = s.get(f"{API}/sets/{sid}", timeout=20)
+        assert rg.status_code == 200
+        assert rg.json().get("backdrop_url") == "/api/files/test_backdrop.png"
+    finally:
+        s.delete(f"{API}/sets/{sid}", headers=auth(admin_token), timeout=20)
+

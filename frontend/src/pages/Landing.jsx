@@ -104,7 +104,7 @@ function HeroCollage() {
       {/* Caption — minimalist, no colour-name title */}
       <div className="mt-4 flex items-end justify-between gap-4">
         <div>
-          <div className="font-heading text-[18px] leading-tight">A quiet morning</div>
+          <div className="font-heading text-[18px] leading-tight">Soft Start to the Weekend</div>
           <div className="font-mono text-[9px] uppercase tracking-[0.25em] text-[#595959] mt-1">
             Fashion + Interior · 5 items · By @vorastyle_studio
           </div>
@@ -280,14 +280,17 @@ export default function Landing() {
       <section className="bg-[#1A1A1A] text-white">
         <div className="max-w-[1400px] mx-auto px-6 py-16 grid grid-cols-1 md:grid-cols-2 gap-10 items-center">
           <div>
-            <div className="font-mono text-[11px] uppercase tracking-[0.3em] text-[#E03C31] mb-3">◇ Always free</div>
+            <div className="font-mono text-[11px] uppercase tracking-[0.3em] text-[#E03C31] mb-3">◇ The Collective</div>
             <h2 className="font-heading text-4xl sm:text-5xl tracking-tight leading-[1]">
-              Every feature.<br /> Every category.<br /><span className="italic">$0.</span>
+              Curate the<br /> world the way<br /><span className="italic">you see it.</span>
             </h2>
+            <p className="font-body text-sm text-white/60 mt-5 max-w-md leading-relaxed">
+              An open community of curators building beautiful sets together. Bring your eye, share your edits, find your people.
+            </p>
           </div>
           <div className="flex flex-col gap-3 max-w-sm">
-            <button onClick={() => nav("/register")} className="px-5 py-4 bg-[#E03C31] hover:bg-[#C02F25] text-white font-mono text-[12px] uppercase tracking-[0.18em] inline-flex items-center justify-center gap-2">
-              Create free account <ArrowRight className="w-3.5 h-3.5" />
+            <button onClick={() => nav("/register")} data-testid="cta-join" className="px-5 py-4 bg-[#E03C31] hover:bg-[#C02F25] text-white font-mono text-[12px] uppercase tracking-[0.18em] inline-flex items-center justify-center gap-2">
+              Join the collective <ArrowRight className="w-3.5 h-3.5" />
             </button>
             <button onClick={() => nav("/editor")} className="px-5 py-4 bg-transparent border border-white text-white hover:bg-white hover:text-[#1A1A1A] font-mono text-[12px] uppercase tracking-[0.18em] transition-colors">
               Open canvas

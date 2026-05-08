@@ -42,6 +42,14 @@ export default function Editor() {
   const [editingItem, setEditingItem] = useState(null); // canvas item under Manual Edit
   const [backdropUrl, setBackdropUrl] = useState("");
   const [backdropOpen, setBackdropOpen] = useState(false);
+  // Upload dialog state — file + category + sub-category picked by the curator
+  const [uploadFile, setUploadFile] = useState(null);
+  const [uploadCat, setUploadCat] = useState("fashion");
+  const [uploadSub, setUploadSub] = useState("");
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  // Variants of the currently selected canvas item — surfaces a "Community edits" rail
+  const [selectedVariants, setSelectedVariants] = useState([]);
   const fileInputRef = useRef(null);
   const canvasRef = useRef(null);
   const dragState = useRef(null);
@@ -90,6 +98,15 @@ export default function Editor() {
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
   }, [selectedId]);
+
+  // Variants of the currently selected canvas item — surfaces a "Community edits" rail
+  useEffect(() => {
+    const selectedItem = items.find((i) => i.id === selectedId);
+    if (!selectedItem?.product_id) { setSelectedVariants([]); return; }
+    api.get(`/products/${selectedItem.product_id}/variants?sort=most_used`)
+      .then(({ data }) => setSelectedVariants(Array.isArray(data) ? data : []))
+      .catch(() => setSelectedVariants([]));
+  }, [selectedId, items]);
 
   const newItem = (p, x, y, variant = null) => ({
     id: `it-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -188,16 +205,24 @@ export default function Editor() {
     finally { setClipping(false); }
   };
 
-  const onUpload = async (file) => {
-    if (!file) return;
+  const onUpload = async () => {
+    if (!uploadFile) { toast.error("Pick a file to upload"); return; }
+    setUploading(true);
     const fd = new FormData();
-    fd.append("file", file); fd.append("title", file.name.replace(/\.[^.]+$/, ""));
-    fd.append("category", setCategory);
-    if (sub !== "all") fd.append("subcategory", sub);
+    fd.append("file", uploadFile);
+    fd.append("title", uploadFile.name.replace(/\.[^.]+$/, ""));
+    fd.append("category", uploadCat || "fashion");
+    if (uploadSub) fd.append("subcategory", uploadSub);
     try {
       const { data } = await api.post("/products/upload", fd, { headers: { "Content-Type": "multipart/form-data" } });
-      toast.success("Uploaded"); loadProducts(); addProduct(data);
-    } catch { toast.error("Upload failed"); }
+      toast.success(`Saved to ${uploadCat}${uploadSub ? ` · ${uploadSub}` : ""}`);
+      loadProducts();
+      addProduct(data);
+      setUploadOpen(false);
+      setUploadFile(null);
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || "Upload failed");
+    } finally { setUploading(false); }
   };
 
   const save = async () => {
@@ -517,10 +542,9 @@ export default function Editor() {
                   </div>
                 </DialogContent>
               </Dialog>
-              <button data-testid="open-upload" onClick={() => fileInputRef.current?.click()} className={`${baseBtn} border-[#1A1A1A] hover:bg-[#1A1A1A] hover:text-white`}>
+              <button data-testid="open-upload" onClick={() => { setUploadOpen(true); setUploadCat(cat !== "all" ? cat : "fashion"); setUploadSub(sub !== "all" && sub !== "__all__" ? sub : ""); }} className={`${baseBtn} border-[#1A1A1A] hover:bg-[#1A1A1A] hover:text-white`}>
                 <Upload className="w-3 h-3" /> Upload
               </button>
-              <input data-testid="upload-input" ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => onUpload(e.target.files[0])} />
             </div>
           </div>
 
@@ -637,6 +661,56 @@ export default function Editor() {
           </>
           )}
 
+          {/* Selected item — Community edits rail (shows when curator selects a canvas item with variants) */}
+          {selectedId && selectedVariants.length > 0 && (
+            <div className="p-3 border-t border-[#EFEFEF] bg-white" data-testid="selected-variants-rail">
+              <div className="flex items-center justify-between mb-2">
+                <div className="font-mono text-[9px] uppercase tracking-[0.22em] text-[#E03C31]">◇ Community edits · {selectedVariants.length}</div>
+                <span className="font-mono text-[8px] uppercase tracking-[0.2em] text-[#A0A0A0]">tap to swap</span>
+              </div>
+              <div className="flex gap-1.5 overflow-x-auto pb-1">
+                {/* Original */}
+                {(() => {
+                  const sel = items.find((i) => i.id === selectedId);
+                  const product = products.find((p) => p.id === sel?.product_id);
+                  const origUrl = product?.image_url;
+                  return origUrl ? (
+                    <button
+                      type="button"
+                      data-testid="selected-variant-original"
+                      onClick={() => update(selectedId, { image_url: origUrl, variant_id: "", variant_author_username: "", variant_kind: "" })}
+                      className="shrink-0 w-14 h-14 border border-[#1A1A1A] bg-[#FAFAFA] cursor-pointer hover:ring-2 hover:ring-[#E03C31] transition-all relative"
+                      title="Original"
+                    >
+                      <img src={resolveImageUrl(origUrl)} alt="" className="w-full h-full object-cover" />
+                      <span className="absolute bottom-0 left-0 right-0 bg-[#1A1A1A]/85 text-white font-mono text-[7px] uppercase tracking-widest px-1 py-[1px] text-center">orig</span>
+                    </button>
+                  ) : null;
+                })()}
+                {selectedVariants.map((v) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    data-testid={`selected-variant-${v.id}`}
+                    onClick={() => update(selectedId, {
+                      image_url: v.image_url,
+                      variant_id: v.id,
+                      variant_author_username: v.author_username || "",
+                      variant_kind: v.kind || "",
+                    })}
+                    className="shrink-0 w-14 h-14 border border-[#E5E5E5] bg-white cursor-pointer hover:border-[#E03C31] hover:ring-2 hover:ring-[#E03C31] transition-all relative"
+                    title={`@${v.author_username || "?"} · used ${v.used_count || 0} time${(v.used_count || 0) === 1 ? "" : "s"}${v.note ? ` — ${v.note}` : ""}`}
+                  >
+                    <img src={resolveImageUrl(v.image_url)} alt="" className="w-full h-full object-cover" />
+                    {v.used_count > 0 && (
+                      <span className="absolute top-0 right-0 bg-[#E03C31] text-white font-mono text-[7px] uppercase tracking-widest px-1 py-[1px]">×{v.used_count}</span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Description footer */}
           <div className="p-3 border-t border-[#EFEFEF] bg-[#FAFAFA]">
             <label className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#595959]">Description</label>
@@ -652,7 +726,7 @@ export default function Editor() {
         </aside>
       </div>
 
-      {/* Manual Edit modal — crop now, eraser/lasso coming soon */}
+      {/* Manual Edit modal — crop / eraser / lasso */}
       <ManualEditModal
         open={!!editingItem}
         item={editingItem}
@@ -664,6 +738,73 @@ export default function Editor() {
           }
         }}
       />
+
+      {/* Upload-with-category dialog */}
+      <Dialog open={uploadOpen} onOpenChange={(o) => !o && setUploadOpen(false)}>
+        <DialogContent className="rounded-none border-[#E5E5E5]" data-testid="upload-dialog">
+          <DialogHeader>
+            <DialogTitle className="font-heading text-2xl">Upload to library</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#595959] -mt-1">
+              Pick a category so the item lives in the right shelf — not just on this canvas.
+            </p>
+            <input
+              data-testid="upload-input"
+              type="file"
+              accept="image/*"
+              onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
+              className="block w-full text-sm font-body file:mr-3 file:px-4 file:py-2 file:border file:border-[#1A1A1A] file:bg-white file:font-mono file:text-[10px] file:uppercase file:tracking-[0.18em] file:cursor-pointer file:hover:bg-[#1A1A1A] file:hover:text-white"
+            />
+            {uploadFile && (
+              <div className="flex items-center gap-3 p-2 border border-[#EFEFEF] bg-[#FAFAFA]">
+                <div className="w-14 h-14 bg-white border border-[#E5E5E5] overflow-hidden">
+                  <img src={URL.createObjectURL(uploadFile)} alt="" className="w-full h-full object-cover" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="font-body text-sm truncate">{uploadFile.name}</div>
+                  <div className="font-mono text-[9px] uppercase tracking-[0.18em] text-[#595959]">{Math.round(uploadFile.size / 1024)} KB</div>
+                </div>
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-2">
+              <label className="block">
+                <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#595959]">Category</span>
+                <select
+                  data-testid="upload-category"
+                  value={uploadCat}
+                  onChange={(e) => { setUploadCat(e.target.value); setUploadSub(""); }}
+                  className="w-full mt-1 border border-[#E5E5E5] bg-white px-2 py-2 font-mono text-[11px] uppercase tracking-[0.18em] cursor-pointer"
+                >
+                  {(topCats || CATEGORIES).map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                </select>
+              </label>
+              <label className="block">
+                <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#595959]">Sub-category</span>
+                <select
+                  data-testid="upload-subcategory"
+                  value={uploadSub}
+                  onChange={(e) => setUploadSub(e.target.value)}
+                  className="w-full mt-1 border border-[#E5E5E5] bg-white px-2 py-2 font-mono text-[11px] uppercase tracking-[0.18em] cursor-pointer"
+                >
+                  <option value="">— None —</option>
+                  {(taxonomy.subcategories?.[uploadCat] || getSubcats(uploadCat)).map((s) => (
+                    <option key={s.value} value={s.value}>{s.label}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" data-testid="upload-cancel" onClick={() => setUploadOpen(false)} className={`${baseBtn} border-[#E5E5E5] text-[#595959] hover:border-[#1A1A1A] hover:text-[#1A1A1A]`}>
+                Cancel
+              </button>
+              <button type="button" data-testid="upload-submit" onClick={onUpload} disabled={!uploadFile || uploading} className={`${baseBtn} bg-[#E03C31] text-white border-[#E03C31] hover:bg-[#C02F25]`}>
+                {uploading ? "Uploading…" : "Upload to library"}
+              </button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

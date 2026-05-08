@@ -4,25 +4,48 @@ import api from "@/lib/api";
 import SetCard from "@/components/SetCard";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { Pencil } from "lucide-react";
+
+const baseBtn = "inline-flex items-center justify-center gap-1 px-3 py-2 font-mono text-[11px] uppercase tracking-[0.18em] border cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed";
 
 export default function Profile() {
   const { id } = useParams();
-  const { user } = useAuth();
+  const { user, refresh } = useAuth();
   const [profile, setProfile] = useState(null);
   const [sets, setSets] = useState([]);
   const [following, setFollowing] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [bioDraft, setBioDraft] = useState("");
+  const [savingBio, setSavingBio] = useState(false);
 
-  useEffect(() => {
+  const load = () => {
     api.get(`/users/${id}`).then(({ data }) => setProfile(data));
     api.get(`/sets?author_id=${id}`).then(({ data }) => setSets(data));
-  }, [id]);
+  };
+
+  useEffect(load, [id]);
 
   const toggleFollow = async () => {
     if (!user) { toast.error("Login to follow"); return; }
     const { data } = await api.post(`/users/${id}/follow`);
     setFollowing(data.following);
     setProfile({ ...profile, followers_count: profile.followers_count + (data.following ? 1 : -1) });
+  };
+
+  const openEdit = () => { setBioDraft(profile.bio || ""); setEditing(true); };
+  const saveBio = async () => {
+    setSavingBio(true);
+    try {
+      const { data } = await api.patch("/users/me", { bio: bioDraft });
+      setProfile({ ...profile, bio: data.bio });
+      toast.success("Profile updated");
+      setEditing(false);
+      try { refresh?.(); } catch {}
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || "Could not save bio");
+    } finally { setSavingBio(false); }
   };
 
   if (!profile) return <div className="min-h-[60vh] flex items-center justify-center font-mono text-xs uppercase tracking-widest">Loading…</div>;
@@ -34,10 +57,38 @@ export default function Profile() {
         <div className="w-32 h-32 bg-[#1A1A1A] text-white flex items-center justify-center font-heading text-5xl">
           {profile.username[0]?.toUpperCase()}
         </div>
-        <div className="flex-1">
+        <div className="flex-1 w-full">
           <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#E03C31]">◇ {profile.plan} member</div>
           <h1 className="font-heading text-5xl mt-3" data-testid="profile-username">@{profile.username}</h1>
-          {profile.bio && <p className="font-body text-[#595959] mt-3 max-w-xl">{profile.bio}</p>}
+
+          {/* About me */}
+          <div className="mt-6 max-w-2xl" data-testid="profile-about">
+            <div className="flex items-center justify-between gap-3 mb-2">
+              <div className="font-mono text-[10px] uppercase tracking-[0.25em] text-[#E03C31]">§ About me</div>
+              {isMe && (
+                <button
+                  type="button"
+                  data-testid="edit-bio-btn"
+                  onClick={openEdit}
+                  className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#595959] hover:text-[#E03C31] cursor-pointer inline-flex items-center gap-1"
+                >
+                  <Pencil className="w-3 h-3" /> {profile.bio ? "Edit bio" : "Add bio"}
+                </button>
+              )}
+            </div>
+            {profile.bio ? (
+              <p className="font-body text-[#1A1A1A] leading-relaxed whitespace-pre-line" data-testid="profile-bio">
+                {profile.bio}
+              </p>
+            ) : (
+              <p className="font-body text-sm text-[#A0A0A0] italic" data-testid="profile-bio-empty">
+                {isMe
+                  ? "Tell the collective who you are — your style, what you're collecting, where you find inspiration."
+                  : "This curator hasn't written a bio yet."}
+              </p>
+            )}
+          </div>
+
           <div className="flex gap-8 mt-6 font-mono text-xs uppercase tracking-widest">
             <div><span className="font-heading text-2xl text-[#1A1A1A]">{profile.sets_count}</span><div className="text-[#595959] mt-1">Sets</div></div>
             <div><span className="font-heading text-2xl text-[#1A1A1A]">{profile.followers_count}</span><div className="text-[#595959] mt-1">Followers</div></div>
@@ -59,6 +110,51 @@ export default function Profile() {
           {sets.map((s) => <SetCard key={s.id} set={s} />)}
         </div>
       )}
+
+      {/* Edit bio dialog */}
+      <Dialog open={editing} onOpenChange={(o) => !o && setEditing(false)}>
+        <DialogContent className="rounded-none border-[#E5E5E5]" data-testid="edit-bio-dialog">
+          <DialogHeader>
+            <DialogTitle className="font-heading text-2xl">Edit your bio</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#595959]">
+              About me · 1000 characters max
+            </div>
+            <textarea
+              data-testid="edit-bio-textarea"
+              value={bioDraft}
+              onChange={(e) => setBioDraft(e.target.value.slice(0, 1000))}
+              rows={6}
+              placeholder="Tell the collective about yourself — your style, what you collect, where you find inspiration…"
+              className="w-full border border-[#E5E5E5] focus:border-[#1A1A1A] focus:outline-none p-3 font-body text-sm bg-white resize-none"
+              autoFocus
+            />
+            <div className="flex justify-end font-mono text-[9px] uppercase tracking-[0.22em] text-[#A0A0A0]">
+              {bioDraft.length} / 1000
+            </div>
+          </div>
+          <DialogFooter className="mt-4 gap-2">
+            <button
+              type="button"
+              data-testid="edit-bio-cancel"
+              onClick={() => setEditing(false)}
+              className={`${baseBtn} border-[#E5E5E5] text-[#595959] hover:border-[#1A1A1A] hover:text-[#1A1A1A]`}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              data-testid="edit-bio-save"
+              onClick={saveBio}
+              disabled={savingBio}
+              className={`${baseBtn} border-[#E03C31] bg-[#E03C31] text-white hover:bg-[#C02F25]`}
+            >
+              {savingBio ? "Saving…" : "Save bio"}
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

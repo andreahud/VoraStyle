@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import api, { resolveImageUrl, formatApiError } from "@/lib/api";
+import api, { API, resolveImageUrl, formatApiError } from "@/lib/api";
 import { toast } from "sonner";
 import { Crop, Save, RotateCcw, Eraser, Lasso, Undo2 } from "lucide-react";
 
@@ -22,10 +22,16 @@ const TOOLS = [
  * Saves the result either:
  *   - just to the local canvas (no community contribution)
  *   - OR as a `product_variant` so other curators see this as an option
+ *
+ * Image-loading: when the source image is on a remote host without CORS, the
+ * <img crossOrigin="anonymous"> request fails silently and the modal looks
+ * "blank". We therefore proxy remote images through /api/images/proxy which
+ * fetches them server-side and serves them same-origin.
  */
 export default function ManualEditModal({ open, item, productId, onClose, onApply }) {
   const [tool, setTool] = useState("crop");
   const [imgEl, setImgEl] = useState(null);
+  const [imgLoadError, setImgLoadError] = useState(false);
   const [box, setBox] = useState(null); // crop: {x,y,w,h} in image-natural coords
   const [drag, setDrag] = useState(null);
   const [note, setNote] = useState("");
@@ -38,6 +44,15 @@ export default function ManualEditModal({ open, item, productId, onClose, onAppl
   const wrapRef = useRef(null);
   const imgRef = useRef(null);
 
+  // Build a same-origin image source. Any remote URL is routed through the
+  // backend proxy so the canvas can read its pixels without a tainted-canvas
+  // SecurityError. Relative /api/files/... already stays same-origin.
+  const rawUrl = item?.image_url || "";
+  const looksRemote = /^https?:\/\//i.test(rawUrl);
+  const proxiedUrl = looksRemote
+    ? `${API}/images/proxy?url=${encodeURIComponent(rawUrl)}`
+    : resolveImageUrl(rawUrl);
+
   // Reset every time a new item is opened
   useEffect(() => {
     if (!open) return;
@@ -47,6 +62,8 @@ export default function ManualEditModal({ open, item, productId, onClose, onAppl
     setStrokes([]);
     setPoly([]);
     setPolyClosed(false);
+    setImgLoadError(false);
+    setImgEl(null);
   }, [open, item?.id]);
 
   // Initialise crop box to centre 80% once image loads
@@ -159,6 +176,21 @@ export default function ManualEditModal({ open, item, productId, onClose, onAppl
       setStrokes([]); setPaintingId(null);
     } else if (tool === "lasso") {
       setPoly([]); setPolyClosed(false);
+    }
+  };
+
+  // ---------- Undo (per-tool shallow undo) ----------
+  const canUndo = (tool === "eraser" && strokes.length > 0)
+    || (tool === "lasso" && (poly.length > 0 || polyClosed));
+  const undo = () => {
+    if (tool === "eraser") {
+      setStrokes(s => s.slice(0, -1));
+    } else if (tool === "lasso") {
+      if (polyClosed) {
+        setPolyClosed(false);
+      } else {
+        setPoly(p => p.slice(0, -1));
+      }
     }
   };
 
@@ -346,14 +378,27 @@ export default function ManualEditModal({ open, item, productId, onClose, onAppl
         >
           <img
             ref={imgRef}
-            src={resolveImageUrl(item.image_url)}
+            src={proxiedUrl}
             alt=""
             crossOrigin="anonymous"
-            onLoad={(e) => setImgEl(e.currentTarget)}
+            onLoad={(e) => { setImgEl(e.currentTarget); setImgLoadError(false); }}
+            onError={() => setImgLoadError(true)}
             className="block w-full h-auto select-none"
             draggable={false}
             style={{ pointerEvents: "none" }}
           />
+
+          {/* Image-load error fallback so the modal doesn't look blank. */}
+          {imgLoadError && (
+            <div data-testid="manual-edit-load-error" className="absolute inset-0 flex items-center justify-center bg-[#FAFAFA] text-center px-6">
+              <div>
+                <div className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#E03C31]">◇ Couldn't load this image</div>
+                <p className="font-body text-sm text-[#595959] mt-2 max-w-sm">
+                  The remote image refused our request. Try Removing BG first (which re-hosts it on VoraStyle), then re-open Manual Edit.
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* Crop overlay */}
           {tool === "crop" && box && imgEl && (
@@ -434,6 +479,9 @@ export default function ManualEditModal({ open, item, productId, onClose, onAppl
         </div>
 
         <DialogFooter className="mt-4 gap-2 flex-wrap">
+          <button type="button" data-testid="manual-edit-undo" onClick={undo} disabled={!canUndo} className={`${baseBtn} border-[#E5E5E5] text-[#595959] hover:border-[#1A1A1A] hover:text-[#1A1A1A]`}>
+            <Undo2 className="w-3 h-3" /> Undo
+          </button>
           <button type="button" data-testid="manual-edit-reset" onClick={reset} className={`${baseBtn} border-[#E5E5E5] text-[#595959] hover:border-[#1A1A1A] hover:text-[#1A1A1A]`}>
             <RotateCcw className="w-3 h-3" /> Reset
           </button>

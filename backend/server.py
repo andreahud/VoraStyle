@@ -365,6 +365,36 @@ async def me(user: dict = Depends(get_current_user)):
     return public_user(fresh)
 
 
+class UserUpdateIn(BaseModel):
+    bio: Optional[str] = None
+    avatar_url: Optional[str] = None
+    username: Optional[str] = None
+
+
+@api_router.patch("/users/me")
+async def update_me(body: UserUpdateIn, user: dict = Depends(get_current_user)):
+    """Self-serve profile editing. Currently supports bio (1000 char cap),
+    avatar_url, and username (must be unique, 2–32 chars)."""
+    patch = {}
+    if body.bio is not None:
+        patch["bio"] = body.bio[:1000]
+    if body.avatar_url is not None:
+        patch["avatar_url"] = body.avatar_url
+    if body.username is not None:
+        uname = body.username.strip()
+        if len(uname) < 2 or len(uname) > 32:
+            raise HTTPException(status_code=400, detail="Username must be 2–32 characters")
+        existing = await db.users.find_one({"username": uname, "id": {"$ne": user["id"]}}, {"_id": 0, "id": 1})
+        if existing:
+            raise HTTPException(status_code=409, detail="Username already taken")
+        patch["username"] = uname
+    if not patch:
+        raise HTTPException(status_code=400, detail="No fields to update")
+    await db.users.update_one({"id": user["id"]}, {"$set": patch})
+    fresh = await db.users.find_one({"id": user["id"]}, {"_id": 0})
+    return public_user(fresh)
+
+
 # ---------- Products ----------
 @api_router.get("/products")
 async def list_products(q: Optional[str] = None, category: Optional[str] = None,
@@ -1157,6 +1187,32 @@ async def upload_image(file: UploadFile = File(...), user: dict = Depends(get_cu
     return {"image_url": f"/api/files/{result['path']}"}
 
 
+# ---------- Image proxy (for cross-origin canvas reads) ----------
+@api_router.get("/images/proxy")
+async def proxy_image(url: str):
+    """Fetch a remote image server-side and stream it back same-origin so the
+    Manual Edit canvas can read its pixels without tainting (no CORS error).
+    Public endpoint — image hosts are public anyway and we never persist."""
+    if not url.startswith(("http://", "https://")):
+        raise HTTPException(status_code=400, detail="Only http(s) URLs allowed")
+    try:
+        r = requests.get(url, timeout=12.0, allow_redirects=True,
+                         headers={"User-Agent": "Mozilla/5.0 VoraStyleProxy"})
+        if r.status_code >= 400:
+            raise HTTPException(status_code=502, detail=f"Upstream returned {r.status_code}")
+        ct = (r.headers.get("content-type") or "image/jpeg").split(";")[0].strip()
+        if not ct.startswith("image/"):
+            raise HTTPException(status_code=415, detail="Upstream is not an image")
+        return Response(content=r.content, media_type=ct, headers={
+            "Cache-Control": "public, max-age=86400",
+            "Access-Control-Allow-Origin": "*",
+        })
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Image proxy failed: {e}")
+
+
 # ---------- AI Backdrop generation (Nano Banana) ----------
 BACKDROP_PRESETS = {
     "soft_studio": "A clean, minimalist studio backdrop. Soft warm white seamless paper sweep, gentle gradient from top to bottom, subtle natural studio lighting falling from upper left, no objects, no text, photo-realistic editorial fashion magazine background, square 1:1 framing.",
@@ -1197,35 +1253,38 @@ async def generate_backdrop(body: BackdropIn, user: dict = Depends(get_current_u
     if not api_key:
         raise HTTPException(status_code=503, detail="Emergent LLM key not configured")
 
-    try:
-        from emergentintegrations.llm.chat import LlmChat, UserMessage
-        chat = LlmChat(
-            api_key=api_key,
-            session_id=f"backdrop-{uuid.uuid4()}",
-            system_message="You generate clean, editorial magazine-style square backdrops. Never include any subject, text, or watermark.",
-        )
-        chat.with_model("gemini", "gemini-3.1-flash-image-preview").with_params(modalities=["image", "text"])
-        _, images = await chat.send_message_multimodal_response(UserMessage(text=prompt))
-        if not images:
-            raise HTTPException(status_code=502, detail="Backdrop generation returned no image")
-        img = images[0]
-        img_bytes = _b64.b64decode(img["data"])
-        # Match the stored extension to the actual mime so the served Content-Type
-        # is consistent with the URL — Gemini sometimes returns image/jpeg.
-        mime = (img.get("mime_type") or "image/png").lower()
-        ext = "png"
-        if "jpeg" in mime or "jpg" in mime:
-            ext = "jpg"
-        elif "webp" in mime:
-            ext = "webp"
-        path = f"{APP_NAME}/backdrops/{user['id']}/{uuid.uuid4()}.{ext}"
-        put_object(path, img_bytes, mime)
-        return {"image_url": f"/api/files/{path}", "preset": body.preset or "", "prompt": body.prompt or ""}
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.warning(f"Backdrop generation failed: {e}")
-        raise HTTPException(status_code=502, detail=f"Backdrop generation failed: {e}")
+    last_err = None
+    for attempt in range(2):  # 1 try + 1 retry on transient failure
+        try:
+            from emergentintegrations.llm.chat import LlmChat, UserMessage
+            chat = LlmChat(
+                api_key=api_key,
+                session_id=f"backdrop-{uuid.uuid4()}",
+                system_message="You generate clean, editorial magazine-style square backdrops. Never include any subject, text, or watermark.",
+            )
+            chat.with_model("gemini", "gemini-3.1-flash-image-preview").with_params(modalities=["image", "text"])
+            _, images = await chat.send_message_multimodal_response(UserMessage(text=prompt))
+            if not images:
+                last_err = "no image returned"
+                continue
+            img = images[0]
+            img_bytes = _b64.b64decode(img["data"])
+            # Match the stored extension to the actual mime so the served Content-Type
+            # is consistent with the URL — Gemini sometimes returns image/jpeg.
+            mime = (img.get("mime_type") or "image/png").lower()
+            ext = "png"
+            if "jpeg" in mime or "jpg" in mime:
+                ext = "jpg"
+            elif "webp" in mime:
+                ext = "webp"
+            path = f"{APP_NAME}/backdrops/{user['id']}/{uuid.uuid4()}.{ext}"
+            put_object(path, img_bytes, mime)
+            return {"image_url": f"/api/files/{path}", "preset": body.preset or "", "prompt": body.prompt or "", "attempts": attempt + 1}
+        except Exception as e:
+            last_err = str(e)
+            logger.warning(f"Backdrop generation attempt {attempt + 1} failed: {e}")
+            continue
+    raise HTTPException(status_code=502, detail=f"Backdrop generation failed after retry: {last_err or 'unknown error'}")
 
 
 @api_router.get("/images/backdrop-presets")
