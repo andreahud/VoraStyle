@@ -40,6 +40,7 @@ export default function SocialIcons({
   variant = "ghost",
   className = "",
   testidPrefix = "",
+  urls = null,
 }) {
   const sizeClasses = size === "lg" ? "w-9 h-9" : size === "md" ? "w-8 h-8" : "w-7 h-7";
   const iconClass = size === "lg" ? "w-4 h-4" : size === "md" ? "w-[14px] h-[14px]" : "w-[13px] h-[13px]";
@@ -47,9 +48,18 @@ export default function SocialIcons({
     variant === "boxed"
       ? "border border-[#E5E5E5] hover:border-[#E03C31]"
       : "hover:bg-[#F5F5F3]";
+  // Allow caller to override the env-defaulted URLs (used by Footer to surface
+  // admin-editable settings). Falls back to LINKS defaults if a URL is empty.
+  const resolved = urls
+    ? [
+        { ...LINKS[0], href: urls.facebook  || LINKS[0].href },
+        { ...LINKS[1], href: urls.instagram || LINKS[1].href },
+        { ...LINKS[2], href: urls.pinterest || LINKS[2].href },
+      ]
+    : LINKS;
   return (
     <div className={`flex items-center gap-1 ${className}`} data-testid={`${testidPrefix}social-icons`}>
-      {LINKS.map(({ href, label, Icon, testid }) => (
+      {resolved.map(({ href, label, Icon, testid }) => (
         <a
           key={testid}
           href={href}

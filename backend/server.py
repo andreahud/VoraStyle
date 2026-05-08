@@ -1208,29 +1208,63 @@ async def proxy_image(url: str):
     """Fetch a remote image server-side and stream it back same-origin so the
     Manual Edit canvas can read its pixels without tainting (no CORS error).
     Public endpoint — image hosts are public anyway and we never persist.
-    Includes an SSRF guard against private/loopback ranges."""
+    Includes an SSRF guard against private/loopback ranges, plus retailer-
+    friendly headers (Referer + Accept + Sec-Fetch) and a UA fallback to
+    handle hosts that 403 default User-Agents."""
     from urllib.parse import urlparse
     if not url.startswith(("http://", "https://")):
         raise HTTPException(status_code=400, detail="Only http(s) URLs allowed")
-    host = urlparse(url).hostname or ""
+    parsed = urlparse(url)
+    host = parsed.hostname or ""
     if not host or not _is_safe_proxy_host(host):
         raise HTTPException(status_code=400, detail="Host not allowed")
-    try:
-        r = requests.get(url, timeout=12.0, allow_redirects=True,
-                         headers={"User-Agent": "Mozilla/5.0 VoraStyleProxy"})
-        if r.status_code >= 400:
-            raise HTTPException(status_code=502, detail=f"Upstream returned {r.status_code}")
-        ct = (r.headers.get("content-type") or "image/jpeg").split(";")[0].strip()
-        if not ct.startswith("image/"):
-            raise HTTPException(status_code=415, detail="Upstream is not an image")
-        return Response(content=r.content, media_type=ct, headers={
-            "Cache-Control": "public, max-age=86400",
-            "Access-Control-Allow-Origin": "*",
-        })
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(status_code=502, detail=f"Image proxy failed: {e}")
+
+    # Many retailer CDNs (e.g. some Akamai/Cloudfront tenants) check Referer +
+    # Accept and 403 anything that looks like a script. Send a real-browser
+    # set of headers, including a Referer matching the image's own host so we
+    # look like a regular page-embedded request.
+    base_headers_list = [
+        {
+            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.1 Safari/605.1.15",
+            "Accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+            "Accept-Language": "en-US,en;q=0.9",
+            "Referer": f"{parsed.scheme}://{parsed.netloc}/",
+            "Sec-Fetch-Dest": "image",
+            "Sec-Fetch-Mode": "no-cors",
+            "Sec-Fetch-Site": "same-origin",
+        },
+        {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+            "Accept": "image/*,*/*;q=0.8",
+            "Referer": f"{parsed.scheme}://{parsed.netloc}/",
+        },
+    ]
+
+    last_status = None
+    last_err = None
+    for headers in base_headers_list:
+        try:
+            r = requests.get(url, timeout=12.0, allow_redirects=True, headers=headers)
+            last_status = r.status_code
+            if r.status_code >= 400:
+                # Try the next header profile if the first 4xx'd
+                continue
+            ct = (r.headers.get("content-type") or "image/jpeg").split(";")[0].strip()
+            if not ct.startswith("image/"):
+                raise HTTPException(status_code=415, detail="Upstream is not an image")
+            return Response(content=r.content, media_type=ct, headers={
+                "Cache-Control": "public, max-age=86400",
+                "Access-Control-Allow-Origin": "*",
+            })
+        except HTTPException:
+            raise
+        except Exception as e:
+            last_err = str(e)
+            continue
+    raise HTTPException(
+        status_code=502,
+        detail=f"Upstream refused proxy request ({last_status or last_err or 'no response'})",
+    )
 
 
 # ---------- AI Backdrop generation (Nano Banana) ----------
@@ -1532,6 +1566,85 @@ async def admin_delete_category(cat_id: str, _: dict = Depends(get_admin_user)):
     await db.categories.delete_one({"id": cat_id})
     await _refresh_taxonomy_cache()
     return {"ok": True}
+
+
+# ---------- Site settings (admin-editable footer / brand chrome) ----------
+DEFAULT_SETTINGS = {
+    "id": "site",
+    "brand_name": "VoraStyle",
+    "tagline": "The creative curation collective for fashion & interior design.",
+    "support_email": "Support@VoraStyle.com",
+    "copyright_text": "© 2026 VoraStyle · Creative Curation Collective",
+    "version_label": "v0.1 · Beta",
+    "facebook_url": "https://www.facebook.com/people/VoraStyle/61583141074512/",
+    "instagram_url": "https://www.instagram.com/vorastyle512/",
+    "pinterest_url": "https://www.pinterest.com/vorastyle/",
+    "footer_links_explore": [
+        {"label": "Discover sets", "to": "/discover"},
+        {"label": "The Clipper library", "to": "/products"},
+        {"label": "Create a set", "to": "/editor"},
+        {"label": "Browser extension", "to": "/clipper"},
+    ],
+    "footer_links_company": [
+        {"label": "About", "to": "/about"},
+        {"label": "Contact", "to": "/contact"},
+        {"label": "Tip the collective", "to": "/support"},
+        {"label": "Privacy Policy", "to": "/privacy"},
+        {"label": "Terms of Service", "to": "/terms"},
+    ],
+}
+
+
+async def _ensure_settings():
+    cur = await db.settings.find_one({"id": "site"}, {"_id": 0})
+    if not cur:
+        await db.settings.insert_one(DEFAULT_SETTINGS.copy())
+        cur = DEFAULT_SETTINGS.copy()
+    return cur
+
+
+@api_router.get("/settings")
+async def public_settings():
+    """Public settings consumed by the Footer / Navbar — no auth required."""
+    s = await _ensure_settings()
+    s.pop("_id", None)
+    return s
+
+
+class SettingsIn(BaseModel):
+    brand_name: Optional[str] = None
+    tagline: Optional[str] = None
+    support_email: Optional[str] = None
+    copyright_text: Optional[str] = None
+    version_label: Optional[str] = None
+    facebook_url: Optional[str] = None
+    instagram_url: Optional[str] = None
+    pinterest_url: Optional[str] = None
+    footer_links_explore: Optional[List[dict]] = None
+    footer_links_company: Optional[List[dict]] = None
+
+
+@api_router.put("/admin/settings")
+async def admin_update_settings(body: SettingsIn, _: dict = Depends(get_admin_user)):
+    """Admin-only PUT to update any subset of site settings. Only fields sent
+    are mutated. Footer link arrays must be lists of {label,to}."""
+    await _ensure_settings()
+    patch = {k: v for k, v in body.model_dump().items() if v is not None}
+    if "footer_links_explore" in patch:
+        patch["footer_links_explore"] = [
+            {"label": str(l.get("label", ""))[:40], "to": str(l.get("to", ""))[:200]}
+            for l in patch["footer_links_explore"] if isinstance(l, dict)
+        ]
+    if "footer_links_company" in patch:
+        patch["footer_links_company"] = [
+            {"label": str(l.get("label", ""))[:40], "to": str(l.get("to", ""))[:200]}
+            for l in patch["footer_links_company"] if isinstance(l, dict)
+        ]
+    if not patch:
+        raise HTTPException(status_code=400, detail="No fields to update")
+    await db.settings.update_one({"id": "site"}, {"$set": patch})
+    s = await db.settings.find_one({"id": "site"}, {"_id": 0})
+    return s
 
 
 # ---------- Clipper extension download ----------

@@ -126,19 +126,38 @@ export default function Landing() {
   const [sub, setSub] = useState("all");
 
   useEffect(() => {
-    api.get("/products?limit=8").then(({ data }) => setProducts(data));
+    let cancelled = false;
+    const fetchProducts = async (retry = 0) => {
+      try {
+        const { data } = await api.get("/products?limit=8");
+        if (!cancelled) setProducts(data || []);
+      } catch (e) {
+        if (!cancelled && retry < 2) setTimeout(() => fetchProducts(retry + 1), 600 * (retry + 1));
+      }
+    };
+    fetchProducts();
+    return () => { cancelled = true; };
   }, []);
 
   useEffect(() => { setSub("all"); }, [cat]);
 
   useEffect(() => {
+    let cancelled = false;
     const params = new URLSearchParams();
     if (cat !== "all") params.set("category", cat);
     if (sub !== "all") params.set("subcategory", sub);
     if (q) params.set("q", q);
     params.set("limit", "32");
-    const t = setTimeout(() => api.get(`/sets?${params.toString()}`).then(({ data }) => setSets(data)), 200);
-    return () => clearTimeout(t);
+    const fetchSets = async (retry = 0) => {
+      try {
+        const { data } = await api.get(`/sets?${params.toString()}`);
+        if (!cancelled) setSets(data || []);
+      } catch (e) {
+        if (!cancelled && retry < 2) setTimeout(() => fetchSets(retry + 1), 600 * (retry + 1));
+      }
+    };
+    const t = setTimeout(fetchSets, 200);
+    return () => { cancelled = true; clearTimeout(t); };
   }, [cat, sub, q]);
 
   return (
@@ -147,24 +166,23 @@ export default function Landing() {
       {/* Hero — slim & functional */}
       <section className="bg-white border-b border-[#EFEFEF]">
         <div className="max-w-[1400px] mx-auto px-6 pt-10 pb-12 grid grid-cols-12 gap-10 items-center">
-          <div className="col-span-12 lg:col-span-5">
+          <div className="col-span-12 lg:col-span-5 text-center lg:text-left">
             <div className="font-mono text-[11px] uppercase tracking-[0.3em] text-[#E03C31] mb-4 inline-flex items-center gap-2">
               <Sparkles className="w-3 h-3" /> Creative Curation Collective
             </div>
             {/* Brand wordmark — front-and-center above the slogan */}
-            <div className="flex items-baseline gap-2 mb-4" data-testid="hero-brand">
+            <div className="flex items-baseline justify-center lg:justify-start gap-2 mb-5" data-testid="hero-brand">
               <span className="font-heading text-7xl sm:text-8xl tracking-tight leading-none">VoraStyle</span>
               <span className="font-mono text-[10px] uppercase tracking-[0.25em] text-[#E03C31] border border-[#E03C31] px-1.5 py-[2px] leading-none translate-y-[-12px]">Beta</span>
             </div>
-            <h1 data-testid="hero-slogan" className="font-heading font-medium tracking-tight leading-[1.05]">
-              <span className="block text-3xl sm:text-4xl">Create your style.</span>
-              <span className="block text-3xl sm:text-4xl">Design your world.</span>
-              <span className="block text-xl sm:text-2xl mt-2 text-[#1A1A1A]/85">Be a part of the <span className="italic">collective</span>.</span>
+            <h1 data-testid="hero-slogan" className="font-heading font-medium tracking-tight leading-[1.15]">
+              <span className="block text-2xl sm:text-3xl">Create style. Curate space.</span>
+              <span className="block text-2xl sm:text-3xl mt-1">Be a part of the <span className="italic">collective</span>.</span>
             </h1>
-            <p className="font-body text-[15px] text-[#595959] mt-5 max-w-md leading-relaxed">
+            <p className="font-body text-[15px] text-[#595959] mt-5 max-w-md mx-auto lg:mx-0 leading-relaxed">
               VoraStyle is a free creative canvas for fashion <em>and</em> interior moodboards — with AI background removal, a web clipper, and a community feed. The modernised Polyvore, built for the way curators actually work.
             </p>
-            <div className="flex flex-wrap gap-3 mt-7">
+            <div className="flex flex-wrap justify-center lg:justify-start gap-3 mt-7">
               <button
                 data-testid="hero-cta-primary"
                 onClick={() => nav("/editor")}

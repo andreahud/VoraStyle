@@ -64,6 +64,18 @@ export default function BackdropPopover({ open, currentUrl, onClose, onApply }) 
         { preset: preset || "", prompt: customPrompt || "" },
         { timeout: 90000 } // 90s — model can occasionally take 30s+
       );
+      // Preload the result before flipping state — guarantees the canvas
+      // never paints a half-loaded URL and the "applied" feels instant.
+      const fullUrl = data.image_url.startsWith("http")
+        ? data.image_url
+        : `${process.env.REACT_APP_BACKEND_URL || ""}${data.image_url}`;
+      await new Promise((resolve) => {
+        const img = new Image();
+        img.onload = resolve;
+        img.onerror = resolve; // fall through anyway after 5s timeout
+        img.src = fullUrl;
+        setTimeout(resolve, 5000);
+      });
       setProgress(100);
       onApply?.(data.image_url);
       toast.success(data.attempts > 1 ? "Backdrop applied (after retry)" : "Backdrop applied", { id: "backdrop" });

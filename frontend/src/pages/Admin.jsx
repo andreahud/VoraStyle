@@ -51,6 +51,7 @@ export default function Admin() {
   const [editingCat, setEditingCat] = useState(null);
   const [newCatTop, setNewCatTop] = useState("");
   const [newCatForm, setNewCatForm] = useState({ value: "", label: "", thumbnail_url: "" });
+  const [settings, setSettings] = useState(null);
 
   const loadStats = async () => (await api.get("/admin/stats")).data;
   const loadUsers = async () => (await api.get("/admin/users?limit=300")).data;
@@ -83,6 +84,13 @@ export default function Admin() {
     if (!loading && user?.role === "admin") loadProducts().then(setProducts).catch(() => {});
     /* eslint-disable-next-line react-hooks/exhaustive-deps */
   }, [productQ, productCat, productSub]);
+
+  // Lazy-fetch site settings the first time the admin visits the settings tab.
+  useEffect(() => {
+    if (tab !== "settings") return;
+    if (settings) return;
+    api.get("/settings").then(({ data }) => setSettings(data)).catch(() => {});
+  }, [tab, settings]);
 
   if (loading) return <div className="min-h-[60vh] flex items-center justify-center font-mono text-xs uppercase tracking-widest">Loading…</div>;
   if (!user) return <Navigate to="/login" replace />;
@@ -243,6 +251,25 @@ export default function Admin() {
     finally { setBusy(false); }
   };
 
+  // ---------- Site Settings (admin-editable footer & brand chrome) ----------
+  const updateSettingField = (k, v) => setSettings(s => ({ ...s, [k]: v }));
+  const updateLinkField = (key, idx, field, v) => setSettings(s => ({
+    ...s,
+    [key]: s[key].map((l, i) => i === idx ? { ...l, [field]: v } : l),
+  }));
+  const addLink = (key) => setSettings(s => ({ ...s, [key]: [...(s[key] || []), { label: "", to: "" }] }));
+  const removeLink = (key, idx) => setSettings(s => ({ ...s, [key]: s[key].filter((_, i) => i !== idx) }));
+  const saveSettings = async () => {
+    if (!settings) return;
+    setBusy(true);
+    try {
+      const { data } = await api.put("/admin/settings", settings);
+      setSettings(data);
+      toast.success("Settings saved — footer will update on next page load");
+    } catch (e) { toast.error(formatApiError(e)); }
+    finally { setBusy(false); }
+  };
+
   const tabBtn = (key, label) => (
     <button
       key={key}
@@ -274,6 +301,7 @@ export default function Admin() {
             {tabBtn("products",   `Products (${products.length})`)}
             {tabBtn("categories", `Categories (${categories.length})`)}
             {tabBtn("sets",       `Sets (${sets.length})`)}
+            {tabBtn("settings",   "Site Settings")}
           </div>
         </div>
 
@@ -555,6 +583,93 @@ export default function Admin() {
               </div>
             ))}
             {sets.length === 0 && <div className="col-span-full text-center font-body text-[#595959] py-10">No sets.</div>}
+          </div>
+        )}
+
+        {/* ---- Site Settings ---- */}
+        {tab === "settings" && (
+          <div data-testid="admin-settings" className="space-y-6 max-w-4xl">
+            {!settings ? (
+              <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">Loading settings…</div>
+            ) : (
+              <>
+                <div className="bg-white border border-[#EFEFEF] p-5">
+                  <SectionLabel>◇ Brand & footer copy</SectionLabel>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <label className="block">
+                      <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#595959]">Brand name</span>
+                      <Input data-testid="settings-brand-name" value={settings.brand_name || ""} onChange={(e) => updateSettingField("brand_name", e.target.value)} className="rounded-none border-[#E5E5E5] mt-1" />
+                    </label>
+                    <label className="block">
+                      <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#595959]">Tagline</span>
+                      <Input data-testid="settings-tagline" value={settings.tagline || ""} onChange={(e) => updateSettingField("tagline", e.target.value)} className="rounded-none border-[#E5E5E5] mt-1" />
+                    </label>
+                    <label className="block">
+                      <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#595959]">Support email</span>
+                      <Input data-testid="settings-support-email" value={settings.support_email || ""} onChange={(e) => updateSettingField("support_email", e.target.value)} className="rounded-none border-[#E5E5E5] mt-1" />
+                    </label>
+                    <label className="block">
+                      <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#595959]">Version label</span>
+                      <Input data-testid="settings-version" value={settings.version_label || ""} onChange={(e) => updateSettingField("version_label", e.target.value)} className="rounded-none border-[#E5E5E5] mt-1" />
+                    </label>
+                    <label className="block md:col-span-2">
+                      <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#595959]">Copyright text</span>
+                      <Input data-testid="settings-copyright" value={settings.copyright_text || ""} onChange={(e) => updateSettingField("copyright_text", e.target.value)} className="rounded-none border-[#E5E5E5] mt-1" />
+                    </label>
+                  </div>
+                </div>
+
+                <div className="bg-white border border-[#EFEFEF] p-5">
+                  <SectionLabel>◇ Social URLs</SectionLabel>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <label className="block">
+                      <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#595959]">Facebook</span>
+                      <Input data-testid="settings-fb" value={settings.facebook_url || ""} onChange={(e) => updateSettingField("facebook_url", e.target.value)} className="rounded-none border-[#E5E5E5] mt-1" />
+                    </label>
+                    <label className="block">
+                      <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#595959]">Instagram</span>
+                      <Input data-testid="settings-ig" value={settings.instagram_url || ""} onChange={(e) => updateSettingField("instagram_url", e.target.value)} className="rounded-none border-[#E5E5E5] mt-1" />
+                    </label>
+                    <label className="block">
+                      <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#595959]">Pinterest</span>
+                      <Input data-testid="settings-pi" value={settings.pinterest_url || ""} onChange={(e) => updateSettingField("pinterest_url", e.target.value)} className="rounded-none border-[#E5E5E5] mt-1" />
+                    </label>
+                  </div>
+                </div>
+
+                {[
+                  { key: "footer_links_explore", title: "Footer · Explore column" },
+                  { key: "footer_links_company", title: "Footer · Company column" },
+                ].map(({ key, title }) => (
+                  <div key={key} className="bg-white border border-[#EFEFEF] p-5">
+                    <div className="flex items-center justify-between mb-3">
+                      <SectionLabel>◇ {title}</SectionLabel>
+                      <button type="button" data-testid={`add-${key}`} disabled={busy} onClick={() => addLink(key)} className={btnDark}>+ Add link</button>
+                    </div>
+                    <div className="space-y-2">
+                      {(settings[key] || []).map((l, idx) => (
+                        <div key={idx} className="grid grid-cols-[1fr_2fr_60px] gap-2 items-center" data-testid={`${key}-row-${idx}`}>
+                          <Input value={l.label || ""} placeholder="Label" data-testid={`${key}-label-${idx}`} onChange={(e) => updateLinkField(key, idx, "label", e.target.value)} className="rounded-none border-[#E5E5E5]" />
+                          <Input value={l.to || ""} placeholder="/path" data-testid={`${key}-to-${idx}`} onChange={(e) => updateLinkField(key, idx, "to", e.target.value)} className="rounded-none border-[#E5E5E5]" />
+                          <button type="button" data-testid={`${key}-del-${idx}`} disabled={busy} onClick={() => removeLink(key, idx)} className={btnRed}>
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))}
+                      {(settings[key] || []).length === 0 && (
+                        <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">No links yet.</div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+
+                <div className="flex justify-end gap-2">
+                  <button type="button" data-testid="settings-save" disabled={busy} onClick={saveSettings} className={`${btnRedFill} px-5 py-2.5`}>
+                    {busy ? "Saving…" : "Save site settings"}
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         )}
       </section>

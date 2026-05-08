@@ -15,15 +15,23 @@ export default function Discover() {
   const subOptions = cat !== "all" ? getSubcats(cat) : [];
   useEffect(() => { setSub("all"); }, [cat]);
 
-  const load = async () => {
+  const load = async (retry = 0) => {
     setLoading(true);
     const params = new URLSearchParams();
     if (cat !== "all") params.set("category", cat);
     if (sub !== "all") params.set("subcategory", sub);
     if (q) params.set("q", q);
-    const { data } = await api.get(`/sets?${params.toString()}`);
-    setSets(data);
-    setLoading(false);
+    try {
+      const { data } = await api.get(`/sets?${params.toString()}`);
+      setSets(data || []);
+      setLoading(false);
+    } catch (e) {
+      if (retry < 2) {
+        setTimeout(() => load(retry + 1), 600 * (retry + 1));
+      } else {
+        setLoading(false);
+      }
+    }
   };
 
   useEffect(() => {

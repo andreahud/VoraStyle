@@ -28,16 +28,20 @@ export default function Products() {
   // Reset subcategory when category changes
   useEffect(() => { setSub("all"); }, [cat]);
 
-  const load = async () => {
+  const load = async (retry = 0) => {
     const params = new URLSearchParams();
     if (q) params.set("q", q);
     if (cat !== "all") params.set("category", cat);
     if (sub !== "all") params.set("subcategory", sub);
     if (scope === "mine" && user) params.set("mine", "true");
     params.set("limit", "200");
-    const { data } = await api.get(`/products?${params.toString()}`);
-    setProducts(data);
-    lastLoadedAt.current = Date.now();
+    try {
+      const { data } = await api.get(`/products?${params.toString()}`);
+      setProducts(data || []);
+      lastLoadedAt.current = Date.now();
+    } catch (e) {
+      if (retry < 2) setTimeout(() => load(retry + 1), 600 * (retry + 1));
+    }
   };
 
   useEffect(() => { const t = setTimeout(load, 200); return () => clearTimeout(t); /* eslint-disable-line */ }, [q, cat, sub, scope, user]);

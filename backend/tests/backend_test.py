@@ -1747,3 +1747,182 @@ def test_sets_persists_backdrop_url(s, admin_token):
     finally:
         s.delete(f"{API}/sets/{sid}", headers=auth(admin_token), timeout=20)
 
+
+
+# ============================================================
+# Iteration 8 — Site Settings + hardened image proxy
+# ============================================================
+
+REQUIRED_SETTINGS_FIELDS = [
+    "brand_name", "tagline", "support_email", "copyright_text",
+    "version_label", "facebook_url", "instagram_url", "pinterest_url",
+    "footer_links_explore", "footer_links_company",
+]
+
+
+# GET /api/settings returns all required public fields and is unauthenticated
+def test_public_settings_returns_required_fields(s):
+    r = s.get(f"{API}/settings", timeout=20)
+    assert r.status_code == 200, r.text
+    data = r.json()
+    for f in REQUIRED_SETTINGS_FIELDS:
+        assert f in data, f"missing field {f} in /api/settings"
+    assert isinstance(data["footer_links_explore"], list)
+    assert isinstance(data["footer_links_company"], list)
+    # link arrays should each have label/to keys
+    for link_list_key in ("footer_links_explore", "footer_links_company"):
+        for link in data[link_list_key]:
+            assert "label" in link and "to" in link
+    # _id (mongo) must not leak
+    assert "_id" not in data
+
+
+def test_public_settings_no_auth_required():
+    # Use a fresh session with no cookies
+    r = requests.get(f"{API}/settings", timeout=20)
+    assert r.status_code == 200
+
+
+# PUT /api/admin/settings — non-admin / unauth / empty body / valid update + persist
+def test_admin_settings_put_unauth():
+    r = requests.put(f"{API}/admin/settings", json={"brand_name": "X"}, timeout=20)
+    assert r.status_code in (401, 403), r.text
+
+
+def test_admin_settings_put_non_admin_403():
+    # Fresh user each run so we don't depend on the temp_user fixture which
+    # gets cleaned up earlier in the suite.
+    u = _register_user("settingsban")
+    try:
+        r = requests.put(
+            f"{API}/admin/settings",
+            json={"brand_name": "Hacked"},
+            headers=auth(u["token"]),
+            timeout=20,
+        )
+        assert r.status_code == 403, r.text
+    finally:
+        # best-effort cleanup
+        admin_login = requests.post(f"{API}/auth/login", json=ADMIN, timeout=20)
+        if admin_login.status_code == 200:
+            tok = admin_login.json()["token"]
+            requests.delete(f"{API}/admin/users/{u['id']}",
+                            headers={"Authorization": f"Bearer {tok}"}, timeout=20)
+
+
+def test_admin_settings_put_empty_body_400(s, admin_token):
+    r = s.put(f"{API}/admin/settings", json={}, headers=auth(admin_token), timeout=20)
+    assert r.status_code == 400, r.text
+
+
+def test_admin_settings_put_updates_subset_and_persists(s, admin_token):
+    # Snapshot original
+    orig = s.get(f"{API}/settings", timeout=20).json()
+    new_copy = f"© TEST_{uuid.uuid4().hex[:6]} VoraStyle"
+    new_version = f"v-test-{uuid.uuid4().hex[:4]}"
+    new_explore = [
+        {"label": "TEST_Discover", "to": "/discover"},
+        {"label": "TEST_Library", "to": "/products"},
+    ]
+    body = {
+        "copyright_text": new_copy,
+        "version_label": new_version,
+        "footer_links_explore": new_explore,
+    }
+    try:
+        rp = s.put(f"{API}/admin/settings", json=body, headers=auth(admin_token), timeout=20)
+        assert rp.status_code == 200, rp.text
+        d = rp.json()
+        assert d["copyright_text"] == new_copy
+        assert d["version_label"] == new_version
+        assert len(d["footer_links_explore"]) == 2
+        assert d["footer_links_explore"][0]["label"] == "TEST_Discover"
+        # Untouched fields preserved
+        assert d["brand_name"] == orig["brand_name"]
+
+        # GET to verify persistence
+        rg = s.get(f"{API}/settings", timeout=20)
+        assert rg.status_code == 200
+        g = rg.json()
+        assert g["copyright_text"] == new_copy
+        assert g["version_label"] == new_version
+        assert g["footer_links_explore"][1]["label"] == "TEST_Library"
+    finally:
+        # Restore original values to avoid leaking state into Footer UI
+        restore = {
+            "copyright_text": orig["copyright_text"],
+            "version_label": orig["version_label"],
+            "footer_links_explore": orig["footer_links_explore"],
+        }
+        s.put(f"{API}/admin/settings", json=restore, headers=auth(admin_token), timeout=20)
+
+
+def test_admin_settings_put_link_array_sanitizes_dicts(s, admin_token):
+    orig = s.get(f"{API}/settings", timeout=20).json()
+    body = {
+        "footer_links_company": [
+            {"label": "TEST_About", "to": "/about", "extra_ignored": "x"},
+            {"label": "TEST_Contact", "to": "/contact"},
+        ]
+    }
+    try:
+        r = s.put(f"{API}/admin/settings", json=body, headers=auth(admin_token), timeout=20)
+        assert r.status_code == 200, r.text
+        d = r.json()
+        assert len(d["footer_links_company"]) == 2
+        # Server should strip unknown keys (extra_ignored)
+        for link in d["footer_links_company"]:
+            assert set(link.keys()) == {"label", "to"}
+    finally:
+        s.put(f"{API}/admin/settings",
+              json={"footer_links_company": orig["footer_links_company"]},
+              headers=auth(admin_token), timeout=20)
+
+
+# ---- Hardened /api/images/proxy regressions ----
+def test_image_proxy_ssrf_blocks_loopback(s):
+    r = s.get(f"{API}/images/proxy?url=http://127.0.0.1/foo.jpg", timeout=20)
+    assert r.status_code == 400, r.text
+
+
+def test_image_proxy_ssrf_blocks_localhost(s):
+    r = s.get(f"{API}/images/proxy?url=http://localhost/foo.jpg", timeout=20)
+    assert r.status_code == 400, r.text
+
+
+def test_image_proxy_ssrf_blocks_private_rfc1918(s):
+    r = s.get(f"{API}/images/proxy?url=http://10.0.0.1/foo.jpg", timeout=20)
+    assert r.status_code == 400, r.text
+
+
+def test_image_proxy_ssrf_blocks_link_local(s):
+    # AWS metadata IP — must be blocked
+    r = s.get(f"{API}/images/proxy?url=http://169.254.169.254/latest/meta-data/", timeout=20)
+    assert r.status_code == 400, r.text
+
+
+def test_image_proxy_unsplash_still_returns_image(s):
+    src = "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=200"
+    r = s.get(f"{API}/images/proxy?url={src}", timeout=30)
+    assert r.status_code == 200, r.text
+    assert r.headers.get("content-type", "").startswith("image/")
+    # CORS allow-origin so canvas reads succeed
+    assert r.headers.get("access-control-allow-origin") == "*"
+
+
+# Regression: backdrop response url is /api/files/* (same-origin) so canvas can preload it
+def test_backdrop_image_url_is_same_origin(s, admin_token):
+    r = s.post(f"{API}/images/generate-backdrop",
+               json={"preset": "marble"},
+               headers=auth(admin_token), timeout=120)
+    if r.status_code == 503:
+        pytest.skip("EMERGENT_LLM_KEY not configured")
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert "image_url" in data
+    iu = data["image_url"]
+    assert iu.startswith("/api/files/"), f"backdrop url not same-origin: {iu}"
+    # And that url must actually load
+    rf = s.get(f"{BASE_URL}{iu}", timeout=30)
+    assert rf.status_code == 200
+    assert rf.headers.get("content-type", "").startswith("image/")
