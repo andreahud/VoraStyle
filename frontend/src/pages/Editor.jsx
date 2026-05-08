@@ -89,6 +89,7 @@ export default function Editor() {
   const newItem = (p, x, y) => ({
     id: `it-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     product_id: p.id, image_url: p.image_url,
+    category: p.category || "", subcategory: p.subcategory || "",
     x, y, width: 180, height: 180, rotation: 0,
     flipped_x: false, flipped_y: false,
     z_index: items.length + 1,

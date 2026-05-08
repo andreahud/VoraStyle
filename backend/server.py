@@ -98,6 +98,12 @@ class CanvasItem(BaseModel):
     z_index: int = 1
     flipped_x: bool = False
     flipped_y: bool = False
+    # Carried over from the source product so set-level filters
+    # like /sets?subcategory=furniture can still match a moodboard
+    # whose authoring user didn't pick a dominant sub-category.
+    category: Optional[str] = ""
+    subcategory: Optional[str] = ""
+    variant_id: Optional[str] = ""  # if user picked a community variant
 
 
 class SetIn(BaseModel):
