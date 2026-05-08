@@ -1181,10 +1181,8 @@ async def generate_backdrop(body: BackdropIn, user: dict = Depends(get_current_u
     Banana. Pass either a `preset` key from BACKDROP_PRESETS or a free-text
     `prompt`. Returns {image_url: /api/files/...}."""
     import base64 as _b64
-    api_key = os.environ.get("EMERGENT_LLM_KEY", "")
-    if not api_key:
-        raise HTTPException(status_code=503, detail="Emergent LLM key not configured")
 
+    # Validate input first so a clear 400 surfaces even in dev envs without an LLM key.
     if body.preset and body.preset in BACKDROP_PRESETS:
         prompt = BACKDROP_PRESETS[body.preset]
     elif body.prompt and body.prompt.strip():
@@ -1194,6 +1192,10 @@ async def generate_backdrop(body: BackdropIn, user: dict = Depends(get_current_u
         )
     else:
         raise HTTPException(status_code=400, detail="Provide either a preset or a prompt")
+
+    api_key = os.environ.get("EMERGENT_LLM_KEY", "")
+    if not api_key:
+        raise HTTPException(status_code=503, detail="Emergent LLM key not configured")
 
     try:
         from emergentintegrations.llm.chat import LlmChat, UserMessage
@@ -1208,8 +1210,16 @@ async def generate_backdrop(body: BackdropIn, user: dict = Depends(get_current_u
             raise HTTPException(status_code=502, detail="Backdrop generation returned no image")
         img = images[0]
         img_bytes = _b64.b64decode(img["data"])
-        path = f"{APP_NAME}/backdrops/{user['id']}/{uuid.uuid4()}.png"
-        put_object(path, img_bytes, img.get("mime_type", "image/png"))
+        # Match the stored extension to the actual mime so the served Content-Type
+        # is consistent with the URL — Gemini sometimes returns image/jpeg.
+        mime = (img.get("mime_type") or "image/png").lower()
+        ext = "png"
+        if "jpeg" in mime or "jpg" in mime:
+            ext = "jpg"
+        elif "webp" in mime:
+            ext = "webp"
+        path = f"{APP_NAME}/backdrops/{user['id']}/{uuid.uuid4()}.{ext}"
+        put_object(path, img_bytes, mime)
         return {"image_url": f"/api/files/{path}", "preset": body.preset or "", "prompt": body.prompt or ""}
     except HTTPException:
         raise
