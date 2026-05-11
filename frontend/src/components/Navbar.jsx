@@ -114,7 +114,7 @@ export default function Navbar() {
           <span data-testid="nav-beta-tag" className="font-mono text-[8px] uppercase tracking-[0.25em] text-[#606C38] border border-[#606C38] px-1 py-[1px] leading-none translate-y-[-3px]">
             Beta
           </span>
-          <span className="hidden lg:inline font-mono text-[9px] uppercase tracking-[0.3em] text-[#595959] ml-1">creative curation collective</span>
+          <span className="hidden lg:inline font-mono text-[9px] uppercase tracking-[0.22em] text-[#595959] ml-1 whitespace-nowrap">curated interiors for aesthetic living</span>
         </Link>
 
         {/* Right: social icons + actions */}
