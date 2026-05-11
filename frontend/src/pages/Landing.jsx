@@ -66,9 +66,10 @@ export default function Landing() {
     const fetchSets = async (retry = 0) => {
       try {
         const params = new URLSearchParams();
-        // Lock the homepage feed to interior sets — keeps the visual journal
-        // cohesive with the "Romanticize Home" brand identity.
-        params.set("category", "interior");
+        // Homepage feed is locked to home-aesthetic content only: interior +
+        // design_elements categories (rooms + textures + visual building blocks).
+        // Fashion sets are excluded by design — this is "Romanticize Home".
+        params.set("category", "interior,design_elements");
         if (moodFilter) params.set("q", moodFilter);
         params.set("limit", "24");
         const { data } = await api.get(`/sets?${params.toString()}`);

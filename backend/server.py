@@ -826,7 +826,13 @@ async def list_sets(request: Request, category: Optional[str] = None,
                     limit: int = 30):
     query = {}
     if category and category != "all":
-        query["category"] = category
+        # Allow comma-separated values so the homepage can request
+        # "interior,design_elements" and get a single combined feed.
+        cats = [c.strip() for c in category.split(",") if c.strip()]
+        if len(cats) == 1:
+            query["category"] = cats[0]
+        elif len(cats) > 1:
+            query["category"] = {"$in": cats}
     if subcategory and subcategory != "all":
         # Filter against either the set's own subcategory OR any item inside the set
         query["$or"] = [
@@ -2341,11 +2347,13 @@ async def seed():
         BAD_URL_PATTERNS = [
             "kitchen-accessories", "kitchen_accessories", "kitchenware",
             "/kitchen/", "/dining/", "/bath/", "/cookware",
-            # Specific Unsplash IDs that have proven to be off-brand (Nike
-            # running shoes mis-tagged as interior by test fixtures, etc.)
+            # Specific items that read as off-brand in small thumbnails
+            # (saturated reds clash with the linen/sage palette):
+            "knoll-saarinen-executive-conference-chair",
+            # Nike running shoes mis-tagged as interior by test fixtures, etc.
             "1542291026-7eec264c27ff",
         ]
-        BAD_TITLE_PATTERNS = ["test_", "admin", "patch", "classifytest"]
+        BAD_TITLE_PATTERNS = ["test_", "admin", "patch", "classifytest", "nike"]
         raw_pool = await db.products.find(
             {
                 "category": "interior",
