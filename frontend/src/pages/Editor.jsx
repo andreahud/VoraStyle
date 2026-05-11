@@ -46,6 +46,7 @@ export default function Editor() {
   // Phase-2 palette extraction state (under-canvas swatch row).
   const [palette, setPalette] = useState([]);          // string[] of 5 hex colours
   const [palettePending, setPalettePending] = useState(false);
+  const [paletteAttached, setPaletteAttached] = useState(false); // surface on published Set?
   // Upload dialog state — file(s) + category + sub-category picked by the curator
   const [uploadFiles, setUploadFiles] = useState([]); // multi-file
   const [uploadCat, setUploadCat] = useState("fashion");
@@ -76,6 +77,7 @@ export default function Editor() {
       setTags((data.tags || []).join(", "));
       setBackdropUrl(data.backdrop_url || "");
       setPalette(Array.isArray(data.palette) ? data.palette : []);
+      setPaletteAttached(Boolean(data.palette_attached));
       setItems((data.items || []).map((it, i) => ({ ...it, id: `it-${i}-${Math.random().toString(36).slice(2, 8)}` })));
     }).catch(() => {});
   }, [id]);
@@ -250,6 +252,7 @@ export default function Editor() {
         subcategory: dominantSub,
         backdrop_url: backdropUrl || "",
         palette: palette || [],
+        palette_attached: paletteAttached,
         tags: tags.split(",").map((t) => t.trim()).filter(Boolean),
         items: items.map(({ id: _, ...rest }) => rest),
       };
@@ -402,40 +405,60 @@ export default function Editor() {
           </div>
 
           {/* Palette strip — extracted from the composition on demand. Pure
-              artistic feature: distills the canvas to a 5-colour bar. */}
+              artistic feature: distills the canvas to a 5-colour bar. Curators
+              can optionally Attach the palette to the published Set, where it
+              renders as an elegant HEX-labelled strip below the canvas. */}
           <div className="px-6 pb-4 pt-3" data-testid="palette-strip-wrap">
             <div className="flex items-center justify-between mb-2">
               <div className="font-mono text-[10px] uppercase tracking-[0.28em] text-[#606C38]">
                 § Composition palette
               </div>
-              <button
-                type="button"
-                data-testid="extract-palette"
-                disabled={palettePending || items.length === 0}
-                onClick={async () => {
-                  setPalettePending(true);
-                  try {
-                    const p = await extractPalette(items, { count: 5 });
-                    if (p.length === 0) { toast.error("Couldn't read the palette — try adding more items."); }
-                    else setPalette(p);
-                  } catch (e) { toast.error("Palette extraction failed."); }
-                  finally { setPalettePending(false); }
-                }}
-                className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#606C38] hover:text-[#4A5429] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer inline-flex items-center gap-1.5"
-              >
-                <Sparkles className="w-3 h-3" />
-                {palettePending ? "Reading…" : palette.length ? "Re-extract" : "Extract palette"}
-              </button>
+              <div className="flex items-center gap-3">
+                {palette.length > 0 && (
+                  <label data-testid="palette-attach-toggle" className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.22em] text-[#5C5C5C] hover:text-[#333333] cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={paletteAttached}
+                      onChange={(e) => setPaletteAttached(e.target.checked)}
+                      className="accent-[#606C38] w-3 h-3 cursor-pointer"
+                    />
+                    Attach to composition
+                  </label>
+                )}
+                <button
+                  type="button"
+                  data-testid="extract-palette"
+                  disabled={palettePending || items.length === 0}
+                  onClick={async () => {
+                    setPalettePending(true);
+                    try {
+                      const p = await extractPalette(items, { count: 5 });
+                      if (p.length === 0) { toast.error("Couldn't read the palette — try adding more items."); }
+                      else setPalette(p);
+                    } catch (e) { toast.error("Palette extraction failed."); }
+                    finally { setPalettePending(false); }
+                  }}
+                  className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#606C38] hover:text-[#4A5429] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer inline-flex items-center gap-1.5"
+                >
+                  <Sparkles className="w-3 h-3" />
+                  {palettePending ? "Reading…" : palette.length ? "Re-extract" : "Extract palette"}
+                </button>
+              </div>
             </div>
             {palette.length > 0 ? (
-              <div className="flex h-9 border border-[#E7E3DC]" data-testid="palette-strip">
-                {palette.map((c, i) => (
-                  <div key={i} className="flex-1 relative group" style={{ backgroundColor: c }}>
-                    <span className="absolute inset-x-0 bottom-1 text-center font-mono text-[9px] uppercase tracking-[0.18em] text-white/0 group-hover:text-white/95 transition-colors">
+              <div data-testid="palette-strip">
+                <div className="flex h-9 border border-[#E7E3DC]">
+                  {palette.map((c, i) => (
+                    <div key={i} className="flex-1" style={{ backgroundColor: c }} title={c} />
+                  ))}
+                </div>
+                <div className="flex mt-1">
+                  {palette.map((c, i) => (
+                    <div key={i} className="flex-1 text-center font-mono text-[9px] uppercase tracking-[0.18em] text-[#5C5C5C]">
                       {c}
-                    </span>
-                  </div>
-                ))}
+                    </div>
+                  ))}
+                </div>
               </div>
             ) : (
               <div className="h-9 border border-dashed border-[#DCD6D0] flex items-center justify-center font-mono text-[9px] uppercase tracking-[0.22em] text-[#5C5C5C]">

@@ -54,7 +54,7 @@ export default function Navbar() {
           {navItem("/", "Home", "nav-home")}
           {navItem("/discover", "Journal", "nav-discover")}
           {navItem("/editor", "Studio", "nav-create-link")}
-          {navItem("/products", "The Curator", "nav-products")}
+          {navItem("/products", "The Archive Tool", "nav-products")}
           {user?.role === "admin" && navItem("/admin", "Admin", "nav-admin")}
         </div>
         <div className="md:hidden" />

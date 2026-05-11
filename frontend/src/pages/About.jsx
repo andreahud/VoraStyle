@@ -37,7 +37,7 @@ export default function About() {
           {
             icon: Layers,
             title: "Open library",
-            body: "Every clip you save makes the next curator's set easier. The Curator extension and product library are deliberately frictionless — what you find, the collective inherits.",
+            body: "Every clip you save makes the next curator's set easier. The Archive Tool extension and product library are deliberately frictionless — what you find, the collective inherits.",
           },
           {
             icon: Users,

@@ -117,6 +117,7 @@ class SetIn(BaseModel):
     category: str = "interior"
     subcategory: Optional[str] = ""
     palette: List[str] = []
+    palette_attached: Optional[bool] = False
     backdrop_url: Optional[str] = ""
 
 
@@ -798,6 +799,7 @@ async def create_set(body: SetIn, user: dict = Depends(get_current_user)):
         "category": body.category,
         "subcategory": body.subcategory or "",
         "palette": body.palette or [],
+        "palette_attached": bool(body.palette_attached),
         "backdrop_url": body.backdrop_url or "",
         "featured": False,
         "author_id": user["id"],

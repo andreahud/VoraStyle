@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import api, { resolveImageUrl } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
-import { Heart, MessageCircle, Send, ArrowLeft } from "lucide-react";
+import { Heart, MessageCircle, Send, ArrowLeft, ShoppingBag, X, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 
 export default function SetDetail() {
@@ -13,14 +13,37 @@ export default function SetDetail() {
   const [comments, setComments] = useState([]);
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(true);
+  const [products, setProducts] = useState([]); // hydrated for the Provenance drawer
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
-  const load = async () => {
+  const load = async (retry = 0) => {
     setLoading(true);
-    const [s, c] = await Promise.all([api.get(`/sets/${id}`), api.get(`/sets/${id}/comments`)]);
-    setSet(s.data); setComments(c.data); setLoading(false);
+    try {
+      const [s, c] = await Promise.all([api.get(`/sets/${id}`), api.get(`/sets/${id}/comments`)]);
+      setSet(s.data); setComments(c.data); setLoading(false);
+    } catch (e) {
+      if (retry < 2) setTimeout(() => load(retry + 1), 600 * (retry + 1));
+      else { setLoading(false); toast.error("Couldn't load this set"); }
+    }
   };
 
-  useEffect(() => { load(); }, [id]);
+  useEffect(() => { load(); /* eslint-disable-next-line */ }, [id]);
+
+  // Hydrate product records lazily once the drawer opens — keeps SetDetail
+  // initial render snappy and avoids fetching when nobody opens the drawer.
+  useEffect(() => {
+    if (!drawerOpen || !set) return;
+    if (products.length > 0) return;
+    const ids = Array.from(new Set(
+      (set.items || []).map(it => it.product_id).filter(Boolean)
+    ));
+    if (ids.length === 0) { setProducts([]); return; }
+    Promise.allSettled(
+      ids.map(pid => api.get(`/products/${pid}`).then(r => r.data).catch(() => null))
+    ).then((rs) => {
+      setProducts(rs.map(r => r.status === "fulfilled" ? r.value : null).filter(Boolean));
+    });
+  }, [drawerOpen, set, products.length]);
 
   const toggleLike = async () => {
     if (!user) { toast.error("Login to like"); return; }
@@ -37,57 +60,99 @@ export default function SetDetail() {
     setSet({ ...set, comments_count: (set.comments_count || 0) + 1 });
   };
 
-  if (loading || !set) return <div className="min-h-[60vh] flex items-center justify-center font-mono text-xs uppercase tracking-widest">Loading…</div>;
+  if (loading || !set) {
+    return <div className="min-h-[60vh] flex items-center justify-center font-mono text-xs uppercase tracking-widest">Loading…</div>;
+  }
+
+  // Count how many canvas items are linked to real products (vs. raw clips / backdrops)
+  const sourceableCount = (set.items || []).filter(it => it.product_id).length;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-8 py-12">
       <Link to="/discover" className="font-mono text-xs uppercase tracking-widest inline-flex items-center gap-1 mb-6 hover:text-[#606C38]">
-        <ArrowLeft className="w-3 h-3" /> Back to discover
+        <ArrowLeft className="w-3 h-3" /> Back to the journal
       </Link>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
-        <div
-          className="md:col-span-2 border border-[#E5E5E5] bg-white relative"
-          style={{
-            aspectRatio: "1 / 1",
-            backgroundImage: set.backdrop_url ? `url(${resolveImageUrl(set.backdrop_url)})` : undefined,
-            backgroundSize: "cover",
-            backgroundPosition: "center",
-          }}
-          data-testid="set-canvas-view"
-        >
-          {set.items.map((it, i) => {
-            const sx = it.flipped_x ? -1 : 1;
-            const sy = it.flipped_y ? -1 : 1;
-            return (
-            <div
-              key={i}
-              className="absolute"
-              style={{
-                left: `${(it.x / 800) * 100}%`,
-                top: `${(it.y / 800) * 100}%`,
-                width: `${(it.width / 800) * 100}%`,
-                height: `${(it.height / 800) * 100}%`,
-                zIndex: it.z_index,
-              }}
-            >
-              <img
-                src={resolveImageUrl(it.image_url)}
-                alt=""
-                className="w-full h-full object-contain"
-                style={{ transform: `rotate(${it.rotation}deg) scale(${sx}, ${sy})` }}
-              />
-              {it.variant_author_username && (
-                <div
-                  data-testid={`set-attribution-chip-${i}`}
-                  title={`Edited by @${it.variant_author_username}${it.variant_kind ? ` · ${it.variant_kind}` : ""}`}
-                  className="absolute -top-2 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 px-1.5 py-[2px] bg-white border border-[#606C38] font-mono text-[8px] uppercase tracking-[0.2em] whitespace-nowrap shadow-sm"
-                >
-                  <span className="text-[#606C38]">◇</span>
-                  <span className="text-[#333333]">@{it.variant_author_username}</span>
-                </div>
-              )}
+        <div className="md:col-span-2">
+          <div
+            className="border border-[#E5E5E5] bg-white relative"
+            style={{
+              aspectRatio: "1 / 1",
+              backgroundImage: set.backdrop_url ? `url(${resolveImageUrl(set.backdrop_url)})` : undefined,
+              backgroundSize: "cover",
+              backgroundPosition: "center",
+            }}
+            data-testid="set-canvas-view"
+          >
+            {set.items.map((it, i) => {
+              const sx = it.flipped_x ? -1 : 1;
+              const sy = it.flipped_y ? -1 : 1;
+              return (
+              <div
+                key={i}
+                className="absolute"
+                style={{
+                  left: `${(it.x / 800) * 100}%`,
+                  top: `${(it.y / 800) * 100}%`,
+                  width: `${(it.width / 800) * 100}%`,
+                  height: `${(it.height / 800) * 100}%`,
+                  zIndex: it.z_index,
+                }}
+              >
+                <img
+                  src={resolveImageUrl(it.image_url)}
+                  alt=""
+                  className="w-full h-full object-contain"
+                  style={{ transform: `rotate(${it.rotation}deg) scale(${sx}, ${sy})` }}
+                />
+                {it.variant_author_username && (
+                  <div
+                    data-testid={`set-attribution-chip-${i}`}
+                    title={`Edited by @${it.variant_author_username}${it.variant_kind ? ` · ${it.variant_kind}` : ""}`}
+                    className="absolute -top-2 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 px-1.5 py-[2px] bg-white border border-[#606C38] font-mono text-[8px] uppercase tracking-[0.2em] whitespace-nowrap shadow-sm"
+                  >
+                    <span className="text-[#606C38]">◇</span>
+                    <span className="text-[#333333]">@{it.variant_author_username}</span>
+                  </div>
+                )}
+              </div>
+            );})}
+          </div>
+
+          {/* Attached palette strip — only renders when the curator chose
+              "Attach to composition" in the Studio. Renders an elegant 5-cell
+              bar with HEX labels under the canvas. */}
+          {set.palette_attached && Array.isArray(set.palette) && set.palette.length > 0 && (
+            <div className="mt-4" data-testid="attached-palette">
+              <div className="flex h-10 border border-[#E7E3DC]">
+                {set.palette.map((c, i) => (
+                  <div key={i} className="flex-1" style={{ backgroundColor: c }} title={c} />
+                ))}
+              </div>
+              <div className="flex mt-1.5">
+                {set.palette.map((c, i) => (
+                  <div key={i} className="flex-1 text-center font-mono text-[10px] uppercase tracking-[0.22em] text-[#5C5C5C]">
+                    {c}
+                  </div>
+                ))}
+              </div>
             </div>
-          );})}
+          )}
+
+          {/* View Collection (Provenance) trigger */}
+          {sourceableCount > 0 && (
+            <div className="mt-5">
+              <button
+                type="button"
+                data-testid="open-collection-drawer"
+                onClick={() => setDrawerOpen(true)}
+                className="inline-flex items-center gap-2 px-5 py-3 bg-[#606C38] hover:bg-[#4A5429] text-[#F5F5F3] font-mono text-[11px] uppercase tracking-[0.22em] transition-colors"
+              >
+                <ShoppingBag className="w-3.5 h-3.5" />
+                View collection · {sourceableCount} {sourceableCount === 1 ? "item" : "items"}
+              </button>
+            </div>
+          )}
         </div>
 
         <div>
@@ -148,6 +213,106 @@ export default function SetDetail() {
           </div>
         </div>
       </div>
+
+      {/* ---------- Collection (Provenance) Drawer ---------- */}
+      {drawerOpen && (
+        <div className="fixed inset-0 z-50 flex" data-testid="collection-drawer">
+          <button
+            type="button"
+            aria-label="Close drawer"
+            onClick={() => setDrawerOpen(false)}
+            className="flex-1 bg-[#333333]/45 backdrop-blur-[2px] cursor-default"
+            data-testid="drawer-backdrop"
+          />
+          <aside className="w-full sm:w-[420px] bg-[#F5F5F3] h-full overflow-y-auto shadow-2xl animate-in slide-in-from-right duration-300">
+            <div className="sticky top-0 bg-[#F5F5F3] border-b border-[#E7E3DC] px-6 py-5 flex items-center justify-between z-10">
+              <div>
+                <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#606C38]">§ Provenance</div>
+                <h2 className="font-heading text-2xl text-[#333333] mt-1.5 leading-tight">Inside the composition</h2>
+              </div>
+              <button
+                type="button"
+                data-testid="drawer-close"
+                onClick={() => setDrawerOpen(false)}
+                className="w-8 h-8 inline-flex items-center justify-center text-[#5C5C5C] hover:text-[#333333] hover:bg-[#DCD6D0] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="px-6 py-5 space-y-4">
+              <p className="font-body text-[13px] text-[#5C5C5C] leading-relaxed">
+                Every piece in this set, with credit and source. Tap a row to visit the original listing — no affiliate, no tracking, just where to find it.
+              </p>
+
+              {products.length === 0 ? (
+                <div className="py-10 text-center font-mono text-[10px] uppercase tracking-[0.22em] text-[#5C5C5C]">
+                  Hydrating items…
+                </div>
+              ) : (
+                <ul className="space-y-3" data-testid="drawer-items">
+                  {products.map((p) => (
+                    <li key={p.id} data-testid={`drawer-item-${p.id}`} className="border border-[#E7E3DC] bg-white">
+                      <a
+                        href={p.source_url || "#"}
+                        target={p.source_url ? "_blank" : undefined}
+                        rel={p.source_url ? "noopener noreferrer" : undefined}
+                        onClick={(e) => { if (!p.source_url) e.preventDefault(); }}
+                        className="flex gap-3 p-3 group"
+                      >
+                        <div className="w-20 h-20 bg-[#EFEAE2] overflow-hidden shrink-0">
+                          {p.image_url && (
+                            <img src={resolveImageUrl(p.image_url)} alt={p.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                          )}
+                        </div>
+                        <div className="flex-1 min-w-0 flex flex-col justify-between">
+                          <div>
+                            {p.brand && (
+                              <div className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#606C38] truncate">{p.brand}</div>
+                            )}
+                            <div className="font-heading text-base text-[#333333] leading-tight truncate" data-testid={`drawer-item-title-${p.id}`}>
+                              {p.title}
+                            </div>
+                          </div>
+                          <div className="flex items-center justify-between mt-1">
+                            <span className="font-body text-sm text-[#333333]" data-testid={`drawer-item-price-${p.id}`}>
+                              {p.price || <span className="text-[#A0998E] italic">price unlisted</span>}
+                            </span>
+                            {p.source_url ? (
+                              <span data-testid={`drawer-item-source-${p.id}`} className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.2em] text-[#606C38] group-hover:text-[#4A5429]">
+                                Go to source <ExternalLink className="w-3 h-3" />
+                              </span>
+                            ) : (
+                              <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#A0998E]">no link</span>
+                            )}
+                          </div>
+                        </div>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {/* Palette echo inside the drawer — if attached */}
+              {set.palette_attached && set.palette?.length > 0 && (
+                <div className="pt-4 border-t border-[#E7E3DC]" data-testid="drawer-palette">
+                  <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#606C38] mb-2">§ Palette</div>
+                  <div className="flex h-8">
+                    {set.palette.map((c, i) => (
+                      <div key={i} className="flex-1" style={{ backgroundColor: c }} title={c} />
+                    ))}
+                  </div>
+                  <div className="flex mt-1">
+                    {set.palette.map((c, i) => (
+                      <div key={i} className="flex-1 text-center font-mono text-[9px] uppercase tracking-[0.2em] text-[#5C5C5C]">{c}</div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </aside>
+        </div>
+      )}
     </div>
   );
 }
