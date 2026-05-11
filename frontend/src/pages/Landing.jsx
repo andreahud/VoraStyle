@@ -66,6 +66,9 @@ export default function Landing() {
     const fetchSets = async (retry = 0) => {
       try {
         const params = new URLSearchParams();
+        // Lock the homepage feed to interior sets — keeps the visual journal
+        // cohesive with the "Romanticize Home" brand identity.
+        params.set("category", "interior");
         if (moodFilter) params.set("q", moodFilter);
         params.set("limit", "24");
         const { data } = await api.get(`/sets?${params.toString()}`);

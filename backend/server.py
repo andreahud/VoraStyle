@@ -2266,7 +2266,7 @@ async def seed():
             "Black silk, a wool beret, a single red accent. Rive Gauche, in 7 pieces.",
             "fashion",
             ["parisian", "chic", "noir", "classic", "beret"],
-            ["#1A1A1A", "#FFFFFF", "#E03C31", "#C9A864", "#1B2740"],
+            ["#333333", "#FFFFFF", "#606C38", "#C9A864", "#1B2740"],
             [
                 {"match": "Black Slip Dress",      "x":  80, "y":  80, "w": 290, "h": 460},
                 {"match": "Black Loafers",         "x":  80, "y": 570, "w": 240, "h": 160},
@@ -2277,6 +2277,167 @@ async def seed():
                 {"match": "Leather Belt",          "x": 360, "y": 580, "w": 420, "h": 130},
             ],
         )
+
+    # ----- Mood-themed interior sets (auto-curated from interior product pool) -----
+    # Ensures the homepage Journal feed (which filters category=interior) always
+    # has enough on-brand sets to look full. Each mood pulls a small ROUND-ROBIN
+    # of interior products so the cards visually differ.
+    MOOD_SETS = [
+        {
+            "title": "Rainy Sunday · Window Seat",
+            "description": "Soft light through linen, a paperback abandoned mid-sentence, the kettle whistling somewhere off-frame.",
+            "tags": ["rainy-sunday", "cozy", "soft-light", "quiet-luxury"],
+            "palette": ["#EFEAE2", "#DCD6D0", "#606C38", "#5C5751", "#333333"],
+        },
+        {
+            "title": "Coastal Morning · Slow",
+            "description": "Driftwood, raw linen, ceramics that have seen the sea. Salt in the air, no agenda.",
+            "tags": ["coastal-morning", "linen", "ceramic", "natural"],
+            "palette": ["#F5F0E6", "#D8CFC0", "#9CB3A8", "#7A8D85", "#333333"],
+        },
+        {
+            "title": "Linen Daydream",
+            "description": "Everything washed once too often, in the best way. An afternoon you didn't plan.",
+            "tags": ["linen-daydream", "soft", "neutral", "minimal"],
+            "palette": ["#F4ECDF", "#E2D3BB", "#B5A48B", "#7E6F58", "#333333"],
+        },
+        {
+            "title": "Slow Apartment · Sunday",
+            "description": "Plants outpacing the morning, vinyl warm in the corner. Living small, living well.",
+            "tags": ["slow-apartment", "plants", "warm", "lived-in"],
+            "palette": ["#EAE3D2", "#C9B89B", "#606C38", "#4A5429", "#333333"],
+        },
+        {
+            "title": "Warm Concrete · Atelier",
+            "description": "Polished plaster, oversized arches, light that moves through the room slowly enough to read by.",
+            "tags": ["warm-concrete", "atelier", "architectural", "modern-organic"],
+            "palette": ["#EFE9DD", "#D6CBB6", "#8B7E68", "#5C5340", "#333333"],
+        },
+        {
+            "title": "Cozy Corner · Reading Nook",
+            "description": "A bouclé chair, a half-drunk coffee, four blankets in three colours of beige.",
+            "tags": ["cozy-corner", "reading", "neutral", "lived-in"],
+            "palette": ["#F0E9DD", "#DCC9B0", "#9B8569", "#5E4F3E", "#333333"],
+        },
+    ]
+    # ----- Re-curate mood sets if any of them are missing OR contain
+    # off-brand kitchen / fashion items (legacy seed). Wipe non-featured
+    # mood-tagged sets so the re-seed has a clean slate.
+    MOOD_TAGS = ["rainy-sunday", "coastal-morning", "linen-daydream",
+                 "slow-apartment", "warm-concrete", "cozy-corner"]
+    await db.sets.delete_many({
+        "category": "interior",
+        "tags": {"$in": MOOD_TAGS},
+        "featured": {"$ne": True},
+    })
+
+    if await db.sets.count_documents({"category": "interior", "tags": {"$in": MOOD_TAGS}}) < len(MOOD_SETS):
+        # Pull a pool of MOODY home products only. We filter by both
+        # subcategory AND image-url path because the upstream seed data
+        # (dummyjson) mis-classified a lot of kitchenware as "decor" — the
+        # url-path exclusion keeps furnishings, plants, frames, art etc. in
+        # the pool while booting the whisks and graters out.
+        MOODY_SUBS = ["furniture", "art", "lighting", "bedding", "decor", "rugs"]
+        BAD_URL_PATTERNS = [
+            "kitchen-accessories", "kitchen_accessories", "kitchenware",
+            "/kitchen/", "/dining/", "/bath/", "/cookware",
+            # Specific Unsplash IDs that have proven to be off-brand (Nike
+            # running shoes mis-tagged as interior by test fixtures, etc.)
+            "1542291026-7eec264c27ff",
+        ]
+        BAD_TITLE_PATTERNS = ["test_", "admin", "patch", "classifytest"]
+        raw_pool = await db.products.find(
+            {
+                "category": "interior",
+                "subcategory": {"$in": MOODY_SUBS},
+                "image_url": {"$nin": ["", None]},
+            },
+            {"_id": 0},
+        ).sort("created_at", -1).limit(300).to_list(300)
+        # Dedupe by image_url so we don't end up with a "set" that's the same
+        # photo five times, then shuffle so each mood gets a different starting
+        # slice on every reseed.
+        import random as _rnd
+        seen_urls = set()
+        interior_pool = []
+        for p in raw_pool:
+            u = p.get("image_url") or ""
+            t = (p.get("title") or "").lower()
+            if u in seen_urls:
+                continue
+            if any(pat in u.lower() for pat in BAD_URL_PATTERNS):
+                continue
+            if any(pat in t for pat in BAD_TITLE_PATTERNS):
+                continue
+            seen_urls.add(u)
+            interior_pool.append(p)
+        _rnd.shuffle(interior_pool)
+        if interior_pool:
+            curator_user = await db.users.find_one({"email": curator_email})
+            # Predefined gallery-style layouts (5 items per set, varied)
+            LAYOUT_GRIDS = [
+                [
+                    {"x":  90, "y":  90, "w": 320, "h": 280},
+                    {"x": 440, "y":  90, "w": 280, "h": 280},
+                    {"x":  90, "y": 410, "w": 260, "h": 300},
+                    {"x": 380, "y": 410, "w": 220, "h": 300},
+                    {"x": 620, "y": 410, "w": 100, "h": 300},
+                ],
+                [
+                    {"x":  80, "y": 100, "w": 320, "h": 360},
+                    {"x": 430, "y":  90, "w": 290, "h": 220},
+                    {"x": 430, "y": 330, "w": 290, "h": 130},
+                    {"x":  80, "y": 490, "w": 320, "h": 220},
+                    {"x": 430, "y": 490, "w": 290, "h": 220},
+                ],
+                [
+                    {"x": 100, "y": 100, "w": 600, "h": 300},
+                    {"x": 100, "y": 420, "w": 280, "h": 280},
+                    {"x": 410, "y": 420, "w": 290, "h": 280},
+                    {"x":  80, "y":  30, "w":  80, "h":  60},
+                    {"x": 640, "y": 720, "w":  80, "h":  60},
+                ],
+            ]
+            for i, mood in enumerate(MOOD_SETS):
+                # Skip if a set with this exact title already exists
+                if await db.sets.find_one({"title": mood["title"]}):
+                    continue
+                # Round-robin slice of 5 products from the interior pool
+                start = (i * 5) % max(1, len(interior_pool) - 5)
+                chosen = interior_pool[start:start + 5]
+                if len(chosen) < 3:
+                    continue
+                grid = LAYOUT_GRIDS[i % len(LAYOUT_GRIDS)]
+                items = []
+                for j, p in enumerate(chosen[:5]):
+                    g = grid[j % len(grid)]
+                    items.append({
+                        "product_id": p["id"],
+                        "image_url": p["image_url"],
+                        "x": g["x"], "y": g["y"],
+                        "width": g["w"], "height": g["h"],
+                        "rotation": 0,
+                        "z_index": j + 1,
+                        "flipped_x": False, "flipped_y": False,
+                    })
+                await db.sets.insert_one({
+                    "id": str(uuid.uuid4()),
+                    "title": mood["title"],
+                    "description": mood["description"],
+                    "cover_image": items[0]["image_url"],
+                    "items": items,
+                    "tags": mood["tags"],
+                    "category": "interior",
+                    "subcategory": "",
+                    "palette": mood["palette"],
+                    "featured": False,
+                    "backdrop_url": "",
+                    "author_id": curator_user["id"],
+                    "likes_count": 0,
+                    "comments_count": 0,
+                    "created_at": datetime.now(timezone.utc).isoformat(),
+                })
+                await db.users.update_one({"id": curator_user["id"]}, {"$inc": {"sets_count": 1}})
 
 
 @app.on_event("startup")
