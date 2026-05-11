@@ -81,12 +81,25 @@ export default function SetDetail() {
         <div className="md:col-span-2">
           <div
             className="border border-[#E5E5E5] bg-white relative"
-            style={{
-              aspectRatio: "1 / 1",
-              backgroundImage: set.backdrop_url ? `url(${resolveImageUrl(set.backdrop_url)})` : undefined,
-              backgroundSize: "cover",
-              backgroundPosition: "center",
-            }}
+            style={(() => {
+              const s = { aspectRatio: "1 / 1" };
+              if (!set.backdrop_url) return s;
+              if (set.backdrop_url.startsWith(":light/")) {
+                const LIGHT_GRADIENTS = {
+                  moody: "linear-gradient(135deg, #2F2A26 0%, #3D3934 60%, #5B524A 100%)",
+                  linen: "linear-gradient(135deg, #F5F0E7 0%, #EFE7DA 60%, #E5DCC8 100%)",
+                  amber: "linear-gradient(135deg, #C6916A 0%, #D9A77F 50%, #E9C39D 100%)",
+                };
+                const key = set.backdrop_url.slice(":light/".length);
+                return { ...s, background: LIGHT_GRADIENTS[key] || "#FFFFFF" };
+              }
+              return {
+                ...s,
+                backgroundImage: `url(${resolveImageUrl(set.backdrop_url)})`,
+                backgroundSize: "cover",
+                backgroundPosition: "center",
+              };
+            })()}
             data-testid="set-canvas-view"
           >
             {set.items.map((it, i) => {

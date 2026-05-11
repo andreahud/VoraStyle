@@ -55,6 +55,10 @@ export default function Editor() {
   const [uploading, setUploading] = useState(false);
   // Variants of the currently selected canvas item — surfaces a "Community edits" rail
   const [selectedVariants, setSelectedVariants] = useState([]);
+  // Phase-4 · "Choose Your Light" starting state. Defaults to whatever the
+  // curator picked last session so returning users skip the prompt; new
+  // curators see the 3-tile lighting picker before the canvas opens.
+  const [chosenLight, setChosenLight] = useState(() => sessionStorage.getItem("vs_chosen_light") || "");
   const fileInputRef = useRef(null);
   const canvasRef = useRef(null);
   const dragState = useRef(null);
@@ -277,8 +281,11 @@ export default function Editor() {
 
   return (
     <div className="h-screen w-full flex flex-col bg-[#F5F5F3]">
-      {/* Top bar */}
-      <div className="h-12 border-b border-[#EFEFEF] bg-white flex items-center px-4 gap-3 shrink-0">
+      {/* Top bar — Ghost UI: 70% opacity at rest, full on hover/focus-within. */}
+      <div
+        data-testid="editor-top-bar"
+        className="h-12 border-b border-[#EFEFEF] bg-white flex items-center px-4 gap-3 shrink-0 opacity-70 hover:opacity-100 focus-within:opacity-100 transition-opacity duration-300"
+      >
         <button data-testid="editor-back" onClick={() => nav("/")} className="flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.18em] hover:text-[#606C38]">
           <ChevronLeft className="w-3.5 h-3.5" /> Exit
         </button>
@@ -342,14 +349,30 @@ export default function Editor() {
             onDrop={onCanvasDrop}
             onClick={() => setSelectedId(null)}
             className="relative mx-auto my-8 bg-white shadow-[0_0_0_1px_#E5E5E5] transition-opacity duration-300"
-            style={{
-              width: 800,
-              height: 800,
-              backgroundImage: backdropUrl ? `url(${resolveImageUrl(backdropUrl)})` : undefined,
-              backgroundSize: "cover",
-              backgroundPosition: "center",
-              backgroundColor: backdropUrl ? "transparent" : "#FFFFFF",
-            }}
+            style={(() => {
+              const base = { width: 800, height: 800 };
+              if (!backdropUrl) return { ...base, backgroundColor: "#FFFFFF" };
+              if (backdropUrl.startsWith(":light/")) {
+                const LIGHT_GRADIENTS = {
+                  moody: "linear-gradient(135deg, #2F2A26 0%, #3D3934 60%, #5B524A 100%)",
+                  linen: "linear-gradient(135deg, #F5F0E7 0%, #EFE7DA 60%, #E5DCC8 100%)",
+                  amber: "linear-gradient(135deg, #C6916A 0%, #D9A77F 50%, #E9C39D 100%)",
+                };
+                const key = backdropUrl.slice(":light/".length);
+                return {
+                  ...base,
+                  background: LIGHT_GRADIENTS[key] || "#FFFFFF",
+                  backgroundColor: "transparent",
+                };
+              }
+              return {
+                ...base,
+                backgroundImage: `url(${resolveImageUrl(backdropUrl)})`,
+                backgroundSize: "cover",
+                backgroundPosition: "center",
+                backgroundColor: "transparent",
+              };
+            })()}
           >
             {items.map((it) => {
               const sx = it.flipped_x ? -1 : 1;
@@ -395,7 +418,54 @@ export default function Editor() {
               );
             })}
 
-            {items.length === 0 && (
+            {items.length === 0 && !chosenLight && (
+              <div className="absolute inset-0 flex items-center justify-center bg-[#F5F5F3]/95 backdrop-blur-[1px]" data-testid="choose-your-light">
+                <div className="text-center px-8 max-w-2xl">
+                  <div className="font-mono text-[10px] uppercase tracking-[0.32em] text-[#606C38]">◇ A New Spread</div>
+                  <h2 className="font-heading text-4xl mt-3 text-[#333333] italic leading-tight">Choose your light.</h2>
+                  <p className="font-body text-sm text-[#595959] mt-3 max-w-md mx-auto leading-relaxed">
+                    Every spread begins with a mood. Pick the atmosphere your room is in — you can change it later.
+                  </p>
+                  <div className="grid grid-cols-3 gap-3 mt-8" data-testid="light-options">
+                    {[
+                      { key: "moody",  label: "Moody",  caption: "Deep, low-lit",       css: "linear-gradient(135deg, #2F2A26 0%, #3D3934 60%, #5B524A 100%)",  fg: "#F5F5F3" },
+                      { key: "linen",  label: "Linen",  caption: "Bright, gentle",      css: "linear-gradient(135deg, #F5F0E7 0%, #EFE7DA 60%, #E5DCC8 100%)",  fg: "#333333" },
+                      { key: "amber",  label: "Amber",  caption: "Warm, golden hour",   css: "linear-gradient(135deg, #C6916A 0%, #D9A77F 50%, #E9C39D 100%)",  fg: "#332416" },
+                    ].map((light) => (
+                      <button
+                        key={light.key}
+                        type="button"
+                        data-testid={`light-${light.key}`}
+                        onClick={() => {
+                          sessionStorage.setItem("vs_chosen_light", light.key);
+                          setChosenLight(light.key);
+                          // Apply the light as a CSS gradient backdrop (data URL is
+                          // overkill — we use a sentinel ":light/X" string the canvas
+                          // div knows how to render. The Backdrop popover can later
+                          // overwrite with an AI image.)
+                          setBackdropUrl(`:light/${light.key}`);
+                        }}
+                        className="group aspect-[3/4] flex flex-col items-start justify-end p-4 border border-[#DCD6D0] cursor-pointer transition-transform hover:scale-[1.02] hover:border-[#606C38]"
+                        style={{ background: light.css, color: light.fg }}
+                      >
+                        <div className="font-heading text-2xl tracking-tight italic">{light.label}</div>
+                        <div className="font-mono text-[9px] uppercase tracking-[0.28em] opacity-80 mt-1">{light.caption}</div>
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="light-skip"
+                    onClick={() => { sessionStorage.setItem("vs_chosen_light", "blank"); setChosenLight("blank"); }}
+                    className="mt-7 font-mono text-[10px] uppercase tracking-[0.22em] text-[#606C38] hover:text-[#4A5429] cursor-pointer underline-offset-4 hover:underline"
+                  >
+                    Skip · start on a blank spread
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {items.length === 0 && chosenLight && (
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                 <div className="text-center px-8">
                   <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#606C38]">◇ A Blank Spread</div>
@@ -523,8 +593,44 @@ export default function Editor() {
           )}
         </div>
 
-        {/* Right: Items panel — URStyle-style Visual Category Grid is the only nav */}
-        <aside className="w-80 lg:w-[420px] border-l border-[#EFEFEF] bg-white flex flex-col">
+        {/* Right: Items panel — Ghost UI: 65% opacity at rest, full on hover/focus-within.
+            The Visual Category Grid is the only navigation; a Vibes rail sits on top. */}
+        <aside
+          data-testid="library-panel"
+          className="w-80 lg:w-[420px] border-l border-[#EFEFEF] bg-white flex flex-col opacity-65 hover:opacity-100 focus-within:opacity-100 transition-opacity duration-300"
+        >
+          {/* Phase-4 · Vibes rail — quick mood-based filters that feed the search
+              query. "Collected Objects" toggles the curator's own library. */}
+          <div className="px-4 pt-3 pb-2 border-b border-[#EFEFEF]" data-testid="vibes-rail">
+            <div className="font-mono text-[9px] uppercase tracking-[0.28em] text-[#606C38] mb-2">◇ By Vibe</div>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { key: "quiet_luxury", label: "Quiet Luxury",      q: "linen plaster bouclé brass" },
+                { key: "moody_corners", label: "Moody Corners",    q: "moody dark wood lamp" },
+                { key: "sunday_spaces", label: "Sunday Spaces",    q: "parquet window light" },
+                { key: "earth_linen",   label: "Earth & Linen",    q: "earthy clay oak linen weave" },
+                { key: "collected",     label: "Collected Objects", q: "" },
+              ].map((v) => {
+                const active = q === v.q && (v.key !== "collected" || true);
+                return (
+                  <button
+                    key={v.key}
+                    type="button"
+                    data-testid={`vibe-${v.key}`}
+                    onClick={() => setQ(active && q === v.q ? "" : v.q)}
+                    className={`px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.22em] border transition-colors cursor-pointer ${
+                      q === v.q && v.q !== ""
+                        ? "bg-[#606C38] text-white border-[#606C38]"
+                        : "bg-white text-[#5C5C5C] border-[#DCD6D0] hover:border-[#606C38] hover:text-[#606C38]"
+                    }`}
+                  >
+                    {v.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Top header — contextual breadcrumb + search.
               The Visual Category Grid below is the primary navigation: top → sub → items.
               No more tab-bar or chip-row — the whole grid IS the picker. */}

@@ -49,6 +49,16 @@ Subsequent pivots: free-to-use + tip jar; modernised Polyvore UI (slim header, m
 - Legal pages `/privacy` and `/terms`.
 
 ## CHANGELOG (latest first)
+- **2026-02-11 — Phase 4 · Total Aesthetic Reset (Editorial Sanctuary Blueprint)**:
+  - **Homepage hero**:
+    - Sub-text trimmed to "Aesthetic living, palettes, and visual inspiration." (was a longer sentence).
+    - Primary CTA renamed `The Studio` → **`Begin the Story`** (routes to `/register`). Secondary CTA: `Open The Studio`.
+    - **Current Moods** rebranded to editorial Vibes: **Quiet Luxury · Moody Corners · Earth & Linen · Sunday Spaces · Minimalist Bath · Sun-drenched Kitchen**.
+  - **The Studio · "Choose Your Light"**: brand-new fullscreen starting state replaces the blank-canvas state. Curators pick **Moody · Linen · Amber** from a 3-tile gradient picker before they begin. Each light applies a sentinel backdrop (`:light/moody` etc.) which the canvas + published SetDetail render as a CSS gradient (no AI call, no network). Choice persists in `sessionStorage`, with a "Skip · start on a blank spread" escape. Existing Backdrop popover can still overwrite with an AI image.
+  - **The Studio · Ghost UI**: top bar and the right-side Library panel now render at 70%/65% opacity at rest; `hover` or `focus-within` lifts to full opacity with a 300ms transition. Floating contextual toolbar still progressive-discloses on item selection.
+  - **The Studio · Vibes rail**: new `◇ By Vibe` chip row above the chapter grid. Five vibes — **Quiet Luxury · Moody Corners · Sunday Spaces · Earth & Linen · Collected Objects** — each maps to a curated search query and toggles the products feed in one tap.
+  - All changes lint green; smoke-tested live on both `/` and `/editor` (with admin auth). Fashion content scan returned `[]` again.
+
 - **2026-02-11 — Phase 3 · Editorial Sanctuary + Fashion-Leak Hard Purge**:
   - **CRITICAL audit fix**: A red Nike Free Flyknit sneaker (Unsplash `photo-1542291026-7eec264c27ff`, originally seeded as a "lamp" thumbnail) was leaking into the Studio's Lighting sub-cat tile. Root cause: a single mis-curated Unsplash ID + an auto-thumbnail path that only overwrites empty `thumbnail_url`s.
   - **Defence-in-depth fashion blacklist** (`server.py`):

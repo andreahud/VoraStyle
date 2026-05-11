@@ -44,10 +44,10 @@ const ATMOSPHERIC_SPREADS = [
 // (older inline override block removed — single source of truth above)
 
 const CURRENT_MOODS = [
-  "Moody Reading Nook",
-  "Quiet Luxury Living",
-  "European Sunday",
-  "Earthy Textures",
+  "Quiet Luxury",
+  "Moody Corners",
+  "Earth & Linen",
+  "Sunday Spaces",
   "Minimalist Bath",
   "Sun-drenched Kitchen",
 ];
@@ -104,23 +104,23 @@ export default function Landing() {
             data-testid="hero-secondary"
             className="font-body text-[15px] sm:text-base text-[#5C5C5C] mt-5 max-w-xl mx-auto leading-relaxed"
           >
-            Aesthetic living, palettes, and visual inspiration — gathered slowly by a quiet community of curators.
+            Aesthetic living, palettes, and visual inspiration.
           </p>
           <div className="flex flex-wrap justify-center gap-3 mt-9">
             <button
               data-testid="hero-cta-primary"
-              onClick={() => nav("/editor")}
+              onClick={() => nav("/register")}
               className="inline-flex items-center gap-2 px-7 py-3.5 bg-[#606C38] hover:bg-[#4A5429] text-[#F5F5F3] font-mono text-[12px] uppercase tracking-[0.22em] transition-colors"
             >
-              The Studio <ArrowRight className="w-3.5 h-3.5" />
+              Begin the Story <ArrowRight className="w-3.5 h-3.5" />
             </button>
-            <Link
-              to="/products"
+            <button
               data-testid="hero-cta-secondary"
+              onClick={() => nav("/editor")}
               className="inline-flex items-center gap-2 px-7 py-3.5 bg-[#DCD6D0] hover:bg-[#CFC8C0] text-[#333333] font-mono text-[12px] uppercase tracking-[0.22em] transition-colors"
             >
-              Browse Archive
-            </Link>
+              Open The Studio
+            </button>
           </div>
         </div>
       </section>
