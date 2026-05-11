@@ -41,7 +41,7 @@ export default function SetDetail() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-8 py-12">
-      <Link to="/discover" className="font-mono text-xs uppercase tracking-widest inline-flex items-center gap-1 mb-6 hover:text-[#E03C31]">
+      <Link to="/discover" className="font-mono text-xs uppercase tracking-widest inline-flex items-center gap-1 mb-6 hover:text-[#606C38]">
         <ArrowLeft className="w-3 h-3" /> Back to discover
       </Link>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
@@ -80,10 +80,10 @@ export default function SetDetail() {
                 <div
                   data-testid={`set-attribution-chip-${i}`}
                   title={`Edited by @${it.variant_author_username}${it.variant_kind ? ` · ${it.variant_kind}` : ""}`}
-                  className="absolute -top-2 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 px-1.5 py-[2px] bg-white border border-[#E03C31] font-mono text-[8px] uppercase tracking-[0.2em] whitespace-nowrap shadow-sm"
+                  className="absolute -top-2 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 px-1.5 py-[2px] bg-white border border-[#606C38] font-mono text-[8px] uppercase tracking-[0.2em] whitespace-nowrap shadow-sm"
                 >
-                  <span className="text-[#E03C31]">◇</span>
-                  <span className="text-[#1A1A1A]">@{it.variant_author_username}</span>
+                  <span className="text-[#606C38]">◇</span>
+                  <span className="text-[#333333]">@{it.variant_author_username}</span>
                 </div>
               )}
             </div>
@@ -91,16 +91,16 @@ export default function SetDetail() {
         </div>
 
         <div>
-          <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#E03C31]">§ {set.category}</div>
+          <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#606C38]">§ {set.category}</div>
           <h1 className="font-heading text-4xl mt-3" data-testid="set-title">{set.title}</h1>
           {set.description && <p className="font-body text-[#595959] mt-3 leading-relaxed">{set.description}</p>}
 
           <Link to={`/users/${set.author?.id}`} className="flex items-center gap-3 mt-6 group">
-            <div className="w-10 h-10 bg-[#1A1A1A] text-white flex items-center justify-center font-mono text-sm">
+            <div className="w-10 h-10 bg-[#333333] text-white flex items-center justify-center font-mono text-sm">
               {set.author?.username?.[0]?.toUpperCase()}
             </div>
             <div>
-              <div className="font-body text-sm group-hover:text-[#E03C31]">@{set.author?.username}</div>
+              <div className="font-body text-sm group-hover:text-[#606C38]">@{set.author?.username}</div>
               <div className="font-mono text-[10px] uppercase tracking-widest text-[#595959]">Curator</div>
             </div>
           </Link>
@@ -112,10 +112,10 @@ export default function SetDetail() {
           )}
 
           <div className="flex gap-3 mt-8">
-            <Button data-testid="like-set" onClick={toggleLike} variant={set.liked_by_me ? "default" : "outline"} className={`rounded-none ${set.liked_by_me ? "bg-[#E03C31] hover:bg-[#C02F25] text-white" : "border-[#1A1A1A] text-[#1A1A1A]"}`}>
+            <Button data-testid="like-set" onClick={toggleLike} variant={set.liked_by_me ? "default" : "outline"} className={`rounded-none ${set.liked_by_me ? "bg-[#606C38] hover:bg-[#4A5429] text-white" : "border-[#333333] text-[#333333]"}`}>
               <Heart className={`w-4 h-4 mr-2 ${set.liked_by_me ? "fill-current" : ""}`} /> {set.likes_count || 0}
             </Button>
-            <Button variant="outline" className="rounded-none border-[#1A1A1A]">
+            <Button variant="outline" className="rounded-none border-[#333333]">
               <MessageCircle className="w-4 h-4 mr-2" /> {set.comments_count || 0}
             </Button>
           </div>
@@ -126,7 +126,7 @@ export default function SetDetail() {
               {comments.length === 0 && <div className="text-sm font-body text-[#595959]">No comments yet — be the first.</div>}
               {comments.map((c) => (
                 <div key={c.id} className="border-l-2 border-[#E5E5E5] pl-3" data-testid={`comment-${c.id}`}>
-                  <div className="font-mono text-[10px] uppercase tracking-widest text-[#1A1A1A]">@{c.author?.username || "anon"}</div>
+                  <div className="font-mono text-[10px] uppercase tracking-widest text-[#333333]">@{c.author?.username || "anon"}</div>
                   <div className="font-body text-sm mt-1">{c.text}</div>
                 </div>
               ))}
@@ -140,9 +140,9 @@ export default function SetDetail() {
                   onChange={(e) => setText(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && post()}
                   placeholder="Add a comment…"
-                  className="flex-1 border border-[#E5E5E5] focus:border-[#1A1A1A] focus:outline-none px-3 py-2 text-sm font-body"
+                  className="flex-1 border border-[#E5E5E5] focus:border-[#333333] focus:outline-none px-3 py-2 text-sm font-body"
                 />
-                <Button data-testid="comment-submit" onClick={post} className="rounded-none bg-[#1A1A1A]"><Send className="w-4 h-4" /></Button>
+                <Button data-testid="comment-submit" onClick={post} className="rounded-none bg-[#333333]"><Send className="w-4 h-4" /></Button>
               </div>
             )}
           </div>

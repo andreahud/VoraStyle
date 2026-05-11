@@ -1,325 +1,295 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import api, { resolveImageUrl } from "@/lib/api";
+import api from "@/lib/api";
 import SetCard from "@/components/SetCard";
 import BetaBanner from "@/components/BetaBanner";
-import { Plus, Sparkles, Search, ArrowRight } from "lucide-react";
+import { ArrowRight, Sparkles } from "lucide-react";
 
-const CATS = ["all", "fashion", "interior", "design_elements"];
-
-/* Curated hero example: a hand-picked, neutral, gallery-style collage that
- * bridges Fashion + Interior + a Design-Element scene. Soft linen palette,
- * no overlaps, designed to feel like a magazine spread. */
-const CURATED_NEUTRAL = [
-  // 1. Empty room scene — anchors the composition like a backdrop
-  { src: "https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?w=900&auto=format", x: 36,  y: 28,  w: 280, h: 380, label: "Linen room", fit: "cover", bg: "#F5F2EC" },
-  // 2. Marble side table / vase
-  { src: "https://images.unsplash.com/photo-1582582494705-f8ce0b0c24f0?w=600&auto=format", x: 348, y: 30,  w: 220, h: 180, label: "Ceramic vase", fit: "cover", bg: "#FFFFFF" },
-  // 3. Camel coat / outerwear
-  { src: "https://images.unsplash.com/photo-1551803091-e20673f15770?w=600&auto=format", x: 600, y: 30,  w: 200, h: 280, label: "Camel coat", fit: "cover", bg: "#FFFFFF" },
-  // 4. Leather loafer
-  { src: "https://images.unsplash.com/photo-1531310197839-ccf54634509e?w=600&auto=format", x: 348, y: 240, w: 200, h: 168, label: "Leather loafer", fit: "cover", bg: "#FFFFFF" },
-  // 5. Open book / typography element
-  { src: "https://images.unsplash.com/photo-1519682337058-a94d519337bc?w=600&auto=format", x: 600, y: 340, w: 200, h: 70,  label: "Editorial print", fit: "cover", bg: "#FFFFFF" },
+/* ---------------------------------------------------------------------------
+ * Atmospheric Spreads — four large, hi-res scenes that anchor the landing as
+ * a visual journal rather than a product feed. Each spread carries its own
+ * mood label + one-line caption.
+ *
+ * Imagery is sourced from Unsplash (license-free, hot-linked for now). Once
+ * curators publish more sets of their own, the spreads should be replaced
+ * with curator-authored boards (TODO).
+ * ------------------------------------------------------------------------- */
+const ATMOSPHERIC_SPREADS = [
+  {
+    key: "rainy_sunday",
+    mood: "Rainy Sunday",
+    caption: "Window light, ceramic mug, a paperback you've read twice.",
+    img: "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1600&q=80&auto=format&fit=crop",
+  },
+  {
+    key: "coastal_morning",
+    mood: "Coastal Morning",
+    caption: "Linen sheets, driftwood, the kettle humming somewhere.",
+    img: "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1600&q=80&auto=format&fit=crop",
+  },
+  {
+    key: "quiet_luxury",
+    mood: "Quiet Luxury",
+    caption: "Sage walls, bouclé chairs, marble that's seen better mornings.",
+    img: "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=1600&q=80&auto=format&fit=crop",
+  },
+  {
+    key: "warm_concrete",
+    mood: "Warm Concrete",
+    caption: "Architectural plaster, soft afternoon, nothing in a hurry.",
+    img: "https://images.unsplash.com/photo-1505691938895-1758d7feb511?w=1600&q=80&auto=format&fit=crop",
+  },
 ];
 
-function HeroCollage() {
-  const ref = useRef(null);
-  const [items, setItems] = useState(() => CURATED_NEUTRAL.map((it, i) => ({ ...it, id: `n-${i}`, z: i + 1 })));
-  const drag = useRef(null);
+// Better, distinct imagery per spread (the unsplash links above were duplicated).
+ATMOSPHERIC_SPREADS[0].img = "https://images.unsplash.com/photo-1493663284031-b7e3aefcae8e?w=1600&q=80&auto=format&fit=crop";
+ATMOSPHERIC_SPREADS[1].img = "https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?w=1600&q=80&auto=format&fit=crop";
+ATMOSPHERIC_SPREADS[2].img = "https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?w=1600&q=80&auto=format&fit=crop";
+ATMOSPHERIC_SPREADS[3].img = "https://images.unsplash.com/photo-1567016526105-22da7c13161a?w=1600&q=80&auto=format&fit=crop";
 
-  useEffect(() => () => {
-    window.removeEventListener("mousemove", onMove);
-    window.removeEventListener("mouseup", onUp);
-  }, []); // eslint-disable-line
-
-  const onDown = (e, id) => {
-    const it = items.find((x) => x.id === id);
-    const r = ref.current.getBoundingClientRect();
-    drag.current = { id, ox: e.clientX - r.left - it.x, oy: e.clientY - r.top - it.y };
-    setItems((p) => p.map((x) => x.id === id ? { ...x, z: Math.max(...p.map((q) => q.z)) + 1 } : x));
-    window.addEventListener("mousemove", onMove); window.addEventListener("mouseup", onUp);
-  };
-  const onMove = (e) => {
-    const d = drag.current; if (!d) return;
-    const r = ref.current.getBoundingClientRect();
-    setItems((p) => p.map((x) => x.id === d.id ? { ...x, x: e.clientX - r.left - d.ox, y: e.clientY - r.top - d.oy } : x));
-  };
-  const onUp = () => { drag.current = null; window.removeEventListener("mousemove", onMove); window.removeEventListener("mouseup", onUp); };
-
-  return (
-    <div className="relative" data-testid="hero-collage">
-      {/* Minimal "live · drag" hint, no colour ticker */}
-      <div className="flex items-center justify-end mb-3">
-        <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#E03C31]">● live · drag</div>
-      </div>
-
-      <div
-        ref={ref}
-        className="relative w-full h-[440px] bg-[#FAF8F5] border border-[#1A1A1A] overflow-hidden select-none"
-      >
-        {/* Soft hairlines — gallery grid */}
-        <div className="absolute top-0 bottom-0 left-1/3 w-px bg-[#1A1A1A]/[0.05] pointer-events-none" />
-        <div className="absolute top-0 bottom-0 left-2/3 w-px bg-[#1A1A1A]/[0.05] pointer-events-none" />
-
-        {items.map((it) => (
-          <div
-            key={it.id}
-            data-testid={`hero-item-${it.id}`}
-            onMouseDown={(e) => onDown(e, it.id)}
-            className="absolute cursor-grab active:cursor-grabbing"
-            style={{
-              left: it.x, top: it.y, width: it.w, height: it.h, zIndex: it.z,
-              background: it.bg,
-              boxShadow: "0 1px 8px rgba(0,0,0,0.05)",
-            }}
-          >
-            <img
-              src={it.src}
-              alt={it.label}
-              draggable={false}
-              onError={(e) => {
-                // Calm linen fallback so a broken image still looks editorial
-                e.currentTarget.style.display = "none";
-                const parent = e.currentTarget.parentElement;
-                if (parent) {
-                  Object.assign(parent.style, {
-                    background: "#F5F2EC", color: "#1A1A1A",
-                    fontFamily: "'JetBrains Mono', monospace",
-                    fontSize: "10px", letterSpacing: "0.2em",
-                    textTransform: "uppercase",
-                    display: "flex", alignItems: "center", justifyContent: "center",
-                    textAlign: "center", padding: "12px",
-                  });
-                  parent.textContent = it.label;
-                }
-              }}
-              className="w-full h-full pointer-events-none"
-              style={{ objectFit: it.fit }}
-            />
-          </div>
-        ))}
-      </div>
-
-      {/* Caption — minimalist, no colour-name title */}
-      <div className="mt-4 flex items-end justify-between gap-4">
-        <div>
-          <div className="font-heading text-[18px] leading-tight">Soft Start to the Weekend</div>
-          <div className="font-mono text-[9px] uppercase tracking-[0.25em] text-[#595959] mt-1">
-            Fashion + Interior · 5 items · By @vorastyle_studio
-          </div>
-        </div>
-        <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959] text-right">
-          ♥ 1,284 · 84 saves
-        </div>
-      </div>
-    </div>
-  );
-}
+const CURRENT_MOODS = [
+  "Rainy Sunday",
+  "Coastal Morning",
+  "Quiet Luxury",
+  "Linen Daydream",
+  "Slow Apartment",
+  "Warm Concrete",
+];
 
 export default function Landing() {
   const nav = useNavigate();
   const [sets, setSets] = useState([]);
-  const [products, setProducts] = useState([]);
-  const [cat, setCat] = useState("all");
-  const [q, setQ] = useState("");
-  const [sub, setSub] = useState("all");
+  const [moodFilter, setMoodFilter] = useState("");
 
   useEffect(() => {
     let cancelled = false;
-    const fetchProducts = async (retry = 0) => {
-      try {
-        const { data } = await api.get("/products?limit=8");
-        if (!cancelled) setProducts(data || []);
-      } catch (e) {
-        if (!cancelled && retry < 2) setTimeout(() => fetchProducts(retry + 1), 600 * (retry + 1));
-      }
-    };
-    fetchProducts();
-    return () => { cancelled = true; };
-  }, []);
-
-  useEffect(() => { setSub("all"); }, [cat]);
-
-  useEffect(() => {
-    let cancelled = false;
-    const params = new URLSearchParams();
-    if (cat !== "all") params.set("category", cat);
-    if (sub !== "all") params.set("subcategory", sub);
-    if (q) params.set("q", q);
-    params.set("limit", "32");
     const fetchSets = async (retry = 0) => {
       try {
+        const params = new URLSearchParams();
+        if (moodFilter) params.set("q", moodFilter);
+        params.set("limit", "24");
         const { data } = await api.get(`/sets?${params.toString()}`);
         if (!cancelled) setSets(data || []);
       } catch (e) {
         if (!cancelled && retry < 2) setTimeout(() => fetchSets(retry + 1), 600 * (retry + 1));
       }
     };
-    const t = setTimeout(fetchSets, 200);
+    const t = setTimeout(fetchSets, 150);
     return () => { cancelled = true; clearTimeout(t); };
-  }, [cat, sub, q]);
+  }, [moodFilter]);
 
   return (
-    <div className="bg-[#FAFAFA] text-[#1A1A1A] min-h-screen">
+    <div className="bg-[#F5F5F3]">
       <BetaBanner />
-      {/* Hero — slim & functional */}
-      <section className="bg-white border-b border-[#EFEFEF]">
-        <div className="max-w-[1400px] mx-auto px-6 pt-10 pb-12 grid grid-cols-12 gap-10 items-center">
-          <div className="col-span-12 lg:col-span-5 text-center lg:text-left">
-            <div className="font-mono text-[11px] uppercase tracking-[0.3em] text-[#E03C31] mb-4 inline-flex items-center gap-2">
-              <Sparkles className="w-3 h-3" /> Creative Curation Collective
-            </div>
-            {/* Brand wordmark — front-and-center above the slogan */}
-            <div className="flex items-baseline justify-center lg:justify-start gap-2 mb-5" data-testid="hero-brand">
-              <span className="font-heading text-7xl sm:text-8xl tracking-tight leading-none">VoraStyle</span>
-              <span className="font-mono text-[10px] uppercase tracking-[0.25em] text-[#E03C31] border border-[#E03C31] px-1.5 py-[2px] leading-none translate-y-[-12px]">Beta</span>
-            </div>
-            <h1 data-testid="hero-slogan" className="font-heading font-medium tracking-tight leading-[1.15]">
-              <span className="block text-2xl sm:text-3xl">Create style. Curate space.</span>
-              <span className="block text-2xl sm:text-3xl mt-1">Be a part of the <span className="italic">collective</span>.</span>
-            </h1>
-            <p className="font-body text-[15px] text-[#595959] mt-5 max-w-md mx-auto lg:mx-0 leading-relaxed">
-              VoraStyle is a free creative canvas for fashion <em>and</em> interior moodboards — with AI background removal, a web clipper, and a community feed. The modernised Polyvore, built for the way curators actually work.
-            </p>
-            <div className="flex flex-wrap justify-center lg:justify-start gap-3 mt-7">
-              <button
-                data-testid="hero-cta-primary"
-                onClick={() => nav("/editor")}
-                className="inline-flex items-center gap-2 px-6 py-3.5 bg-[#E03C31] hover:bg-[#C02F25] text-white font-mono text-[12px] uppercase tracking-[0.18em]"
-              >
-                <Plus className="w-3.5 h-3.5" /> Create a Set
-              </button>
-              <Link
-                to="/products"
-                data-testid="hero-cta-products"
-                className="inline-flex items-center gap-2 px-6 py-3.5 border border-[#1A1A1A] hover:bg-[#1A1A1A] hover:text-white font-mono text-[12px] uppercase tracking-[0.18em] transition-colors"
-              >
-                Shop items <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
+
+      {/* ---- Editorial Hero ---- */}
+      <section className="relative">
+        <div className="max-w-[1280px] mx-auto px-6 lg:px-10 pt-16 pb-10 lg:pt-24 lg:pb-16 text-center">
+          <div className="font-mono text-[10px] uppercase tracking-[0.32em] text-[#606C38] mb-5 inline-flex items-center gap-2 justify-center">
+            <Sparkles className="w-3 h-3" /> Issue No. 01 · The Visual Journal
           </div>
-          <div className="col-span-12 lg:col-span-7">
-            <HeroCollage />
+          <h1
+            data-testid="hero-brand"
+            className="font-heading text-6xl sm:text-7xl lg:text-8xl tracking-tight leading-[0.95] text-[#333333]"
+          >
+            VoraStyle
+          </h1>
+          <p
+            data-testid="hero-slogan"
+            className="font-heading text-2xl sm:text-3xl lg:text-[34px] tracking-tight text-[#333333] mt-6 max-w-3xl mx-auto leading-[1.2]"
+          >
+            Curated interiors for people who <span className="italic">romanticize home.</span>
+          </p>
+          <p
+            data-testid="hero-secondary"
+            className="font-body text-[15px] sm:text-base text-[#5C5C5C] mt-5 max-w-xl mx-auto leading-relaxed"
+          >
+            Aesthetic living, palettes, and visual inspiration — gathered slowly by a quiet community of curators.
+          </p>
+          <div className="flex flex-wrap justify-center gap-3 mt-9">
+            <button
+              data-testid="hero-cta-primary"
+              onClick={() => nav("/editor")}
+              className="inline-flex items-center gap-2 px-7 py-3.5 bg-[#606C38] hover:bg-[#4A5429] text-[#F5F5F3] font-mono text-[12px] uppercase tracking-[0.22em] transition-colors"
+            >
+              The Studio <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+            <Link
+              to="/products"
+              data-testid="hero-cta-secondary"
+              className="inline-flex items-center gap-2 px-7 py-3.5 bg-[#DCD6D0] hover:bg-[#CFC8C0] text-[#333333] font-mono text-[12px] uppercase tracking-[0.22em] transition-colors"
+            >
+              Browse Archive
+            </Link>
           </div>
         </div>
       </section>
 
-      {/* Feed — Polyvore mosaic grid */}
-      <section className="max-w-[1400px] mx-auto px-6 py-12">
-        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
-          <div>
-            <div className="font-mono text-[11px] uppercase tracking-[0.3em] text-[#E03C31] mb-2">§ Latest sets</div>
-            <h2 className="font-heading text-4xl tracking-tight">Sets from the community</h2>
+      {/* ---- Current Moods ---- */}
+      <section className="border-y border-[#E7E3DC] bg-[#EFEAE2]">
+        <div className="max-w-[1280px] mx-auto px-6 lg:px-10 py-7 flex flex-col md:flex-row md:items-center gap-5">
+          <div className="font-mono text-[10px] uppercase tracking-[0.32em] text-[#606C38] shrink-0">
+            § Current Moods
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex gap-1">
-              {CATS.map((c) => (
+          <div className="flex flex-wrap gap-2" data-testid="current-moods">
+            {CURRENT_MOODS.map((m) => {
+              const active = moodFilter === m;
+              return (
                 <button
-                  key={c}
+                  key={m}
                   type="button"
-                  data-testid={`feed-filter-${c}`}
-                  onClick={() => setCat(c)}
-                  className={`px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.2em] border cursor-pointer transition-colors ${cat === c ? "bg-[#1A1A1A] text-white border-[#1A1A1A]" : "bg-white text-[#1A1A1A] border-[#E5E5E5] hover:border-[#1A1A1A]"}`}
+                  data-testid={`mood-${m.toLowerCase().replace(/\s+/g, "-")}`}
+                  onClick={() => setMoodFilter(active ? "" : m)}
+                  className={`px-4 py-2 font-mono text-[10px] uppercase tracking-[0.2em] border transition-colors cursor-pointer ${
+                    active
+                      ? "bg-[#606C38] text-[#F5F5F3] border-[#606C38]"
+                      : "bg-[#F5F5F3] text-[#333333] border-[#DCD6D0] hover:border-[#606C38] hover:text-[#606C38]"
+                  }`}
                 >
-                  {c === "design_elements" ? "elements" : c === "interior" ? "home" : c}
+                  {m}
                 </button>
-              ))}
-            </div>
-            {/* Sub-cat chips appear when a top-level filter is active */}
-            {cat !== "all" && (
-              <div className="flex gap-1 flex-wrap" data-testid="feed-subcat-row">
-                {[{ value: "all", label: "all" }, ...((cat === "fashion" ? [
-                  { value: "women", label: "women" }, { value: "men", label: "men" }, { value: "dresses", label: "dresses" },
-                  { value: "outerwear", label: "outerwear" }, { value: "shoes", label: "shoes" }, { value: "bags", label: "bags" },
-                  { value: "jewelry", label: "jewelry" }, { value: "accessories", label: "accessories" },
-                ] : cat === "interior" ? [
-                  { value: "furniture", label: "furniture" }, { value: "lighting", label: "lighting" },
-                  { value: "decor", label: "decor" }, { value: "art", label: "art" },
-                  { value: "rugs", label: "rugs" }, { value: "kitchen", label: "kitchen" },
-                ] : [
-                  { value: "scenes", label: "scenes" }, { value: "typography", label: "typography" },
-                  { value: "frames_borders", label: "frames" }, { value: "shapes", label: "shapes" },
-                ]))].map((s) => (
-                  <button
-                    key={s.value}
-                    type="button"
-                    data-testid={`feed-sub-${s.value}`}
-                    onClick={() => setSub(s.value)}
-                    className={`px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.18em] border cursor-pointer transition-colors ${sub === s.value ? "bg-[#E03C31] text-white border-[#E03C31]" : "bg-white text-[#595959] border-[#E5E5E5] hover:border-[#E03C31] hover:text-[#E03C31]"}`}
-                  >
-                    {s.label}
-                  </button>
-                ))}
-              </div>
+              );
+            })}
+            {moodFilter && (
+              <button
+                type="button"
+                data-testid="mood-clear"
+                onClick={() => setMoodFilter("")}
+                className="px-3 py-2 font-mono text-[10px] uppercase tracking-[0.2em] text-[#606C38] underline-offset-4 underline cursor-pointer"
+              >
+                clear
+              </button>
             )}
-            <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#595959]" />
-              <input
-                data-testid="feed-search"
-                placeholder="Search sets, tags…"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                className="w-56 border border-[#E5E5E5] bg-white pl-8 pr-3 py-1.5 text-sm font-body focus:outline-none focus:border-[#1A1A1A]"
-              />
-            </div>
           </div>
         </div>
-
-        {sets.length === 0 ? (
-          <div className="text-[#595959] py-20 text-center font-body">No sets found.</div>
-        ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-5">
-            {sets.map((s) => <SetCard key={s.id} set={s} />)}
-          </div>
-        )}
       </section>
 
-      {/* Three-step workflow strip */}
-      <section className="bg-white border-y border-[#EFEFEF]">
-        <div className="max-w-[1400px] mx-auto px-6 py-14 grid grid-cols-1 md:grid-cols-3 gap-8">
-          {[
-            ["01", "Clip", "Paste any product URL — image, brand and price extracted."],
-            ["02", "Compose", "Drag onto the canvas. AI cutouts. Layer, flip, rotate."],
-            ["03", "Share", "Publish. Likes, comments, follows — Polyvore-style."],
-          ].map(([n, t, d]) => (
-            <div key={n} className="flex gap-4 items-start">
-              <div className="font-mono text-[#E03C31] text-[11px] tracking-[0.2em] pt-1">{n}</div>
-              <div>
-                <div className="font-heading text-2xl">{t}</div>
-                <div className="font-body text-sm text-[#595959] mt-1 leading-relaxed">{d}</div>
-              </div>
+      {/* ---- Atmospheric Spreads ---- */}
+      <section className="max-w-[1280px] mx-auto px-6 lg:px-10 pt-16 pb-10">
+        <div className="flex items-end justify-between mb-8">
+          <div>
+            <div className="font-mono text-[10px] uppercase tracking-[0.32em] text-[#606C38] mb-3">
+              § Atmospheric Spreads
             </div>
+            <h2 className="font-heading text-3xl sm:text-4xl tracking-tight text-[#333333] leading-[1.05]">
+              Four rooms,<br /> four ways to slow down.
+            </h2>
+          </div>
+          <Link
+            to="/discover"
+            data-testid="spreads-cta"
+            className="hidden md:inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.22em] text-[#606C38] hover:text-[#4A5429]"
+          >
+            Wander the journal <ArrowRight className="w-3 h-3" />
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8" data-testid="atmospheric-spreads">
+          {ATMOSPHERIC_SPREADS.map((s, i) => (
+            <article
+              key={s.key}
+              data-testid={`spread-${s.key}`}
+              className={`group relative overflow-hidden bg-[#EFEAE2] cursor-pointer ${i % 3 === 0 ? "md:row-span-1" : ""}`}
+              onClick={() => { setMoodFilter(s.mood); window.scrollTo({ top: document.getElementById("journal-feed")?.offsetTop || 0, behavior: "smooth" }); }}
+            >
+              <div className="aspect-[4/5] md:aspect-[5/6] overflow-hidden">
+                <img
+                  src={s.img}
+                  alt={s.mood}
+                  loading={i < 2 ? "eager" : "lazy"}
+                  className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
+                />
+              </div>
+              <div className="absolute inset-0 bg-gradient-to-t from-[#333333]/65 via-[#333333]/15 to-transparent pointer-events-none" />
+              <div className="absolute left-6 right-6 bottom-6">
+                <div className="font-mono text-[10px] uppercase tracking-[0.32em] text-[#DCD6D0] mb-2">
+                  No. {String(i + 1).padStart(2, "0")} · {s.mood}
+                </div>
+                <p className="font-heading text-2xl sm:text-3xl text-[#F5F5F3] leading-tight tracking-tight max-w-md">
+                  {s.caption}
+                </p>
+              </div>
+            </article>
           ))}
         </div>
       </section>
 
-      {/* Big CTA */}
-      <section className="bg-[#1A1A1A] text-white">
-        <div className="max-w-[1400px] mx-auto px-6 py-16 grid grid-cols-1 md:grid-cols-2 gap-10 items-center">
+      {/* ---- Quiet manifesto ---- */}
+      <section className="border-y border-[#E7E3DC] bg-[#EFEAE2]">
+        <div className="max-w-[920px] mx-auto px-6 lg:px-10 py-20 text-center">
+          <div className="font-mono text-[10px] uppercase tracking-[0.32em] text-[#606C38] mb-5">
+            ◇ The Manifesto
+          </div>
+          <p className="font-heading text-2xl sm:text-3xl lg:text-4xl tracking-tight text-[#333333] leading-[1.2]">
+            We believe a room is an argument — about light, about time, about the kind of life you want.
+            Collect the things that argue well.
+          </p>
+        </div>
+      </section>
+
+      {/* ---- Journal feed (community sets) ---- */}
+      <section id="journal-feed" className="max-w-[1280px] mx-auto px-6 lg:px-10 py-16">
+        <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3 mb-8">
           <div>
-            <div className="font-mono text-[11px] uppercase tracking-[0.3em] text-[#E03C31] mb-3">◇ The Collective</div>
-            <h2 className="font-heading text-4xl sm:text-5xl tracking-tight leading-[1]">
-              Curate the<br /> world the way<br /><span className="italic">you see it.</span>
+            <div className="font-mono text-[10px] uppercase tracking-[0.32em] text-[#606C38] mb-3">
+              § From the Collective
+            </div>
+            <h2 className="font-heading text-3xl sm:text-4xl tracking-tight text-[#333333] leading-[1.05]">
+              {moodFilter ? <>Sets tagged <span className="italic">{moodFilter.toLowerCase()}</span></> : "Latest journal entries"}
             </h2>
-            <p className="font-body text-sm text-white/60 mt-5 max-w-md leading-relaxed">
-              An open community of curators building beautiful sets together. Bring your eye, share your edits, find your people.
+          </div>
+          {moodFilter && (
+            <button
+              type="button"
+              data-testid="feed-reset"
+              onClick={() => setMoodFilter("")}
+              className="self-start md:self-end font-mono text-[10px] uppercase tracking-[0.22em] text-[#606C38] hover:text-[#4A5429] cursor-pointer"
+            >
+              show all
+            </button>
+          )}
+        </div>
+
+        {sets.length === 0 ? (
+          <div className="font-body text-[#5C5C5C] py-16 text-center">
+            {moodFilter ? "No sets yet under this mood — be the first to publish one." : "Loading the journal…"}
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+            {sets.slice(0, 12).map((s) => <SetCard key={s.id} set={s} />)}
+          </div>
+        )}
+      </section>
+
+      {/* ---- Big CTA ---- */}
+      <section className="bg-[#333333] text-[#F5F5F3]">
+        <div className="max-w-[1280px] mx-auto px-6 lg:px-10 py-20 grid grid-cols-1 md:grid-cols-[1.4fr_1fr] gap-10 items-end">
+          <div>
+            <div className="font-mono text-[11px] uppercase tracking-[0.32em] text-[#DCD6D0] mb-4">◇ The Collective</div>
+            <h2 className="font-heading text-4xl sm:text-5xl tracking-tight leading-[1]">
+              Curate the world<br /> the way <span className="italic">you</span> see it.
+            </h2>
+            <p className="font-body text-[#DCD6D0]/85 mt-5 max-w-md leading-relaxed">
+              An open community of curators making slow, beautiful sets together. Bring your eye, share your edits, find your people.
             </p>
           </div>
           <div className="flex flex-col gap-3 max-w-sm">
-            <button onClick={() => nav("/register")} data-testid="cta-join" className="px-5 py-4 bg-[#E03C31] hover:bg-[#C02F25] text-white font-mono text-[12px] uppercase tracking-[0.18em] inline-flex items-center justify-center gap-2">
+            <button
+              onClick={() => nav("/register")}
+              data-testid="cta-join"
+              className="px-5 py-4 bg-[#606C38] hover:bg-[#4A5429] text-[#F5F5F3] font-mono text-[12px] uppercase tracking-[0.22em] inline-flex items-center justify-center gap-2"
+            >
               Join the collective <ArrowRight className="w-3.5 h-3.5" />
             </button>
-            <button onClick={() => nav("/editor")} className="px-5 py-4 bg-transparent border border-white text-white hover:bg-white hover:text-[#1A1A1A] font-mono text-[12px] uppercase tracking-[0.18em] transition-colors">
-              Open canvas
-            </button>
-            <button onClick={() => nav("/support")} data-testid="cta-tip" className="px-5 py-4 bg-transparent border border-[#E03C31] text-[#E03C31] hover:bg-[#E03C31] hover:text-white font-mono text-[12px] uppercase tracking-[0.18em] inline-flex items-center justify-center gap-2 transition-colors">
-              ☕ Tip the collective
+            <button
+              onClick={() => nav("/editor")}
+              className="px-5 py-4 bg-transparent border border-[#DCD6D0] text-[#F5F5F3] hover:bg-[#DCD6D0] hover:text-[#333333] font-mono text-[12px] uppercase tracking-[0.22em] transition-colors"
+            >
+              Open The Studio
             </button>
           </div>
         </div>
       </section>
-
     </div>
   );
 }

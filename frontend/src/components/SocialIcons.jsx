@@ -46,7 +46,7 @@ export default function SocialIcons({
   const iconClass = size === "lg" ? "w-4 h-4" : size === "md" ? "w-[14px] h-[14px]" : "w-[13px] h-[13px]";
   const base =
     variant === "boxed"
-      ? "border border-[#E5E5E5] hover:border-[#E03C31]"
+      ? "border border-[#E5E5E5] hover:border-[#606C38]"
       : "hover:bg-[#F5F5F3]";
   // Allow caller to override the env-defaulted URLs (used by Footer to surface
   // admin-editable settings). Falls back to LINKS defaults if a URL is empty.
@@ -67,7 +67,7 @@ export default function SocialIcons({
           rel="noopener noreferrer"
           aria-label={`VoraStyle on ${label}`}
           data-testid={`${testidPrefix}${testid}`}
-          className={`${sizeClasses} inline-flex items-center justify-center text-[#595959] hover:text-[#E03C31] transition-colors ${base}`}
+          className={`${sizeClasses} inline-flex items-center justify-center text-[#595959] hover:text-[#606C38] transition-colors ${base}`}
         >
           <Icon className={iconClass} />
         </a>

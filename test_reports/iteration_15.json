@@ -1,0 +1,47 @@
+{
+  "summary": "VoraStyle 'Modern Organic' rebrand + Landing redesign — both backend regression sweep and frontend redesign verification on the public preview URL. Landing rebuild VERIFIED: hero-brand=VoraStyle, hero-slogan='Curated interiors for people who romanticize home.', hero-secondary correct, hero-cta-primary='The Studio' (sage), hero-cta-secondary='Browse Archive' (stone), current-moods with all 6 chips (rainy-sunday/coastal-morning/quiet-luxury/linen-daydream/slow-apartment/warm-concrete), atmospheric-spreads with all 4 cards (rainy_sunday, coastal_morning, quiet_luxury, warm_concrete), Manifesto, journal-feed section, cta-join='Join the collective'. Mood click → mood-clear + feed-reset visible. Spread click → scroll + filter applied (feed-reset visible). Navbar relabeled: Home / Journal / Studio / The Curator / Admin and top-right sage 'Studio' pill (nav-create='Studio', nav-products visible label='The Curator', nav-discover='Journal'). /about scrubbed Polyvore from visible text; /clipper subtitle 'An elevated clipper for curators.' present. Backend GET /api/settings=200, PUT /api/admin/settings (auth) reachable. HOWEVER 3 regressions were missed by the mass color/text sed pass: (1) /app/frontend/public/index.html:6 still has <meta name='theme-color' content='#1A1A1A'>; (2) /app/frontend/public/index.html:21 still has 'The modernised Polyvore.' in og:description; (3) backend /app/backend/server.py:1702 still has DEFAULT footer_links_explore[1].label='The Clipper library' — should be 'The Archive'. Existing DB settings doc therefore also still shows 'The Clipper library' in the rendered footer (admin needs to PUT a corrected value, but more importantly the code default is wrong). Also: pages /, /discover render an injected '#E03C31' string (1 occurrence) — sourced from the external 'Made with Emergent' badge widget, NOT from our codebase (verified: grep -r e03c31 /app/frontend returns 0; curl-without-JS returns 0). This is environmental and out of scope of the rebrand sed pass.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/settings (default)", "issue": "server.py:1702 DEFAULT footer_links_explore[1].label is still 'The Clipper library' — must be 'The Archive' per rebrand spec. Live /api/settings response therefore still serves 'The Clipper library' to Footer, which renders it on every page.", "priority": "HIGH"}
+    ],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "public/index.html <meta theme-color>", "issue": "Line 6: content='#1A1A1A' must be updated to '#333333' (charcoal). This banned color leaks into every rendered page DOM (1x per page on /, /discover, /products, /editor, /admin, /about, /login, /register, /clipper).", "selector": "meta[name='theme-color']", "priority": "HIGH"},
+      {"component": "public/index.html <meta og:description>", "issue": "Line 21: still contains 'The modernised Polyvore.' — POLYVORE SCRUB was missed for the OG description. Affects social/SEO sharing and is present in every page's <head>.", "selector": "meta[property='og:description']", "priority": "HIGH"},
+      {"component": "Footer (driven by /api/settings)", "issue": "Footer EXPLORE column still shows 'The Clipper library' link. Root cause: backend code default at server.py:1702 was not updated to 'The Archive', and the persisted DB settings doc inherits the stale default. Fix: update server.py:1702 to 'The Archive', then either reset the settings doc or PUT a corrected payload via admin.", "selector": "footer", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "All pages (external widget)", "issues": ["The Emergent 'Made with Emergent' floating badge injects #E03C31 inline (1 occurrence on / and /discover post-JS render). Not in /app/frontend source — environmental. Confirmed by grep -r e03c31 /app/frontend = 0 and by JS-disabled curl test = 0. Out of scope for the rebrand sed pass."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py"
+  ],
+  "action_items": [
+    "Update /app/frontend/public/index.html line 6: change theme-color from '#1A1A1A' to '#333333'.",
+    "Update /app/frontend/public/index.html line 21: rewrite og:description to remove 'The modernised Polyvore.' (e.g., 'Free drag-and-drop mood-boards — curated interiors and visual journals.').",
+    "Update /app/backend/server.py line 1702: change DEFAULT footer_links_explore[1].label from 'The Clipper library' to 'The Archive'. Then either DELETE the persisted settings doc (so the new default is used) or call PUT /api/admin/settings with the corrected footer_links_explore to overwrite the stale DB value.",
+    "(Optional, env) The 'Made with Emergent' badge injects #E03C31 client-side; cannot be controlled from app code. Mention to platform team if strict color compliance is required."
+  ],
+  "critical_code_review_comments": [
+    "Mass sed across /app/frontend/src/**/*.{jsx,js,css} did not include /app/frontend/public/index.html — every public/ HTML/asset must be in the scrub script's path glob. Add public/**/*.html and public/manifest.json to the sed pass.",
+    "Backend defaults living inside server.py (1700+ lines) make text-only rebrand sweeps brittle — DEFAULT_SETTINGS should be moved to /app/backend/constants/site_defaults.py so they can be regression-checked alongside the frontend.",
+    "Settings model PUT /api/admin/settings rejected empty body with 400 (good), but there is no endpoint to RESET settings to defaults — admins who want a fresh default must hand-craft the full payload. Consider POST /api/admin/settings/reset.",
+    "Landing.jsx — 'journal-feed' is an id (not data-testid). Spec text used data-testid=journal-feed which is missing; recommend adding data-testid='journal-feed' to the section for consistency with the testid contract.",
+    "Spread click handler in Landing.jsx uses window.scrollTo + document.getElementById — fine but consider element.scrollIntoView({behavior:'smooth'}) for cleaner cross-browser behavior."
+  ],
+  "updated_files": [],
+  "success_rate": {
+    "backend": "Regression OK — /api/settings 200, /api/admin/settings authenticated 400 on empty body (validation working). 1 critical content regression (default footer label).",
+    "frontend": "~85% — all 21 new Landing/Navbar testids and copy strings verified correct. 3 file-level scrub misses (theme-color meta, og:description meta, footer default) need a follow-up patch."
+  },
+  "test_credentials": "admin@moodly.com / Admin@123",
+  "seed_data_creation": "None.",
+  "retest_needed": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Iter 10 (rebrand) verified the Landing rewrite + Navbar relabel + most color/polyvore scrubbing. 3 follow-up patches needed: (a) /app/frontend/public/index.html line 6 theme-color #1A1A1A → #333333, (b) /app/frontend/public/index.html line 21 og:description still mentions 'Polyvore', (c) /app/backend/server.py:1702 DEFAULT footer label 'The Clipper library' → 'The Archive' (and reset/overwrite persisted DB settings doc). The #E03C31 found on / and /discover is from the external 'Made with Emergent' badge (not in /app source) — environmental. journal-feed is an id not a testid, may want to add data-testid='journal-feed' to the section. All 6 mood testids use kebab-case (mood-rainy-sunday etc.) and all 4 spread testids use underscored ATMOSPHERIC_SPREADS[].key (spread-rainy_sunday etc.) — confirmed working.",
+  "rca of the issue": "The mass sed scrub pass targeted /app/frontend/src/**/*.{jsx,js,css} but excluded /app/frontend/public/* (where index.html lives) and /app/backend/* (where DEFAULT_SETTINGS hardcodes footer link labels). Therefore: (a) public/index.html line 6 theme-color #1A1A1A and line 21 og:description 'Polyvore' survived the rewrite; (b) backend server.py:1702 still seeds 'The Clipper library' as the default footer label, which the live /api/settings endpoint returns to Footer.jsx, rendering 'The Clipper library' on every page despite the frontend rename intent. Mitigation: extend the sed glob to cover public/**/*.{html,json,xml} and backend/**/*.py, OR move text constants into a single i18n/branding constants module that both stacks consume."
+}

@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { Trash2, Shield, Star, Pencil, Search, Sparkles } from "lucide-react";
 
 const SectionLabel = ({ children }) => (
-  <div className="font-mono text-[11px] uppercase tracking-[0.3em] text-[#E03C31] mb-3">{children}</div>
+  <div className="font-mono text-[11px] uppercase tracking-[0.3em] text-[#606C38] mb-3">{children}</div>
 );
 
 /* Reusable, OBVIOUSLY-interactive button class.
@@ -19,10 +19,10 @@ const adminBtn =
   "px-2.5 py-1.5 border text-[10px] font-mono uppercase tracking-[0.2em] " +
   "cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed " +
   "inline-flex items-center justify-center gap-1";
-const btnDark    = `${adminBtn} border-[#1A1A1A] text-[#1A1A1A] hover:bg-[#1A1A1A] hover:text-white`;
-const btnRed     = `${adminBtn} border-[#E03C31] text-[#E03C31] hover:bg-[#E03C31] hover:text-white`;
-const btnRedFill = `${adminBtn} border-[#E03C31] bg-[#E03C31] text-white hover:bg-[#C02F25]`;
-const btnGhost   = `${adminBtn} border-[#E5E5E5] text-[#595959] hover:border-[#1A1A1A] hover:text-[#1A1A1A]`;
+const btnDark    = `${adminBtn} border-[#333333] text-[#333333] hover:bg-[#333333] hover:text-white`;
+const btnRed     = `${adminBtn} border-[#606C38] text-[#606C38] hover:bg-[#606C38] hover:text-white`;
+const btnRedFill = `${adminBtn} border-[#606C38] bg-[#606C38] text-white hover:bg-[#4A5429]`;
+const btnGhost   = `${adminBtn} border-[#E5E5E5] text-[#595959] hover:border-[#333333] hover:text-[#333333]`;
 
 function StatCard({ label, value, sub }) {
   return (
@@ -98,7 +98,7 @@ export default function Admin() {
     return (
       <div className="min-h-[60vh] flex items-center justify-center px-6">
         <div className="max-w-md text-center bg-white border border-[#EFEFEF] p-10">
-          <Shield className="w-8 h-8 text-[#E03C31] mx-auto" />
+          <Shield className="w-8 h-8 text-[#606C38] mx-auto" />
           <h2 className="font-heading text-3xl mt-4">Admin only</h2>
           <p className="font-body text-sm text-[#595959] mt-3">
             You're signed in as <strong>@{user.username}</strong> but this page is for admins only.
@@ -277,23 +277,23 @@ export default function Admin() {
       data-testid={`admin-tab-${key}`}
       onClick={() => setTab(key)}
       className={`px-4 py-2 font-mono text-[11px] uppercase tracking-[0.2em] border cursor-pointer transition-colors ${
-        tab === key ? "bg-[#1A1A1A] text-white border-[#1A1A1A]" : "bg-white border-[#E5E5E5] hover:border-[#1A1A1A]"
+        tab === key ? "bg-[#333333] text-white border-[#333333]" : "bg-white border-[#E5E5E5] hover:border-[#333333]"
       }`}
     >
       {label}
     </button>
   );
 
-  const roleBadgeColor = (r) => r === "admin" ? "text-[#E03C31]" : r === "curator" ? "text-[#1A1A1A]" : "text-[#595959]";
+  const roleBadgeColor = (r) => r === "admin" ? "text-[#606C38]" : r === "curator" ? "text-[#333333]" : "text-[#595959]";
 
   return (
-    <div className="bg-[#FAFAFA] min-h-screen">
+    <div className="bg-[#F5F5F3] min-h-screen">
       <section className="max-w-[1400px] mx-auto px-6 py-12">
         <div className="border-b border-[#E5E5E5] pb-6 mb-8 flex items-end justify-between flex-wrap gap-4">
           <div>
             <SectionLabel>◇ Admin Console</SectionLabel>
             <h1 className="font-heading text-5xl tracking-tight">VoraStyle Studio</h1>
-            <p className="font-body text-[#595959] mt-2">Signed in as <strong>@{user.username}</strong> · role: <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#E03C31]">{user.role}</span></p>
+            <p className="font-body text-[#595959] mt-2">Signed in as <strong>@{user.username}</strong> · role: <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#606C38]">{user.role}</span></p>
           </div>
           <div className="flex flex-wrap gap-2">
             {tabBtn("stats",      "Stats")}
@@ -321,12 +321,12 @@ export default function Admin() {
         {/* ---- Users ---- */}
         {tab === "users" && (
           <div data-testid="admin-users" className="bg-white border border-[#EFEFEF]">
-            <div className="flex items-center justify-between gap-3 px-5 py-3 border-b border-[#EFEFEF] bg-[#FAFAFA] flex-wrap">
+            <div className="flex items-center justify-between gap-3 px-5 py-3 border-b border-[#EFEFEF] bg-[#F5F5F3] flex-wrap">
               <div className="flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">
-                <button type="button" data-testid="admin-users-select-all" onClick={selectAllVisible} className="cursor-pointer hover:text-[#1A1A1A]">Select all</button>
+                <button type="button" data-testid="admin-users-select-all" onClick={selectAllVisible} className="cursor-pointer hover:text-[#333333]">Select all</button>
                 <span>·</span>
-                <button type="button" data-testid="admin-users-clear" onClick={clearSelection} className="cursor-pointer hover:text-[#1A1A1A]">Clear</button>
-                <span className="ml-2 text-[#1A1A1A]">{selectedIds.size} selected</span>
+                <button type="button" data-testid="admin-users-clear" onClick={clearSelection} className="cursor-pointer hover:text-[#333333]">Clear</button>
+                <span className="ml-2 text-[#333333]">{selectedIds.size} selected</span>
               </div>
               <button type="button" data-testid="admin-users-bulk-delete" disabled={busy || selectedIds.size === 0} onClick={bulkDelete} className={btnRed}>
                 <Trash2 className="w-3 h-3" /> Delete selected
@@ -341,9 +341,9 @@ export default function Admin() {
               return (
                 <div key={u.id} className="grid grid-cols-[40px_1fr_1.2fr_110px_90px_80px_240px] gap-3 px-5 py-3 border-b border-[#EFEFEF] items-center text-sm">
                   <div>
-                    <input type="checkbox" data-testid={`admin-user-checkbox-${u.id}`} disabled={isSelf} checked={selectedIds.has(u.id)} onChange={() => toggleSelect(u.id)} className="w-4 h-4 accent-[#E03C31] cursor-pointer disabled:cursor-not-allowed disabled:opacity-30" />
+                    <input type="checkbox" data-testid={`admin-user-checkbox-${u.id}`} disabled={isSelf} checked={selectedIds.has(u.id)} onChange={() => toggleSelect(u.id)} className="w-4 h-4 accent-[#606C38] cursor-pointer disabled:cursor-not-allowed disabled:opacity-30" />
                   </div>
-                  <div className="font-body truncate">@{u.username}{isSelf && <span className="ml-2 font-mono text-[9px] uppercase tracking-[0.2em] text-[#E03C31]">(you)</span>}</div>
+                  <div className="font-body truncate">@{u.username}{isSelf && <span className="ml-2 font-mono text-[9px] uppercase tracking-[0.2em] text-[#606C38]">(you)</span>}</div>
                   <div className="font-mono text-[11px] truncate">{u.email}</div>
                   <div className={`font-mono text-[10px] uppercase tracking-[0.2em] ${roleBadgeColor(u.role)}`}>{u.role || "user"}</div>
                   <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">{u.plan}</div>
@@ -380,14 +380,14 @@ export default function Admin() {
                   placeholder="Search products by title or brand"
                   value={productQ}
                   onChange={(e) => setProductQ(e.target.value)}
-                  className="rounded-none border-[#E5E5E5] focus-visible:ring-0 focus-visible:border-[#1A1A1A] pl-10"
+                  className="rounded-none border-[#E5E5E5] focus-visible:ring-0 focus-visible:border-[#333333] pl-10"
                 />
               </div>
               <select
                 data-testid="admin-products-category"
                 value={productCat}
                 onChange={(e) => { setProductCat(e.target.value); setProductSub("all"); }}
-                className="border border-[#E5E5E5] bg-white px-3 py-2 font-mono text-[10px] uppercase tracking-widest cursor-pointer hover:border-[#1A1A1A]"
+                className="border border-[#E5E5E5] bg-white px-3 py-2 font-mono text-[10px] uppercase tracking-widest cursor-pointer hover:border-[#333333]"
               >
                 <option value="all">All categories</option>
                 {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
@@ -397,7 +397,7 @@ export default function Admin() {
                   data-testid="admin-products-subcategory"
                   value={productSub}
                   onChange={(e) => setProductSub(e.target.value)}
-                  className="border border-[#E5E5E5] bg-white px-3 py-2 font-mono text-[10px] uppercase tracking-widest cursor-pointer hover:border-[#1A1A1A]"
+                  className="border border-[#E5E5E5] bg-white px-3 py-2 font-mono text-[10px] uppercase tracking-widest cursor-pointer hover:border-[#333333]"
                 >
                   <option value="all">All sub-categories</option>
                   {getSubcats(productCat).map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
@@ -408,7 +408,7 @@ export default function Admin() {
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
               {products.map((p) => (
                 <div key={p.id} data-testid={`admin-product-${p.id}`} className="bg-white border border-[#EFEFEF]">
-                  <div className="aspect-square bg-[#FAFAFA] overflow-hidden">
+                  <div className="aspect-square bg-[#F5F5F3] overflow-hidden">
                     <img src={resolveImageUrl(p.image_url)} alt={p.title} className="w-full h-full object-cover" />
                   </div>
                   <div className="p-2.5">
@@ -439,7 +439,7 @@ export default function Admin() {
             <div className="bg-white border border-[#EFEFEF] p-5">
               <SectionLabel>+ Add a category</SectionLabel>
               <p className="font-body text-xs text-[#595959] -mt-1 mb-3">
-                Tip: type a label like <em>“Workout Wear”</em>, then hit <span className="font-mono uppercase tracking-widest text-[#E03C31]">AI Suggest</span> — it generates the slug and a Gemini Nano Banana thumbnail in one click.
+                Tip: type a label like <em>“Workout Wear”</em>, then hit <span className="font-mono uppercase tracking-widest text-[#606C38]">AI Suggest</span> — it generates the slug and a Gemini Nano Banana thumbnail in one click.
               </p>
               <div className="grid grid-cols-1 md:grid-cols-[180px_1fr_1fr_1fr_140px_140px] gap-3 items-end">
                 <label className="block">
@@ -448,7 +448,7 @@ export default function Admin() {
                     data-testid="admin-newcat-parent"
                     value={newCatTop}
                     onChange={(e) => setNewCatTop(e.target.value)}
-                    className="w-full mt-1 border border-[#E5E5E5] bg-white px-2 py-2 font-mono text-[11px] uppercase tracking-widest cursor-pointer hover:border-[#1A1A1A]"
+                    className="w-full mt-1 border border-[#E5E5E5] bg-white px-2 py-2 font-mono text-[11px] uppercase tracking-widest cursor-pointer hover:border-[#333333]"
                   >
                     <option value="">Top-level</option>
                     {categories.filter(c => c.level === "top").map(c =>
@@ -492,7 +492,7 @@ export default function Admin() {
               </div>
               {newCatForm.thumbnail_url && (
                 <div className="mt-4 flex items-center gap-3">
-                  <div className="w-16 h-16 bg-[#FAFAFA] border border-[#E5E5E5] overflow-hidden">
+                  <div className="w-16 h-16 bg-[#F5F5F3] border border-[#E5E5E5] overflow-hidden">
                     <img src={resolveImageUrl(newCatForm.thumbnail_url)} alt="preview" className="w-full h-full object-cover" />
                   </div>
                   <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#595959]">Thumbnail preview</span>
@@ -505,7 +505,7 @@ export default function Admin() {
               const subs = categories.filter(c => c.level === "sub" && c.parent === top.value);
               return (
                 <div key={top.id} className="bg-white border border-[#EFEFEF]">
-                  <div className="flex items-center justify-between px-5 py-4 border-b border-[#EFEFEF] bg-[#FAFAFA]">
+                  <div className="flex items-center justify-between px-5 py-4 border-b border-[#EFEFEF] bg-[#F5F5F3]">
                     <div className="flex items-center gap-3">
                       <div className="w-12 h-12 bg-[#EFEFEF] overflow-hidden">
                         {top.thumbnail_url && <img src={resolveImageUrl(top.thumbnail_url)} alt="" className="w-full h-full object-cover" />}
@@ -530,7 +530,7 @@ export default function Admin() {
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2 p-3">
                       {subs.map(s => (
                         <div key={s.id} className="border border-[#EFEFEF] bg-white" data-testid={`admin-cat-${s.value}`}>
-                          <div className="aspect-square bg-[#FAFAFA] overflow-hidden">
+                          <div className="aspect-square bg-[#F5F5F3] overflow-hidden">
                             {s.thumbnail_url ? (
                               <img src={resolveImageUrl(s.thumbnail_url)} alt={s.label} className="w-full h-full object-cover" />
                             ) : (
@@ -564,9 +564,9 @@ export default function Admin() {
           <div data-testid="admin-sets" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {sets.map((s) => (
               <div key={s.id} className="bg-white border border-[#EFEFEF]">
-                <div className="aspect-[4/3] bg-[#FAFAFA] relative overflow-hidden">
+                <div className="aspect-[4/3] bg-[#F5F5F3] relative overflow-hidden">
                   {s.cover_image && <img src={resolveImageUrl(s.cover_image)} alt="" className="w-full h-full object-cover" />}
-                  {s.featured && <div className="absolute top-2 left-2 px-1.5 py-0.5 bg-[#E03C31] text-white font-mono text-[9px] uppercase tracking-[0.2em]">Featured</div>}
+                  {s.featured && <div className="absolute top-2 left-2 px-1.5 py-0.5 bg-[#606C38] text-white font-mono text-[9px] uppercase tracking-[0.2em]">Featured</div>}
                 </div>
                 <div className="p-3">
                   <div className="font-heading text-lg leading-tight truncate">{s.title}</div>
@@ -682,7 +682,7 @@ export default function Admin() {
           </DialogHeader>
           {editing && (
             <div className="space-y-3">
-              <div className="aspect-video bg-[#FAFAFA] overflow-hidden">
+              <div className="aspect-video bg-[#F5F5F3] overflow-hidden">
                 <img src={resolveImageUrl(editing.image_url)} alt={editing.title} className="w-full h-full object-contain" />
               </div>
               <label className="block">
@@ -744,7 +744,7 @@ export default function Admin() {
           {editingCat && (
             <div className="space-y-3">
               {editingCat.thumbnail_url && (
-                <div className="aspect-video bg-[#FAFAFA] overflow-hidden">
+                <div className="aspect-video bg-[#F5F5F3] overflow-hidden">
                   <img src={resolveImageUrl(editingCat.thumbnail_url)} alt="" className="w-full h-full object-cover" />
                 </div>
               )}
@@ -763,7 +763,7 @@ export default function Admin() {
                 </div>
                 <p className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#595959] mt-1">Leave blank to auto-pick a recent product image.</p>
               </label>
-              <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">Slug: <code className="text-[#1A1A1A]">/{editingCat.value}/</code> · Level: {editingCat.level}{editingCat.parent ? ` · in ${editingCat.parent}` : ""}</p>
+              <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">Slug: <code className="text-[#333333]">/{editingCat.value}/</code> · Level: {editingCat.level}{editingCat.parent ? ` · in ${editingCat.parent}` : ""}</p>
             </div>
           )}
           <DialogFooter className="mt-4 gap-2">

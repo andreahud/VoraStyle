@@ -255,10 +255,10 @@ export default function Editor() {
 
   if (!user) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#FAFAFA]">
+      <div className="min-h-screen flex items-center justify-center bg-[#F5F5F3]">
         <div className="text-center bg-white border border-[#EFEFEF] p-10">
           <h2 className="font-heading text-3xl">Sign in to start a set</h2>
-          <button onClick={() => nav("/login")} className="mt-5 px-5 py-2.5 bg-[#1A1A1A] text-white font-mono text-[11px] uppercase tracking-[0.18em]">Sign in</button>
+          <button onClick={() => nav("/login")} className="mt-5 px-5 py-2.5 bg-[#333333] text-white font-mono text-[11px] uppercase tracking-[0.18em]">Sign in</button>
         </div>
       </div>
     );
@@ -267,10 +267,10 @@ export default function Editor() {
   const selected = items.find((i) => i.id === selectedId);
 
   return (
-    <div className="h-screen w-full flex flex-col bg-[#FAFAFA]">
+    <div className="h-screen w-full flex flex-col bg-[#F5F5F3]">
       {/* Top bar */}
       <div className="h-12 border-b border-[#EFEFEF] bg-white flex items-center px-4 gap-3 shrink-0">
-        <button data-testid="editor-back" onClick={() => nav("/")} className="flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.18em] hover:text-[#E03C31]">
+        <button data-testid="editor-back" onClick={() => nav("/")} className="flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.18em] hover:text-[#606C38]">
           <ChevronLeft className="w-3.5 h-3.5" /> Exit
         </button>
         <div className="font-heading text-lg ml-1">VoraStyle</div>
@@ -279,7 +279,7 @@ export default function Editor() {
           data-testid="set-title-input"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          className="rounded-none border-[#E5E5E5] focus-visible:ring-0 focus-visible:border-[#1A1A1A] max-w-xs h-9 font-body"
+          className="rounded-none border-[#E5E5E5] focus-visible:ring-0 focus-visible:border-[#333333] max-w-xs h-9 font-body"
           placeholder="Untitled set"
         />
         <select data-testid="set-category" value={setCategory} onChange={(e) => setSetCategory(e.target.value)} className="h-9 border border-[#E5E5E5] px-2 font-mono text-[11px] uppercase tracking-[0.15em] bg-white">
@@ -299,7 +299,7 @@ export default function Editor() {
             data-testid="open-backdrop"
             type="button"
             onClick={() => setBackdropOpen(o => !o)}
-            className={`px-3 py-2 font-mono text-[10px] uppercase tracking-[0.18em] border cursor-pointer transition-colors ${backdropUrl ? "bg-[#E03C31] text-white border-[#E03C31] hover:bg-[#C02F25]" : "bg-white text-[#1A1A1A] border-[#1A1A1A] hover:bg-[#1A1A1A] hover:text-white"}`}
+            className={`px-3 py-2 font-mono text-[10px] uppercase tracking-[0.18em] border cursor-pointer transition-colors ${backdropUrl ? "bg-[#606C38] text-white border-[#606C38] hover:bg-[#4A5429]" : "bg-white text-[#333333] border-[#333333] hover:bg-[#333333] hover:text-white"}`}
             title="AI backdrop"
           >
             <span className="inline-flex items-center gap-1"><ImageIcon className="w-3 h-3" /> Backdrop</span>
@@ -308,7 +308,7 @@ export default function Editor() {
             data-testid="editor-save"
             onClick={save}
             disabled={saving}
-            className="px-4 py-2 bg-[#E03C31] hover:bg-[#C02F25] text-white font-mono text-[11px] uppercase tracking-[0.18em] disabled:opacity-50"
+            className="px-4 py-2 bg-[#606C38] hover:bg-[#4A5429] text-white font-mono text-[11px] uppercase tracking-[0.18em] disabled:opacity-50"
           >
             {saving ? "Publishing…" : "Publish set"}
           </button>
@@ -349,7 +349,7 @@ export default function Editor() {
                   data-testid={`canvas-item-${it.id}`}
                   onMouseDown={(e) => onItemDragStart(e, it)}
                   onClick={(e) => { e.stopPropagation(); setSelectedId(it.id); }}
-                  className={`absolute select-none ${selectedId === it.id ? "outline outline-[1.5px] outline-[#E03C31]" : ""}`}
+                  className={`absolute select-none ${selectedId === it.id ? "outline outline-[1.5px] outline-[#606C38]" : ""}`}
                   style={{
                     left: it.x, top: it.y, width: it.width, height: it.height,
                     transform: `rotate(${it.rotation}deg) scale(${sx}, ${sy})`,
@@ -366,17 +366,17 @@ export default function Editor() {
                     <div
                       data-testid={`attribution-chip-${it.id}`}
                       title={`Edited by @${it.variant_author_username}${it.variant_kind ? ` · ${it.variant_kind}` : ""}`}
-                      className="absolute -top-2 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 px-1.5 py-[2px] bg-white border border-[#E03C31] font-mono text-[8px] uppercase tracking-[0.2em] text-[#E03C31] whitespace-nowrap pointer-events-none shadow-sm"
+                      className="absolute -top-2 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 px-1.5 py-[2px] bg-white border border-[#606C38] font-mono text-[8px] uppercase tracking-[0.2em] text-[#606C38] whitespace-nowrap pointer-events-none shadow-sm"
                       style={{ transform: `translateX(-50%) scale(${sx}, ${sy})` }}
                     >
-                      <span className="text-[#E03C31]">◇</span>
-                      <span className="text-[#1A1A1A]">@{it.variant_author_username}</span>
+                      <span className="text-[#606C38]">◇</span>
+                      <span className="text-[#333333]">@{it.variant_author_username}</span>
                     </div>
                   )}
                   {selectedId === it.id && (
                     <div
                       onMouseDown={(e) => onResizeStart(e, it)}
-                      className="absolute -bottom-1.5 -right-1.5 w-3 h-3 bg-[#E03C31] cursor-se-resize"
+                      className="absolute -bottom-1.5 -right-1.5 w-3 h-3 bg-[#606C38] cursor-se-resize"
                       style={{ transform: `scale(${sx}, ${sy})` }}
                     />
                   )}
@@ -387,8 +387,8 @@ export default function Editor() {
             {items.length === 0 && (
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                 <div className="text-center px-8">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#E03C31]">◇ Empty Canvas</div>
-                  <div className="font-heading text-3xl mt-3 text-[#1A1A1A]">Drag items from the right →</div>
+                  <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#606C38]">◇ Empty Canvas</div>
+                  <div className="font-heading text-3xl mt-3 text-[#333333]">Drag items from the right →</div>
                   <div className="font-body text-sm text-[#595959] mt-2">Or click any item to drop it on the canvas.</div>
                 </div>
               </div>
@@ -407,7 +407,7 @@ export default function Editor() {
           {selected && (
             <div
               data-testid="floating-toolbar"
-              className="absolute top-4 left-1/2 -translate-x-1/2 bg-white border border-[#1A1A1A] flex items-stretch shadow-sm z-20"
+              className="absolute top-4 left-1/2 -translate-x-1/2 bg-white border border-[#333333] flex items-stretch shadow-sm z-20"
               onClick={(e) => e.stopPropagation()}
               onMouseDown={(e) => e.stopPropagation()}
             >
@@ -449,13 +449,13 @@ export default function Editor() {
               No more tab-bar or chip-row — the whole grid IS the picker. */}
           <div className="flex items-center justify-between px-4 pt-4 pb-2 border-b border-[#EFEFEF]" data-testid="lib-breadcrumb">
             {cat === "all" && q.trim() === "" ? (
-              <div className="font-mono text-[10px] uppercase tracking-[0.25em] text-[#1A1A1A]">◇ Library · pick a category</div>
+              <div className="font-mono text-[10px] uppercase tracking-[0.25em] text-[#333333]">◇ Library · pick a category</div>
             ) : (
               <button
                 type="button"
                 data-testid="lib-back"
                 onClick={() => { if (q) { setQ(""); } else if (sub !== "all" && sub !== "__all__") { setSub("all"); } else { setCat("all"); setSub("all"); } }}
-                className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.22em] text-[#595959] hover:text-[#1A1A1A] cursor-pointer"
+                className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.22em] text-[#595959] hover:text-[#333333] cursor-pointer"
               >
                 <ChevronLeft className="w-3 h-3" />
                 {q ? "Clear search" : sub !== "all" && sub !== "__all__"
@@ -477,7 +477,7 @@ export default function Editor() {
                 placeholder={cat === "all" ? "Search the whole library" : `Search ${topCats.find(c=>c.value===cat)?.label || cat}`}
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                className="rounded-none border-[#E5E5E5] focus-visible:ring-0 focus-visible:border-[#1A1A1A] pl-9 h-10"
+                className="rounded-none border-[#E5E5E5] focus-visible:ring-0 focus-visible:border-[#333333] pl-9 h-10"
               />
             </div>
 
@@ -485,7 +485,7 @@ export default function Editor() {
             <div className="flex gap-2">
               <Dialog>
                 <DialogTrigger asChild>
-                  <button type="button" data-testid="open-clip" className={`${baseBtn} flex-1 border-[#1A1A1A] cursor-pointer hover:bg-[#1A1A1A] hover:text-white`}>
+                  <button type="button" data-testid="open-clip" className={`${baseBtn} flex-1 border-[#333333] cursor-pointer hover:bg-[#333333] hover:text-white`}>
                     <Link2 className="w-3 h-3" /> Clip URL
                   </button>
                 </DialogTrigger>
@@ -514,14 +514,14 @@ export default function Editor() {
                         {getSubcats(clipCat).map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
                       </select>
                     </div>
-                    <button data-testid="clip-url-submit" onClick={clipFromUrl} disabled={clipping} className={`${baseBtn} w-full bg-[#1A1A1A] text-white border-[#1A1A1A] hover:bg-[#333] py-3`}>
+                    <button data-testid="clip-url-submit" onClick={clipFromUrl} disabled={clipping} className={`${baseBtn} w-full bg-[#333333] text-white border-[#333333] hover:bg-[#333] py-3`}>
                       {clipping ? "Clipping…" : "Clip product"}
                     </button>
                     <p className="text-[10px] font-mono text-[#595959] leading-relaxed">For JS-only retailers (Talbots, Zara…), use the browser extension instead.</p>
                   </div>
                 </DialogContent>
               </Dialog>
-              <button data-testid="open-upload" onClick={() => { setUploadOpen(true); setUploadCat(cat !== "all" ? cat : "fashion"); setUploadSub(sub !== "all" && sub !== "__all__" ? sub : ""); }} className={`${baseBtn} border-[#1A1A1A] hover:bg-[#1A1A1A] hover:text-white`}>
+              <button data-testid="open-upload" onClick={() => { setUploadOpen(true); setUploadCat(cat !== "all" ? cat : "fashion"); setUploadSub(sub !== "all" && sub !== "__all__" ? sub : ""); }} className={`${baseBtn} border-[#333333] hover:bg-[#333333] hover:text-white`}>
                 <Upload className="w-3 h-3" /> Upload
               </button>
             </div>
@@ -539,7 +539,7 @@ export default function Editor() {
                       type="button"
                       data-testid={`vcat-top-${c.value}`}
                       onClick={() => setCat(c.value)}
-                      className="group relative aspect-[16/9] overflow-hidden border border-[#EFEFEF] bg-[#FAFAFA] cursor-pointer hover:border-[#1A1A1A] transition-colors"
+                      className="group relative aspect-[16/9] overflow-hidden border border-[#EFEFEF] bg-[#F5F5F3] cursor-pointer hover:border-[#333333] transition-colors"
                     >
                       {c.thumbnail_url ? (
                         <img
@@ -548,7 +548,7 @@ export default function Editor() {
                           className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         />
                       ) : (
-                        <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#FAFAFA] to-[#EFEFEF]">
+                        <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#F5F5F3] to-[#EFEFEF]">
                           <span className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#595959]">— blank —</span>
                         </div>
                       )}
@@ -569,7 +569,7 @@ export default function Editor() {
                     type="button"
                     data-testid="vcat-back"
                     onClick={() => { setCat("all"); setSub("all"); }}
-                    className="mb-3 inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959] hover:text-[#1A1A1A] cursor-pointer"
+                    className="mb-3 inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959] hover:text-[#333333] cursor-pointer"
                   >
                     <ChevronLeft className="w-3 h-3" /> Back
                   </button>
@@ -578,7 +578,7 @@ export default function Editor() {
                       type="button"
                       data-testid="vcat-sub-all"
                       onClick={() => setSub("__all__")}
-                      className="aspect-square border border-[#1A1A1A] bg-[#1A1A1A] text-white flex flex-col items-center justify-center cursor-pointer hover:bg-[#333] transition-colors"
+                      className="aspect-square border border-[#333333] bg-[#333333] text-white flex flex-col items-center justify-center cursor-pointer hover:bg-[#333] transition-colors"
                     >
                       <div className="font-heading text-xl tracking-tight">All</div>
                       <div className="font-mono text-[9px] uppercase tracking-[0.25em] text-white/70 mt-1">items</div>
@@ -589,15 +589,15 @@ export default function Editor() {
                         type="button"
                         data-testid={`vcat-sub-${s.value}`}
                         onClick={() => setSub(s.value)}
-                        className="group relative aspect-square overflow-hidden border border-[#EFEFEF] bg-[#FAFAFA] cursor-pointer hover:border-[#1A1A1A] transition-colors"
+                        className="group relative aspect-square overflow-hidden border border-[#EFEFEF] bg-[#F5F5F3] cursor-pointer hover:border-[#333333] transition-colors"
                       >
                         {s.thumbnail_url ? (
                           <img src={resolveImageUrl(s.thumbnail_url)} alt={s.label} className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform" />
                         ) : (
                           <div className="absolute inset-0 flex items-center justify-center" style={{
-                            background: `repeating-linear-gradient(135deg, #F5F5F3 0 8px, #FAFAFA 8px 16px)`,
+                            background: `repeating-linear-gradient(135deg, #F5F5F3 0 8px, #F5F5F3 8px 16px)`,
                           }}>
-                            <span className="font-heading text-2xl text-[#1A1A1A]/50">{s.label[0]}</span>
+                            <span className="font-heading text-2xl text-[#333333]/50">{s.label[0]}</span>
                           </div>
                         )}
                         <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
@@ -634,7 +634,7 @@ export default function Editor() {
           {selectedId && selectedVariants.length > 0 && (
             <div className="p-3 border-t border-[#EFEFEF] bg-white" data-testid="selected-variants-rail">
               <div className="flex items-center justify-between mb-2">
-                <div className="font-mono text-[9px] uppercase tracking-[0.22em] text-[#E03C31]">◇ Community edits · {selectedVariants.length}</div>
+                <div className="font-mono text-[9px] uppercase tracking-[0.22em] text-[#606C38]">◇ Community edits · {selectedVariants.length}</div>
                 <span className="font-mono text-[8px] uppercase tracking-[0.2em] text-[#A0A0A0]">tap to swap</span>
               </div>
               <div className="flex gap-1.5 overflow-x-auto pb-1">
@@ -648,11 +648,11 @@ export default function Editor() {
                       type="button"
                       data-testid="selected-variant-original"
                       onClick={() => update(selectedId, { image_url: origUrl, variant_id: "", variant_author_username: "", variant_kind: "" })}
-                      className="shrink-0 w-14 h-14 border border-[#1A1A1A] bg-[#FAFAFA] cursor-pointer hover:ring-2 hover:ring-[#E03C31] transition-all relative"
+                      className="shrink-0 w-14 h-14 border border-[#333333] bg-[#F5F5F3] cursor-pointer hover:ring-2 hover:ring-[#606C38] transition-all relative"
                       title="Original"
                     >
                       <img src={resolveImageUrl(origUrl)} alt="" className="w-full h-full object-cover" />
-                      <span className="absolute bottom-0 left-0 right-0 bg-[#1A1A1A]/85 text-white font-mono text-[7px] uppercase tracking-widest px-1 py-[1px] text-center">orig</span>
+                      <span className="absolute bottom-0 left-0 right-0 bg-[#333333]/85 text-white font-mono text-[7px] uppercase tracking-widest px-1 py-[1px] text-center">orig</span>
                     </button>
                   ) : null;
                 })()}
@@ -667,12 +667,12 @@ export default function Editor() {
                       variant_author_username: v.author_username || "",
                       variant_kind: v.kind || "",
                     })}
-                    className="shrink-0 w-14 h-14 border border-[#E5E5E5] bg-white cursor-pointer hover:border-[#E03C31] hover:ring-2 hover:ring-[#E03C31] transition-all relative"
+                    className="shrink-0 w-14 h-14 border border-[#E5E5E5] bg-white cursor-pointer hover:border-[#606C38] hover:ring-2 hover:ring-[#606C38] transition-all relative"
                     title={`@${v.author_username || "?"} · used ${v.used_count || 0} time${(v.used_count || 0) === 1 ? "" : "s"}${v.note ? ` — ${v.note}` : ""}`}
                   >
                     <img src={resolveImageUrl(v.image_url)} alt="" className="w-full h-full object-cover" />
                     {v.used_count > 0 && (
-                      <span className="absolute top-0 right-0 bg-[#E03C31] text-white font-mono text-[7px] uppercase tracking-widest px-1 py-[1px]">×{v.used_count}</span>
+                      <span className="absolute top-0 right-0 bg-[#606C38] text-white font-mono text-[7px] uppercase tracking-widest px-1 py-[1px]">×{v.used_count}</span>
                     )}
                   </button>
                 ))}
@@ -681,13 +681,13 @@ export default function Editor() {
           )}
 
           {/* Description footer */}
-          <div className="p-3 border-t border-[#EFEFEF] bg-[#FAFAFA]">
+          <div className="p-3 border-t border-[#EFEFEF] bg-[#F5F5F3]">
             <label className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#595959]">Description</label>
             <textarea
               data-testid="set-description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full mt-1 border border-[#E5E5E5] focus:border-[#1A1A1A] focus:outline-none p-2 text-sm font-body bg-white"
+              className="w-full mt-1 border border-[#E5E5E5] focus:border-[#333333] focus:outline-none p-2 text-sm font-body bg-white"
               rows={2}
               placeholder="A short caption…"
             />
@@ -724,11 +724,11 @@ export default function Editor() {
               accept="image/*"
               multiple
               onChange={(e) => setUploadFiles(Array.from(e.target.files || []))}
-              className="block w-full text-sm font-body file:mr-3 file:px-4 file:py-2 file:border file:border-[#1A1A1A] file:bg-white file:font-mono file:text-[10px] file:uppercase file:tracking-[0.18em] file:cursor-pointer file:hover:bg-[#1A1A1A] file:hover:text-white"
+              className="block w-full text-sm font-body file:mr-3 file:px-4 file:py-2 file:border file:border-[#333333] file:bg-white file:font-mono file:text-[10px] file:uppercase file:tracking-[0.18em] file:cursor-pointer file:hover:bg-[#333333] file:hover:text-white"
             />
             {uploadFiles.length > 0 && (
-              <div className="border border-[#EFEFEF] bg-[#FAFAFA] p-2 max-h-44 overflow-y-auto" data-testid="upload-preview">
-                <div className="font-mono text-[9px] uppercase tracking-[0.22em] text-[#E03C31] mb-1">◇ {uploadFiles.length} file{uploadFiles.length === 1 ? "" : "s"}</div>
+              <div className="border border-[#EFEFEF] bg-[#F5F5F3] p-2 max-h-44 overflow-y-auto" data-testid="upload-preview">
+                <div className="font-mono text-[9px] uppercase tracking-[0.22em] text-[#606C38] mb-1">◇ {uploadFiles.length} file{uploadFiles.length === 1 ? "" : "s"}</div>
                 <div className="grid grid-cols-6 gap-1">
                   {uploadFiles.map((f, i) => (
                     <div key={i} className="relative group">
@@ -739,7 +739,7 @@ export default function Editor() {
                         type="button"
                         data-testid={`upload-remove-${i}`}
                         onClick={() => setUploadFiles(arr => arr.filter((_, idx) => idx !== i))}
-                        className="absolute -top-1 -right-1 w-4 h-4 bg-[#E03C31] text-white text-[10px] leading-none rounded-full opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                        className="absolute -top-1 -right-1 w-4 h-4 bg-[#606C38] text-white text-[10px] leading-none rounded-full opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
                         title="Remove"
                       >×</button>
                     </div>
@@ -775,10 +775,10 @@ export default function Editor() {
               </label>
             </div>
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" data-testid="upload-cancel" onClick={() => setUploadOpen(false)} className={`${baseBtn} border-[#E5E5E5] text-[#595959] hover:border-[#1A1A1A] hover:text-[#1A1A1A]`}>
+              <button type="button" data-testid="upload-cancel" onClick={() => setUploadOpen(false)} className={`${baseBtn} border-[#E5E5E5] text-[#595959] hover:border-[#333333] hover:text-[#333333]`}>
                 Cancel
               </button>
-              <button type="button" data-testid="upload-submit" onClick={onUpload} disabled={!uploadFiles.length || uploading} className={`${baseBtn} bg-[#E03C31] text-white border-[#E03C31] hover:bg-[#C02F25]`}>
+              <button type="button" data-testid="upload-submit" onClick={onUpload} disabled={!uploadFiles.length || uploading} className={`${baseBtn} bg-[#606C38] text-white border-[#606C38] hover:bg-[#4A5429]`}>
                 {uploading ? "Uploading…" : `Upload ${uploadFiles.length || ""} to library`}
               </button>
             </div>
@@ -790,11 +790,11 @@ export default function Editor() {
 }
 
 function ToolBtn({ children, onClick, disabled, testid, active, accent, danger }) {
-  let cls = "px-3 py-2 font-mono text-[10px] uppercase tracking-[0.18em] border-r border-[#1A1A1A]/15 last:border-r-0 inline-flex items-center gap-1.5 transition-colors ";
-  if (danger) cls += "text-[#E03C31] hover:bg-[#E03C31] hover:text-white ";
-  else if (accent) cls += "bg-[#E03C31] text-white hover:bg-[#C02F25] ";
-  else if (active) cls += "bg-[#1A1A1A] text-white ";
-  else cls += "bg-white text-[#1A1A1A] hover:bg-[#F5F5F3] ";
+  let cls = "px-3 py-2 font-mono text-[10px] uppercase tracking-[0.18em] border-r border-[#333333]/15 last:border-r-0 inline-flex items-center gap-1.5 transition-colors ";
+  if (danger) cls += "text-[#606C38] hover:bg-[#606C38] hover:text-white ";
+  else if (accent) cls += "bg-[#606C38] text-white hover:bg-[#4A5429] ";
+  else if (active) cls += "bg-[#333333] text-white ";
+  else cls += "bg-white text-[#333333] hover:bg-[#F5F5F3] ";
   return (
     <button data-testid={testid} disabled={disabled} onClick={onClick} className={cls}>
       {children}

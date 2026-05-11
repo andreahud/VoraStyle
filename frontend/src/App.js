@@ -24,7 +24,7 @@ import ProtectedRoute from "@/components/ProtectedRoute";
 
 function App() {
   return (
-    <div className="App min-h-screen bg-white text-[#1A1A1A] flex flex-col">
+    <div className="App min-h-screen bg-white text-[#333333] flex flex-col">
       <BrowserRouter>
         <AuthProvider>
           <Navbar />

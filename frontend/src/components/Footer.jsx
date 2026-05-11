@@ -14,7 +14,7 @@ const DEFAULTS = {
   pinterest_url: "",
   footer_links_explore: [
     { label: "Discover sets", to: "/discover" },
-    { label: "The Clipper library", to: "/products" },
+    { label: "The Archive", to: "/products" },
     { label: "Create a set", to: "/editor" },
     { label: "Browser extension", to: "/clipper" },
   ],
@@ -47,7 +47,7 @@ export default function Footer() {
       <div className="max-w-[1400px] mx-auto px-6 py-12 grid grid-cols-1 md:grid-cols-[1.4fr_1fr_1fr_1fr] gap-10">
         {/* Brand */}
         <div>
-          <Link to="/" data-testid="footer-logo" className="font-heading text-2xl tracking-tight text-[#1A1A1A]">{s.brand_name}</Link>
+          <Link to="/" data-testid="footer-logo" className="font-heading text-2xl tracking-tight text-[#333333]">{s.brand_name}</Link>
           <p className="font-body text-sm text-[#595959] mt-3 max-w-xs leading-relaxed">{s.tagline}</p>
           <SocialIcons
             size="md"
@@ -64,11 +64,11 @@ export default function Footer() {
 
         {/* Explore */}
         <div>
-          <div className="font-mono text-[10px] uppercase tracking-[0.25em] text-[#1A1A1A] mb-4">Explore</div>
+          <div className="font-mono text-[10px] uppercase tracking-[0.25em] text-[#333333] mb-4">Explore</div>
           <ul className="space-y-2.5 font-body text-sm text-[#595959]">
             {(s.footer_links_explore || []).map((l, i) => (
               <li key={`exp-${i}`}>
-                <Link to={l.to} data-testid={`footer-link-explore-${i}`} className="hover:text-[#1A1A1A]">{l.label}</Link>
+                <Link to={l.to} data-testid={`footer-link-explore-${i}`} className="hover:text-[#333333]">{l.label}</Link>
               </li>
             ))}
           </ul>
@@ -76,11 +76,11 @@ export default function Footer() {
 
         {/* Company */}
         <div>
-          <div className="font-mono text-[10px] uppercase tracking-[0.25em] text-[#1A1A1A] mb-4">Company</div>
+          <div className="font-mono text-[10px] uppercase tracking-[0.25em] text-[#333333] mb-4">Company</div>
           <ul className="space-y-2.5 font-body text-sm text-[#595959]">
             {(s.footer_links_company || []).map((l, i) => (
               <li key={`co-${i}`}>
-                <Link to={l.to} data-testid={`footer-link-company-${i}`} className="hover:text-[#1A1A1A]">{l.label}</Link>
+                <Link to={l.to} data-testid={`footer-link-company-${i}`} className="hover:text-[#333333]">{l.label}</Link>
               </li>
             ))}
           </ul>
@@ -88,14 +88,14 @@ export default function Footer() {
 
         {/* Support */}
         <div>
-          <div className="font-mono text-[10px] uppercase tracking-[0.25em] text-[#1A1A1A] mb-4">Support</div>
+          <div className="font-mono text-[10px] uppercase tracking-[0.25em] text-[#333333] mb-4">Support</div>
           <p className="font-body text-sm text-[#595959] leading-relaxed">
             Questions, partnerships, or feedback?
           </p>
           <a
             href={`mailto:${s.support_email}`}
             data-testid="footer-support-email"
-            className="inline-block mt-3 font-body text-sm text-[#1A1A1A] underline underline-offset-4 decoration-[#E03C31] hover:text-[#E03C31] break-all"
+            className="inline-block mt-3 font-body text-sm text-[#333333] underline underline-offset-4 decoration-[#606C38] hover:text-[#606C38] break-all"
           >
             {s.support_email}
           </a>
@@ -106,7 +106,7 @@ export default function Footer() {
         <div className="max-w-[1400px] mx-auto px-6 py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 font-mono text-[10px] uppercase tracking-[0.25em] text-[#595959]">
           <div data-testid="footer-copyright">{s.copyright_text}</div>
           <div className="flex items-center gap-2">
-            <span className="inline-block w-1.5 h-1.5 bg-[#E03C31]" />
+            <span className="inline-block w-1.5 h-1.5 bg-[#606C38]" />
             <span data-testid="footer-version">{s.version_label}</span>
           </div>
         </div>

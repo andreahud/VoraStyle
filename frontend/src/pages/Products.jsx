@@ -109,29 +109,29 @@ export default function Products() {
       <div className="border-b border-[#E5E5E5] pb-8 mb-8">
         <div className="flex items-end justify-between flex-wrap gap-4">
           <div>
-            <div className="font-mono text-xs uppercase tracking-[0.3em] text-[#E03C31] mb-3">⌗ Library</div>
+            <div className="font-mono text-xs uppercase tracking-[0.3em] text-[#606C38] mb-3">⌗ Library</div>
             <h1 className="font-heading text-5xl sm:text-6xl tracking-tight">Products</h1>
             <p className="font-body text-[#595959] mt-3 max-w-xl">Every product clipped by the community. Use them in your sets.</p>
           </div>
-          <Button data-testid="products-create-set" onClick={() => nav("/editor")} className="rounded-none bg-[#E03C31] hover:bg-[#C02F25] text-white px-6 py-6">
+          <Button data-testid="products-create-set" onClick={() => nav("/editor")} className="rounded-none bg-[#606C38] hover:bg-[#4A5429] text-white px-6 py-6">
             <Plus className="w-4 h-4 mr-2" /> Create a Set
           </Button>
         </div>
 
         {/* Browser extension promo */}
-        <div className="mt-8 grid grid-cols-1 md:grid-cols-[1fr_auto] gap-6 items-center bg-[#1A1A1A] text-white p-5 sm:p-6 border border-[#1A1A1A]">
+        <div className="mt-8 grid grid-cols-1 md:grid-cols-[1fr_auto] gap-6 items-center bg-[#333333] text-white p-5 sm:p-6 border border-[#333333]">
           <div>
-            <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#E03C31] mb-2">◇ New · v0.2 · MV3</div>
+            <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#606C38] mb-2">◇ New · v0.2 · MV3</div>
             <h3 className="font-heading text-2xl sm:text-3xl tracking-tight">VoraStyle Clipper · browser extension</h3>
             <p className="font-body text-sm text-white/70 mt-2 max-w-2xl leading-relaxed">
               Right-click any image on any retailer, choose <em>Clip image to VoraStyle</em>, pick the category, and the product lands in your library — ready to drag onto a canvas.
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-2">
-            <a data-testid="clipper-install" href={`${process.env.REACT_APP_BACKEND_URL}/api/clipper/download`} download="vorastyle-clipper.zip" className="px-4 py-2.5 bg-[#E03C31] hover:bg-[#C02F25] text-white font-mono text-[11px] uppercase tracking-[0.18em] inline-flex items-center justify-center gap-1.5">
+            <a data-testid="clipper-install" href={`${process.env.REACT_APP_BACKEND_URL}/api/clipper/download`} download="vorastyle-clipper.zip" className="px-4 py-2.5 bg-[#606C38] hover:bg-[#4A5429] text-white font-mono text-[11px] uppercase tracking-[0.18em] inline-flex items-center justify-center gap-1.5">
               ⬇ Download ZIP
             </a>
-            <Link data-testid="clipper-docs" to="/clipper" className="px-4 py-2.5 bg-transparent border border-white text-white hover:bg-white hover:text-[#1A1A1A] font-mono text-[11px] uppercase tracking-[0.18em] inline-flex items-center justify-center transition-colors">
+            <Link data-testid="clipper-docs" to="/clipper" className="px-4 py-2.5 bg-transparent border border-white text-white hover:bg-white hover:text-[#333333] font-mono text-[11px] uppercase tracking-[0.18em] inline-flex items-center justify-center transition-colors">
               How to install
             </Link>
           </div>
@@ -143,7 +143,7 @@ export default function Products() {
             type="button"
             data-testid="products-tab-all"
             onClick={() => { setCat("all"); setSub("all"); }}
-            className={`flex-1 py-3 font-mono text-[11px] uppercase tracking-[0.25em] cursor-pointer transition-colors ${cat === "all" ? "bg-[#1A1A1A] text-white" : "text-[#595959] hover:text-[#1A1A1A]"}`}
+            className={`flex-1 py-3 font-mono text-[11px] uppercase tracking-[0.25em] cursor-pointer transition-colors ${cat === "all" ? "bg-[#333333] text-white" : "text-[#595959] hover:text-[#333333]"}`}
           >
             All
           </button>
@@ -153,7 +153,7 @@ export default function Products() {
               type="button"
               data-testid={`products-tab-${c.value}`}
               onClick={() => { setCat(c.value); setSub("all"); }}
-              className={`flex-1 py-3 font-mono text-[11px] uppercase tracking-[0.25em] cursor-pointer transition-colors border-l border-[#EFEFEF] ${cat === c.value ? "bg-[#1A1A1A] text-white" : "text-[#595959] hover:text-[#1A1A1A]"}`}
+              className={`flex-1 py-3 font-mono text-[11px] uppercase tracking-[0.25em] cursor-pointer transition-colors border-l border-[#EFEFEF] ${cat === c.value ? "bg-[#333333] text-white" : "text-[#595959] hover:text-[#333333]"}`}
             >
               {c.label}
             </button>
@@ -169,7 +169,7 @@ export default function Products() {
                   type="button"
                   data-testid="products-scope-all"
                   onClick={() => setScope("all")}
-                  className={`px-3 py-2 font-mono text-[10px] uppercase tracking-widest border-r border-[#E5E5E5] cursor-pointer transition-colors ${scope === "all" ? "bg-[#1A1A1A] text-white" : "bg-white text-[#1A1A1A] hover:bg-[#F5F5F3]"}`}
+                  className={`px-3 py-2 font-mono text-[10px] uppercase tracking-widest border-r border-[#E5E5E5] cursor-pointer transition-colors ${scope === "all" ? "bg-[#333333] text-white" : "bg-white text-[#333333] hover:bg-[#F5F5F3]"}`}
                 >
                   Everyone
                 </button>
@@ -177,7 +177,7 @@ export default function Products() {
                   type="button"
                   data-testid="products-scope-mine"
                   onClick={() => setScope("mine")}
-                  className={`px-3 py-2 font-mono text-[10px] uppercase tracking-widest cursor-pointer transition-colors ${scope === "mine" ? "bg-[#E03C31] text-white" : "bg-white text-[#1A1A1A] hover:bg-[#F5F5F3]"}`}
+                  className={`px-3 py-2 font-mono text-[10px] uppercase tracking-widest cursor-pointer transition-colors ${scope === "mine" ? "bg-[#606C38] text-white" : "bg-white text-[#333333] hover:bg-[#F5F5F3]"}`}
                 >
                   My Library
                 </button>
@@ -190,7 +190,7 @@ export default function Products() {
                   type="button"
                   data-testid="products-subcat-all"
                   onClick={() => setSub("all")}
-                  className={`shrink-0 px-3 py-2 font-mono text-[10px] uppercase tracking-widest border cursor-pointer transition-colors ${sub === "all" ? "bg-[#1A1A1A] text-white border-[#1A1A1A]" : "bg-white border-[#E5E5E5] text-[#595959] hover:border-[#1A1A1A] hover:text-[#1A1A1A]"}`}
+                  className={`shrink-0 px-3 py-2 font-mono text-[10px] uppercase tracking-widest border cursor-pointer transition-colors ${sub === "all" ? "bg-[#333333] text-white border-[#333333]" : "bg-white border-[#E5E5E5] text-[#595959] hover:border-[#333333] hover:text-[#333333]"}`}
                 >
                   All
                 </button>
@@ -200,7 +200,7 @@ export default function Products() {
                     type="button"
                     data-testid={`products-subcat-${s.value}`}
                     onClick={() => setSub(s.value)}
-                    className={`shrink-0 px-3 py-2 font-mono text-[10px] uppercase tracking-widest border cursor-pointer transition-colors ${sub === s.value ? "bg-[#E03C31] text-white border-[#E03C31]" : "bg-white border-[#E5E5E5] text-[#595959] hover:border-[#E03C31] hover:text-[#E03C31]"}`}
+                    className={`shrink-0 px-3 py-2 font-mono text-[10px] uppercase tracking-widest border cursor-pointer transition-colors ${sub === s.value ? "bg-[#606C38] text-white border-[#606C38]" : "bg-white border-[#E5E5E5] text-[#595959] hover:border-[#606C38] hover:text-[#606C38]"}`}
                   >
                     {s.label}
                   </button>
@@ -216,12 +216,12 @@ export default function Products() {
                 placeholder="Search products"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                className="rounded-none border-[#E5E5E5] focus-visible:ring-0 focus-visible:border-[#1A1A1A] pl-10 py-5"
+                className="rounded-none border-[#E5E5E5] focus-visible:ring-0 focus-visible:border-[#333333] pl-10 py-5"
               />
             </div>
             <Dialog>
               <DialogTrigger asChild>
-                <Button data-testid="products-clip-btn" variant="outline" className="rounded-none border-[#1A1A1A] text-xs font-mono uppercase tracking-widest py-5 px-4">
+                <Button data-testid="products-clip-btn" variant="outline" className="rounded-none border-[#333333] text-xs font-mono uppercase tracking-widest py-5 px-4">
                   <Link2 className="w-3.5 h-3.5 mr-2" /> Clip URL
                 </Button>
               </DialogTrigger>
@@ -256,7 +256,7 @@ export default function Products() {
                       {getSubcats(clipCat).map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
                     </select>
                   </div>
-                  <Button data-testid="products-clip-submit" onClick={clip} disabled={clipping} className="rounded-none w-full bg-[#1A1A1A]">
+                  <Button data-testid="products-clip-submit" onClick={clip} disabled={clipping} className="rounded-none w-full bg-[#333333]">
                     {clipping ? "Clipping…" : "Clip product"}
                   </Button>
                   <p className="text-xs font-mono text-[#595959]">We extract the product image, title, brand and price from the page. JS-only retailers (Talbots, Zara, Nordstrom…) require the browser extension instead.</p>
@@ -265,7 +265,7 @@ export default function Products() {
             </Dialog>
             <label className="cursor-pointer">
               <input data-testid="products-upload" type="file" accept="image/*" multiple className="hidden" onChange={(e) => onUpload(e.target.files)} />
-              <span className="inline-flex items-center px-4 py-2.5 border border-[#1A1A1A] text-xs font-mono uppercase tracking-widest hover:bg-[#F5F5F3]">
+              <span className="inline-flex items-center px-4 py-2.5 border border-[#333333] text-xs font-mono uppercase tracking-widest hover:bg-[#F5F5F3]">
                 <Upload className="w-3.5 h-3.5 mr-2" /> Upload
               </span>
             </label>
@@ -291,7 +291,7 @@ export default function Products() {
                 <div className="text-[10px] font-mono uppercase tracking-widest text-[#595959] truncate mt-1">
                   {p.subcategory || p.category}{p.brand && ` · ${p.brand}`}{p.price && ` · ${p.price}`}
                 </div>
-                <Button data-testid={`product-use-${p.id}`} onClick={() => nav("/editor")} className="rounded-none w-full mt-3 bg-[#1A1A1A] hover:bg-[#333] text-white text-[10px] font-mono uppercase tracking-widest py-3">
+                <Button data-testid={`product-use-${p.id}`} onClick={() => nav("/editor")} className="rounded-none w-full mt-3 bg-[#333333] hover:bg-[#333] text-white text-[10px] font-mono uppercase tracking-widest py-3">
                   <Plus className="w-3 h-3 mr-1.5" /> Use in a Set
                 </Button>
               </div>

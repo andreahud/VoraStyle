@@ -306,8 +306,8 @@ export default function ManualEditModal({ open, item, productId, onClose, onAppl
       <DialogContent className="rounded-none border-[#E5E5E5] max-w-4xl" data-testid="manual-edit-modal">
         <DialogHeader>
           <DialogTitle className="font-heading text-2xl flex items-center gap-2">
-            <Crop className="w-5 h-5 text-[#E03C31]" /> Manual edit
-            <span className="font-mono text-[9px] uppercase tracking-[0.25em] text-[#E03C31] border border-[#E03C31] px-1.5 py-[1px] ml-2">Beta</span>
+            <Crop className="w-5 h-5 text-[#606C38]" /> Manual edit
+            <span className="font-mono text-[9px] uppercase tracking-[0.25em] text-[#606C38] border border-[#606C38] px-1.5 py-[1px] ml-2">Beta</span>
           </DialogTitle>
         </DialogHeader>
 
@@ -322,7 +322,7 @@ export default function ManualEditModal({ open, item, productId, onClose, onAppl
                 type="button"
                 data-testid={`tool-${t.key}`}
                 onClick={() => setTool(t.key)}
-                className={`flex-1 py-2.5 font-mono text-[10px] uppercase tracking-[0.22em] cursor-pointer transition-colors inline-flex items-center justify-center gap-1.5 ${active ? "bg-[#1A1A1A] text-white" : "bg-white text-[#1A1A1A] hover:bg-[#FAFAFA]"}`}
+                className={`flex-1 py-2.5 font-mono text-[10px] uppercase tracking-[0.22em] cursor-pointer transition-colors inline-flex items-center justify-center gap-1.5 ${active ? "bg-[#333333] text-white" : "bg-white text-[#333333] hover:bg-[#F5F5F3]"}`}
               >
                 <Icon className="w-3 h-3" /> {t.label}
               </button>
@@ -343,10 +343,10 @@ export default function ManualEditModal({ open, item, productId, onClose, onAppl
               value={brushSize}
               onChange={(e) => setBrushSize(Number(e.target.value))}
               data-testid="eraser-brush-size"
-              className="flex-1 accent-[#E03C31]"
+              className="flex-1 accent-[#606C38]"
             />
-            <span className="font-mono text-[10px] text-[#1A1A1A] w-8 text-right">{brushSize}</span>
-            <button type="button" data-testid="eraser-clear" onClick={() => setStrokes([])} className={`${baseBtn} border-[#E5E5E5] text-[#595959] hover:border-[#1A1A1A] hover:text-[#1A1A1A]`}>
+            <span className="font-mono text-[10px] text-[#333333] w-8 text-right">{brushSize}</span>
+            <button type="button" data-testid="eraser-clear" onClick={() => setStrokes([])} className={`${baseBtn} border-[#E5E5E5] text-[#595959] hover:border-[#333333] hover:text-[#333333]`}>
               <Undo2 className="w-3 h-3" /> Clear strokes
             </button>
           </div>
@@ -356,13 +356,13 @@ export default function ManualEditModal({ open, item, productId, onClose, onAppl
         {tool === "lasso" && (
           <div className="flex items-center gap-2 mt-2">
             <span className="font-mono text-[9px] uppercase tracking-[0.22em] text-[#595959]">Points</span>
-            <span className="font-mono text-[10px] text-[#1A1A1A]">{poly.length}</span>
+            <span className="font-mono text-[10px] text-[#333333]">{poly.length}</span>
             <span className="ml-3 font-mono text-[9px] uppercase tracking-[0.22em] text-[#595959]">{polyClosed ? "Closed" : "Open"}</span>
             <div className="ml-auto flex gap-2">
-              <button type="button" data-testid="lasso-undo" onClick={undoLasso} disabled={poly.length === 0} className={`${baseBtn} border-[#E5E5E5] text-[#595959] hover:border-[#1A1A1A] hover:text-[#1A1A1A]`}>
+              <button type="button" data-testid="lasso-undo" onClick={undoLasso} disabled={poly.length === 0} className={`${baseBtn} border-[#E5E5E5] text-[#595959] hover:border-[#333333] hover:text-[#333333]`}>
                 <Undo2 className="w-3 h-3" /> Undo point
               </button>
-              <button type="button" data-testid="lasso-close" onClick={closeLasso} disabled={poly.length < 3 || polyClosed} className={`${baseBtn} border-[#1A1A1A] text-[#1A1A1A] hover:bg-[#1A1A1A] hover:text-white`}>
+              <button type="button" data-testid="lasso-close" onClick={closeLasso} disabled={poly.length < 3 || polyClosed} className={`${baseBtn} border-[#333333] text-[#333333] hover:bg-[#333333] hover:text-white`}>
                 Close path
               </button>
             </div>
@@ -371,7 +371,7 @@ export default function ManualEditModal({ open, item, productId, onClose, onAppl
 
         <div
           ref={wrapRef}
-          className="relative bg-[#FAFAFA] border border-[#E5E5E5] mt-2 mx-auto select-none"
+          className="relative bg-[#F5F5F3] border border-[#E5E5E5] mt-2 mx-auto select-none"
           style={{ maxWidth: 720, cursor: tool === "lasso" ? "crosshair" : tool === "eraser" ? "cell" : "default" }}
           onMouseDown={tool === "eraser" ? startStroke : undefined}
           onClick={tool === "lasso" ? addLassoPoint : undefined}
@@ -390,9 +390,9 @@ export default function ManualEditModal({ open, item, productId, onClose, onAppl
 
           {/* Image-load error fallback so the modal doesn't look blank. */}
           {imgLoadError && (
-            <div data-testid="manual-edit-load-error" className="absolute inset-0 flex items-center justify-center bg-[#FAFAFA] text-center px-6">
+            <div data-testid="manual-edit-load-error" className="absolute inset-0 flex items-center justify-center bg-[#F5F5F3] text-center px-6">
               <div>
-                <div className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#E03C31]">◇ Couldn't load this image</div>
+                <div className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#606C38]">◇ Couldn't load this image</div>
                 <p className="font-body text-sm text-[#595959] mt-2 max-w-sm">
                   The remote image refused our request. Try Removing BG first (which re-hosts it on VoraStyle), then re-open Manual Edit.
                 </p>
@@ -405,15 +405,15 @@ export default function ManualEditModal({ open, item, productId, onClose, onAppl
             <div
               data-testid="crop-box"
               onMouseDown={(e) => onMouseDown(e, "move")}
-              className="absolute border-2 border-[#E03C31] cursor-move"
+              className="absolute border-2 border-[#606C38] cursor-move"
               style={{
                 left: box.x * scale, top: box.y * scale,
                 width: box.w * scale, height: box.h * scale,
                 boxShadow: "0 0 0 9999px rgba(0,0,0,0.45)",
               }}
             >
-              <div data-testid="crop-handle-tl" onMouseDown={(e) => onMouseDown(e, "tl")} className="absolute -left-1.5 -top-1.5 w-3 h-3 bg-[#E03C31] cursor-nwse-resize" />
-              <div data-testid="crop-handle-br" onMouseDown={(e) => onMouseDown(e, "br")} className="absolute -right-1.5 -bottom-1.5 w-3 h-3 bg-[#E03C31] cursor-nwse-resize" />
+              <div data-testid="crop-handle-tl" onMouseDown={(e) => onMouseDown(e, "tl")} className="absolute -left-1.5 -top-1.5 w-3 h-3 bg-[#606C38] cursor-nwse-resize" />
+              <div data-testid="crop-handle-br" onMouseDown={(e) => onMouseDown(e, "br")} className="absolute -right-1.5 -bottom-1.5 w-3 h-3 bg-[#606C38] cursor-nwse-resize" />
             </div>
           )}
 
@@ -457,12 +457,12 @@ export default function ManualEditModal({ open, item, productId, onClose, onAppl
               <polygon
                 points={poly.map(p => `${p.x},${p.y}`).join(" ")}
                 fill={polyClosed ? "rgba(224,60,49,0.18)" : "rgba(224,60,49,0.08)"}
-                stroke="#E03C31"
+                stroke="#606C38"
                 strokeWidth={Math.max(1, naturalSize.w / 320)}
                 strokeDasharray={polyClosed ? "" : `${naturalSize.w / 80} ${naturalSize.w / 160}`}
               />
               {poly.map((p, i) => (
-                <circle key={i} cx={p.x} cy={p.y} r={Math.max(2, naturalSize.w / 200)} fill="#fff" stroke="#E03C31" strokeWidth={Math.max(1, naturalSize.w / 320)} />
+                <circle key={i} cx={p.x} cy={p.y} r={Math.max(2, naturalSize.w / 200)} fill="#fff" stroke="#606C38" strokeWidth={Math.max(1, naturalSize.w / 320)} />
               ))}
             </svg>
           )}
@@ -479,19 +479,19 @@ export default function ManualEditModal({ open, item, productId, onClose, onAppl
         </div>
 
         <DialogFooter className="mt-4 gap-2 flex-wrap">
-          <button type="button" data-testid="manual-edit-undo" onClick={undo} disabled={!canUndo} className={`${baseBtn} border-[#E5E5E5] text-[#595959] hover:border-[#1A1A1A] hover:text-[#1A1A1A]`}>
+          <button type="button" data-testid="manual-edit-undo" onClick={undo} disabled={!canUndo} className={`${baseBtn} border-[#E5E5E5] text-[#595959] hover:border-[#333333] hover:text-[#333333]`}>
             <Undo2 className="w-3 h-3" /> Undo
           </button>
-          <button type="button" data-testid="manual-edit-reset" onClick={reset} className={`${baseBtn} border-[#E5E5E5] text-[#595959] hover:border-[#1A1A1A] hover:text-[#1A1A1A]`}>
+          <button type="button" data-testid="manual-edit-reset" onClick={reset} className={`${baseBtn} border-[#E5E5E5] text-[#595959] hover:border-[#333333] hover:text-[#333333]`}>
             <RotateCcw className="w-3 h-3" /> Reset
           </button>
-          <button type="button" data-testid="manual-edit-cancel" onClick={onClose} className={`${baseBtn} border-[#E5E5E5] text-[#595959] hover:border-[#1A1A1A] hover:text-[#1A1A1A]`}>
+          <button type="button" data-testid="manual-edit-cancel" onClick={onClose} className={`${baseBtn} border-[#E5E5E5] text-[#595959] hover:border-[#333333] hover:text-[#333333]`}>
             Cancel
           </button>
-          <button type="button" data-testid="manual-edit-apply" disabled={busy} onClick={applyToCanvas} className={`${baseBtn} border-[#1A1A1A] text-[#1A1A1A] hover:bg-[#1A1A1A] hover:text-white`}>
+          <button type="button" data-testid="manual-edit-apply" disabled={busy} onClick={applyToCanvas} className={`${baseBtn} border-[#333333] text-[#333333] hover:bg-[#333333] hover:text-white`}>
             Apply to canvas
           </button>
-          <button type="button" data-testid="manual-edit-save-variant" disabled={busy || !productId} onClick={saveAsVariant} className={`${baseBtn} border-[#E03C31] bg-[#E03C31] text-white hover:bg-[#C02F25]`}>
+          <button type="button" data-testid="manual-edit-save-variant" disabled={busy || !productId} onClick={saveAsVariant} className={`${baseBtn} border-[#606C38] bg-[#606C38] text-white hover:bg-[#4A5429]`}>
             <Save className="w-3 h-3" /> Save & share
           </button>
         </DialogFooter>

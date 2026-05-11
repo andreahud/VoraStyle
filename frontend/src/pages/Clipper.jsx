@@ -6,15 +6,15 @@ import { ChevronRight, Chrome, MousePointer2, Plus, Sparkles, Lock, Globe, Zap, 
 const DOWNLOAD_URL = `${BACKEND_URL}/api/clipper/download`;
 
 const SectionLabel = ({ children }) => (
-  <div className="font-mono text-[11px] uppercase tracking-[0.3em] text-[#E03C31] mb-3">{children}</div>
+  <div className="font-mono text-[11px] uppercase tracking-[0.3em] text-[#606C38] mb-3">{children}</div>
 );
 
 const codeBlock =
-  "font-mono text-[12px] leading-relaxed bg-[#1A1A1A] text-white/85 p-5 overflow-x-auto whitespace-pre";
+  "font-mono text-[12px] leading-relaxed bg-[#333333] text-white/85 p-5 overflow-x-auto whitespace-pre";
 
 export default function Clipper() {
   return (
-    <div className="bg-[#FAFAFA] text-[#1A1A1A] min-h-screen">
+    <div className="bg-[#F5F5F3] text-[#333333] min-h-screen">
       {/* Hero */}
       <section className="bg-white border-b border-[#EFEFEF]">
         <div className="max-w-[1100px] mx-auto px-6 py-16 grid grid-cols-12 gap-10 items-center">
@@ -24,7 +24,7 @@ export default function Clipper() {
               VoraStyle <span className="italic">Clipper</span>.
             </h1>
             <p className="font-body text-[15px] sm:text-base text-[#595959] mt-5 max-w-xl leading-relaxed">
-              A modernised Polyvore clipper. Right-click any product image on any retailer, choose
+              An elevated clipper for curators. Right-click any product image on any retailer, choose
               <em> Clip image to VoraStyle</em>, and it lands in your library — ready to drag onto your canvas.
               Chrome / Edge / Brave today, Safari + Firefox in the works.
             </p>
@@ -33,13 +33,13 @@ export default function Clipper() {
                 data-testid="clipper-install-btn"
                 href={DOWNLOAD_URL}
                 download="vorastyle-clipper.zip"
-                className="inline-flex items-center gap-2 px-5 py-3 bg-[#E03C31] hover:bg-[#C02F25] text-white font-mono text-[12px] uppercase tracking-[0.18em]"
+                className="inline-flex items-center gap-2 px-5 py-3 bg-[#606C38] hover:bg-[#4A5429] text-white font-mono text-[12px] uppercase tracking-[0.18em]"
               >
                 <Download className="w-3.5 h-3.5" /> Download Clipper (ZIP)
               </a>
               <a
                 href="#install"
-                className="inline-flex items-center gap-2 px-5 py-3 border border-[#1A1A1A] hover:bg-[#1A1A1A] hover:text-white font-mono text-[12px] uppercase tracking-[0.18em] transition-colors"
+                className="inline-flex items-center gap-2 px-5 py-3 border border-[#333333] hover:bg-[#333333] hover:text-white font-mono text-[12px] uppercase tracking-[0.18em] transition-colors"
               >
                 <Chrome className="w-3.5 h-3.5" /> How to install
               </a>
@@ -52,23 +52,23 @@ export default function Clipper() {
               </Link>
             </div>
             <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">
-              <span className="inline-flex items-center gap-1.5"><Zap className="w-3 h-3 text-[#E03C31]" /> One-click clip</span>
-              <span className="inline-flex items-center gap-1.5"><Lock className="w-3 h-3 text-[#E03C31]" /> JWT auth</span>
-              <span className="inline-flex items-center gap-1.5"><Globe className="w-3 h-3 text-[#E03C31]" /> Works on any URL</span>
+              <span className="inline-flex items-center gap-1.5"><Zap className="w-3 h-3 text-[#606C38]" /> One-click clip</span>
+              <span className="inline-flex items-center gap-1.5"><Lock className="w-3 h-3 text-[#606C38]" /> JWT auth</span>
+              <span className="inline-flex items-center gap-1.5"><Globe className="w-3 h-3 text-[#606C38]" /> Works on any URL</span>
             </div>
           </div>
 
           {/* Mock browser frame */}
           <div className="col-span-12 lg:col-span-5">
-            <div className="relative bg-white border border-[#1A1A1A] shadow-sm">
+            <div className="relative bg-white border border-[#333333] shadow-sm">
               <div className="flex items-center gap-2 px-3 py-2 bg-[#F5F5F3] border-b border-[#E5E5E5]">
-                <span className="w-2 h-2 rounded-full bg-[#E03C31]" />
-                <span className="w-2 h-2 rounded-full bg-[#1A1A1A]/30" />
-                <span className="w-2 h-2 rounded-full bg-[#1A1A1A]/30" />
+                <span className="w-2 h-2 rounded-full bg-[#606C38]" />
+                <span className="w-2 h-2 rounded-full bg-[#333333]/30" />
+                <span className="w-2 h-2 rounded-full bg-[#333333]/30" />
                 <div className="ml-3 flex-1 font-mono text-[10px] text-[#595959] uppercase tracking-[0.18em] truncate">
                   shop.example.com/product/red-velvet-armchair
                 </div>
-                <div className="flex items-center gap-1 px-2 py-1 bg-[#1A1A1A] text-white font-mono text-[9px] uppercase tracking-[0.18em]">
+                <div className="flex items-center gap-1 px-2 py-1 bg-[#333333] text-white font-mono text-[9px] uppercase tracking-[0.18em]">
                   <Plus className="w-2.5 h-2.5" /> Clipper
                 </div>
               </div>
@@ -80,15 +80,15 @@ export default function Clipper() {
                   onError={(e) => { e.currentTarget.style.display = "none"; }}
                 />
                 {/* fake right-click menu */}
-                <div className="absolute top-1/2 left-1/2 -translate-y-1/2 -translate-x-2 bg-white border border-[#1A1A1A] shadow-md min-w-[220px]">
+                <div className="absolute top-1/2 left-1/2 -translate-y-1/2 -translate-x-2 bg-white border border-[#333333] shadow-md min-w-[220px]">
                   <div className="px-3 py-2 text-xs font-body border-b border-[#E5E5E5]">Save image as…</div>
                   <div className="px-3 py-2 text-xs font-body border-b border-[#E5E5E5]">Copy image</div>
-                  <div className="px-3 py-2 text-xs font-body bg-[#E03C31] text-white inline-flex items-center gap-2 w-full">
+                  <div className="px-3 py-2 text-xs font-body bg-[#606C38] text-white inline-flex items-center gap-2 w-full">
                     <Sparkles className="w-3 h-3" /> Clip image to VoraStyle
                   </div>
                   <div className="px-3 py-2 text-xs font-body">Inspect</div>
                 </div>
-                <MousePointer2 className="absolute top-1/2 left-1/2 w-4 h-4 -translate-x-1 -translate-y-2 text-[#1A1A1A]" />
+                <MousePointer2 className="absolute top-1/2 left-1/2 w-4 h-4 -translate-x-1 -translate-y-2 text-[#333333]" />
               </div>
             </div>
           </div>
@@ -106,7 +106,7 @@ export default function Clipper() {
             ["03", "Toolbar popup", "Open the extension popup, sign in once, hit \"Clip current page\" — uses og:image + page metadata."],
           ].map(([n, t, d]) => (
             <div key={n} className="bg-white border border-[#EFEFEF] p-6">
-              <div className="font-mono text-[11px] tracking-[0.2em] text-[#E03C31]">{n}</div>
+              <div className="font-mono text-[11px] tracking-[0.2em] text-[#606C38]">{n}</div>
               <div className="font-heading text-2xl mt-3">{t}</div>
               <p className="font-body text-sm text-[#595959] mt-2 leading-relaxed">{d}</p>
             </div>
@@ -130,7 +130,7 @@ export default function Clipper() {
                 data-testid="install-download-2"
                 href={DOWNLOAD_URL}
                 download="vorastyle-clipper.zip"
-                className="mt-6 inline-flex items-center gap-2 px-5 py-3 bg-[#E03C31] hover:bg-[#C02F25] text-white font-mono text-[12px] uppercase tracking-[0.18em]"
+                className="mt-6 inline-flex items-center gap-2 px-5 py-3 bg-[#606C38] hover:bg-[#4A5429] text-white font-mono text-[12px] uppercase tracking-[0.18em]"
               >
                 <Download className="w-3.5 h-3.5" /> Download ZIP
               </a>
@@ -178,9 +178,9 @@ export default function Clipper() {
                   body: <>Click the toolbar icon → enter your VoraStyle email + password → right-click any image on any retailer → <em>Clip image to VoraStyle</em>.</>,
                 },
               ].map((s) => (
-                <div key={s.n} className="grid grid-cols-[64px_36px_1fr] items-start gap-4 bg-[#FAFAFA] border border-[#EFEFEF] p-4 sm:p-5">
-                  <div className="font-mono text-[#E03C31] text-[12px] tracking-[0.2em] pt-0.5">{s.n}</div>
-                  <div className="w-9 h-9 bg-white border border-[#1A1A1A] flex items-center justify-center text-[#1A1A1A]">
+                <div key={s.n} className="grid grid-cols-[64px_36px_1fr] items-start gap-4 bg-[#F5F5F3] border border-[#EFEFEF] p-4 sm:p-5">
+                  <div className="font-mono text-[#606C38] text-[12px] tracking-[0.2em] pt-0.5">{s.n}</div>
+                  <div className="w-9 h-9 bg-white border border-[#333333] flex items-center justify-center text-[#333333]">
                     {s.icon}
                   </div>
                   <div>
@@ -190,16 +190,16 @@ export default function Clipper() {
                 </div>
               ))}
 
-              <div className="bg-[#1A1A1A] text-white p-5 mt-4">
-                <div className="font-mono text-[10px] uppercase tracking-[0.25em] text-[#E03C31]">⚠ Note</div>
+              <div className="bg-[#333333] text-white p-5 mt-4">
+                <div className="font-mono text-[10px] uppercase tracking-[0.25em] text-[#606C38]">⚠ Note</div>
                 <div className="font-body text-sm mt-2 leading-relaxed">
                   Chrome will show a yellow "Developer mode extensions" banner — that's normal for unpacked extensions and goes away once we ship the public Web Store build. Source is plain JavaScript: feel free to inspect <code className="font-mono text-[12px] bg-white/10 px-1.5">background.js</code> before installing.
                 </div>
               </div>
 
               {/* Support callout */}
-              <div data-testid="clipper-support" className="mt-4 grid grid-cols-[44px_1fr_auto] items-center gap-4 bg-white border border-[#1A1A1A] p-5">
-                <div className="w-11 h-11 bg-[#E03C31] text-white flex items-center justify-center">
+              <div data-testid="clipper-support" className="mt-4 grid grid-cols-[44px_1fr_auto] items-center gap-4 bg-white border border-[#333333] p-5">
+                <div className="w-11 h-11 bg-[#606C38] text-white flex items-center justify-center">
                   <LifeBuoy className="w-5 h-5" />
                 </div>
                 <div>
@@ -211,7 +211,7 @@ export default function Clipper() {
                 <a
                   data-testid="clipper-support-email"
                   href="mailto:Support@VoraStyle.com?subject=Clipper%20install%20help"
-                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#1A1A1A] hover:bg-[#333] text-white font-mono text-[11px] uppercase tracking-[0.18em]"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#333333] hover:bg-[#333] text-white font-mono text-[11px] uppercase tracking-[0.18em]"
                 >
                   <Mail className="w-3.5 h-3.5" /> Support@VoraStyle.com
                 </a>
@@ -242,7 +242,7 @@ export default function Clipper() {
                 "Backend endpoint: POST /api/products/clip-image",
                 "Fallback: server-side scrape via /api/products/clip",
               ].map((f) => (
-                <li key={f} className="flex gap-3"><ChevronRight className="w-4 h-4 mt-0.5 text-[#E03C31]" />{f}</li>
+                <li key={f} className="flex gap-3"><ChevronRight className="w-4 h-4 mt-0.5 text-[#606C38]" />{f}</li>
               ))}
             </ul>
           </div>
@@ -275,7 +275,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
         <h2 className="font-heading text-4xl tracking-tight">Two endpoints. Same library.</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-10">
           <div className="bg-white border border-[#EFEFEF] p-6">
-            <div className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#E03C31]">Direct image clip</div>
+            <div className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#606C38]">Direct image clip</div>
             <div className="font-heading text-xl mt-2">POST /api/products/clip-image</div>
             <p className="font-body text-sm text-[#595959] mt-3 leading-relaxed">
               Used by the extension when the user right-clicks an exact <code className="font-mono text-xs bg-[#F5F5F3] px-1">img</code> element.
@@ -291,7 +291,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 }`}</pre>
           </div>
           <div className="bg-white border border-[#EFEFEF] p-6">
-            <div className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#E03C31]">Server-side scrape</div>
+            <div className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#606C38]">Server-side scrape</div>
             <div className="font-heading text-xl mt-2">POST /api/products/clip</div>
             <p className="font-body text-sm text-[#595959] mt-3 leading-relaxed">
               Fallback when the page has no obvious product image. The backend fetches the page
@@ -316,8 +316,8 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
               ["Firefox", "Drop-in port", "MV3 GA in FF 109+. Add browser_specific_settings + browser-namespace polyfill.", false],
               ["Safari (macOS / iOS 17+)", "Wrap with Xcode", "safari-web-extension-converter. Same source, App Store distribution.", false],
             ].map(([n, status, body, ready], i) => (
-              <div key={n} className={`p-6 ${i > 0 ? "md:border-l border-[#EFEFEF]" : ""} ${ready ? "bg-[#1A1A1A] text-white" : "bg-white"}`}>
-                <div className={`font-mono text-[11px] uppercase tracking-[0.2em] ${ready ? "text-[#E03C31]" : "text-[#E03C31]"}`}>{status}</div>
+              <div key={n} className={`p-6 ${i > 0 ? "md:border-l border-[#EFEFEF]" : ""} ${ready ? "bg-[#333333] text-white" : "bg-white"}`}>
+                <div className={`font-mono text-[11px] uppercase tracking-[0.2em] ${ready ? "text-[#606C38]" : "text-[#606C38]"}`}>{status}</div>
                 <div className="font-heading text-2xl mt-2">{n}</div>
                 <p className={`font-body text-sm mt-3 leading-relaxed ${ready ? "text-white/70" : "text-[#595959]"}`}>{body}</p>
               </div>
@@ -346,7 +346,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
               "Sign out wipes the local token + cached user.",
             ].map((p) => (
               <li key={p} className="flex gap-3 border-b border-[#EFEFEF] pb-3">
-                <ChevronRight className="w-4 h-4 mt-0.5 text-[#E03C31]" />{p}
+                <ChevronRight className="w-4 h-4 mt-0.5 text-[#606C38]" />{p}
               </li>
             ))}
           </ul>
@@ -354,16 +354,16 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
       </section>
 
       {/* Big CTA */}
-      <section className="bg-[#1A1A1A] text-white">
+      <section className="bg-[#333333] text-white">
         <div className="max-w-[1100px] mx-auto px-6 py-16 grid grid-cols-1 md:grid-cols-2 gap-10 items-center">
           <h2 className="font-heading text-4xl sm:text-5xl tracking-tight leading-[1.05]">
             One install. <br />Every retailer<br /> becomes <span className="italic">your library</span>.
           </h2>
           <div className="flex flex-col gap-3 max-w-sm">
-            <a href={DOWNLOAD_URL} download="vorastyle-clipper.zip" className="px-5 py-4 bg-[#E03C31] hover:bg-[#C02F25] text-white font-mono text-[12px] uppercase tracking-[0.18em] inline-flex items-center justify-center gap-2">
+            <a href={DOWNLOAD_URL} download="vorastyle-clipper.zip" className="px-5 py-4 bg-[#606C38] hover:bg-[#4A5429] text-white font-mono text-[12px] uppercase tracking-[0.18em] inline-flex items-center justify-center gap-2">
               <Download className="w-4 h-4" /> Download Clipper (ZIP)
             </a>
-            <Link to="/editor" className="px-5 py-4 bg-transparent border border-white text-white hover:bg-white hover:text-[#1A1A1A] font-mono text-[12px] uppercase tracking-[0.18em] text-center transition-colors">
+            <Link to="/editor" className="px-5 py-4 bg-transparent border border-white text-white hover:bg-white hover:text-[#333333] font-mono text-[12px] uppercase tracking-[0.18em] text-center transition-colors">
               Open canvas
             </Link>
             <Button asChild variant="ghost" className="text-white/70 font-mono text-[10px] uppercase tracking-[0.2em] hover:text-white">
