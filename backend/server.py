@@ -2272,6 +2272,76 @@ async def seed():
         )
         await _refresh_taxonomy_cache()
 
+    # ----- Phase-4 set-item metadata backfill. Older seed sets stored only
+    # {product_id, image_url, x, y, …} on each canvas item, which left the
+    # View Collection drawer fallback rendering "Untitled piece · NO LINK"
+    # whenever the referenced product was deleted or never existed. Walk
+    # every set, look up the (possibly still alive) product, and bake the
+    # title/brand/price/source_url onto the item itself. Idempotent — only
+    # touches items missing a `title`.
+    bf_items = 0
+    bf_sets = 0
+    async for s in db.sets.find({"items": {"$exists": True, "$ne": []}}):
+        changed = False
+        new_items = []
+        for it in s.get("items", []):
+            if it.get("title"):
+                new_items.append(it)
+                continue
+            pid = it.get("product_id")
+            patch = {
+                "title": "Untitled piece",
+                "brand": "", "price": "", "source_url": "",
+            }
+            if pid:
+                prod = await db.products.find_one({"id": pid}, {"_id": 0, "title": 1, "brand": 1, "price": 1, "source_url": 1})
+                if prod:
+                    patch["title"] = prod.get("title") or "Untitled piece"
+                    patch["brand"] = prod.get("brand") or ""
+                    patch["price"] = prod.get("price") or ""
+                    patch["source_url"] = prod.get("source_url") or ""
+            new_items.append({**it, **patch})
+            changed = True
+            bf_items += 1
+        if changed:
+            await db.sets.update_one({"id": s["id"]}, {"$set": {"items": new_items}})
+            bf_sets += 1
+    if bf_sets:
+        logger.info(f"Phase-4 item-metadata backfill: enriched {bf_items} items across {bf_sets} sets.")
+
+    # ----- Phase-4 orphan-set heal. If a curated mood set references
+    # product_ids that no longer exist in db.products (purges, manual
+    # admin deletes, legacy seed drift), the View Collection drawer can
+    # only show "Untitled piece · NO LINK" fallbacks. Detect those sets
+    # and delete them so the mood-set seeder below re-creates them with
+    # fresh products AND fresh embedded item metadata. Only touches sets
+    # tagged as curated moods so it never affects user-authored sets.
+    NEW_MOOD_TAGS_HEAL = ["earthy-textures", "quiet-luxury-living", "modern-organic",
+                          "japandi", "minimalist-bath", "sun-drenched-kitchen",
+                          "moody-corners", "european-sunday"]
+    orphaned_dropped = 0
+    async for s in db.sets.find({"tags": {"$in": NEW_MOOD_TAGS_HEAL}}):
+        items = s.get("items", [])
+        if not items:
+            continue
+        # Skip the backdrop (z_index==1, full canvas). Check ACCENT items only.
+        accent_items = [it for it in items if it.get("z_index", 0) > 1]
+        if not accent_items:
+            continue
+        # Either: none of the accent products exist (data orphan) OR none of
+        # the accent items carry a `title` field (pre-Phase-4 seed shape).
+        accent_pids = [it["product_id"] for it in accent_items if it.get("product_id")]
+        alive = await db.products.count_documents({"id": {"$in": accent_pids}}) if accent_pids else 0
+        no_titles = all(not it.get("title") for it in accent_items)
+        # Drop only when the set is BOTH orphaned (no live products) AND
+        # carries no fallback titles. Atmospheric sets intentionally use
+        # random product_ids — those are fine as long as titles exist.
+        if alive == 0 and no_titles:
+            await db.sets.delete_one({"id": s["id"]})
+            orphaned_dropped += 1
+    if orphaned_dropped:
+        logger.info(f"Phase-4 orphan-set heal: dropped {orphaned_dropped} curated sets so the seeder can rebuild them.")
+
     # ----- Auto-thumbnail each category from the first product image found in it.
     # Runs every boot but is cheap (one query per category) and keeps the visual
     # grid populated even after admins create new categories without uploading
@@ -2503,6 +2573,11 @@ async def seed():
                 items.append({
                     "product_id": str(uuid.uuid4()),
                     "image_url": img,
+                    # Title from the spec's match query — readable in the
+                    # View Collection drawer even though these atmospheric
+                    # items aren't linked to shoppable products.
+                    "title": spec["match"],
+                    "brand": "", "price": "", "source_url": "",
                     "x": spec["x"], "y": spec["y"],
                     "width": spec["w"], "height": spec["h"],
                     "rotation": spec.get("r", 0),
@@ -2729,10 +2804,17 @@ async def seed():
                 if len(accents) < 2:
                     continue
                 items = [
-                    # The backdrop is the full canvas (800×800) at z=1
+                    # The backdrop is the full canvas (800×800) at z=1.
+                    # We embed title/source so the View Collection drawer
+                    # always has something to display, even if a referenced
+                    # product is later deleted from db.products.
                     {
                         "product_id": str(uuid.uuid4()),
                         "image_url": mood["backdrop"],
+                        "title": f"{mood['title']} · Backdrop",
+                        "brand": "",
+                        "price": "",
+                        "source_url": "",
                         "x": 0, "y": 0,
                         "width": 800, "height": 800,
                         "rotation": 0, "z_index": 1,
@@ -2745,6 +2827,10 @@ async def seed():
                     items.append({
                         "product_id": p["id"],
                         "image_url": p["image_url"],
+                        "title": p.get("title", "Untitled piece"),
+                        "brand": p.get("brand", ""),
+                        "price": p.get("price", ""),
+                        "source_url": p.get("source_url", ""),
                         "x": g["x"], "y": g["y"],
                         "width": g["w"], "height": g["h"],
                         "rotation": 0,

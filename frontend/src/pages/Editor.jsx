@@ -281,10 +281,10 @@ export default function Editor() {
 
   return (
     <div className="h-screen w-full flex flex-col bg-[#F5F5F3]">
-      {/* Top bar — Ghost UI: 70% opacity at rest, full on hover/focus-within. */}
+      {/* Top bar */}
       <div
         data-testid="editor-top-bar"
-        className="h-12 border-b border-[#EFEFEF] bg-white flex items-center px-4 gap-3 shrink-0 opacity-70 hover:opacity-100 focus-within:opacity-100 transition-opacity duration-300"
+        className="h-12 border-b border-[#EFEFEF] bg-white flex items-center px-4 gap-3 shrink-0"
       >
         <button data-testid="editor-back" onClick={() => nav("/")} className="flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.18em] hover:text-[#606C38]">
           <ChevronLeft className="w-3.5 h-3.5" /> Exit
@@ -418,13 +418,22 @@ export default function Editor() {
               );
             })}
 
-            {items.length === 0 && !chosenLight && (
-              <div className="absolute inset-0 flex items-center justify-center bg-[#F5F5F3]/95 backdrop-blur-[1px]" data-testid="choose-your-light">
-                <div className="text-center px-8 max-w-2xl">
+            {items.length === 0 && !chosenLight && !id && !backdropUrl && (
+              <div className="absolute inset-0 flex items-center justify-center bg-[#F5F5F3]/85 backdrop-blur-[1px]" data-testid="choose-your-light">
+                <div className="text-center px-8 max-w-2xl relative">
+                  <button
+                    type="button"
+                    data-testid="light-dismiss"
+                    onClick={() => { sessionStorage.setItem("vs_chosen_light", "blank"); setChosenLight("blank"); }}
+                    aria-label="Dismiss"
+                    className="absolute -top-2 right-0 w-7 h-7 inline-flex items-center justify-center text-[#5C5C5C] hover:text-[#333333] cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
                   <div className="font-mono text-[10px] uppercase tracking-[0.32em] text-[#606C38]">◇ A New Spread</div>
                   <h2 className="font-heading text-4xl mt-3 text-[#333333] italic leading-tight">Choose your light.</h2>
                   <p className="font-body text-sm text-[#595959] mt-3 max-w-md mx-auto leading-relaxed">
-                    Every spread begins with a mood. Pick the atmosphere your room is in — you can change it later.
+                    Every spread begins with a mood. Pick the atmosphere your room is in — or skip and start on a blank spread.
                   </p>
                   <div className="grid grid-cols-3 gap-3 mt-8" data-testid="light-options">
                     {[
@@ -439,10 +448,6 @@ export default function Editor() {
                         onClick={() => {
                           sessionStorage.setItem("vs_chosen_light", light.key);
                           setChosenLight(light.key);
-                          // Apply the light as a CSS gradient backdrop (data URL is
-                          // overkill — we use a sentinel ":light/X" string the canvas
-                          // div knows how to render. The Backdrop popover can later
-                          // overwrite with an AI image.)
                           setBackdropUrl(`:light/${light.key}`);
                         }}
                         className="group aspect-[3/4] flex flex-col items-start justify-end p-4 border border-[#DCD6D0] cursor-pointer transition-transform hover:scale-[1.02] hover:border-[#606C38]"
@@ -465,7 +470,7 @@ export default function Editor() {
               </div>
             )}
 
-            {items.length === 0 && chosenLight && (
+            {items.length === 0 && (chosenLight || id || backdropUrl) && (
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                 <div className="text-center px-8">
                   <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#606C38]">◇ A Blank Spread</div>
@@ -593,11 +598,10 @@ export default function Editor() {
           )}
         </div>
 
-        {/* Right: Items panel — Ghost UI: 65% opacity at rest, full on hover/focus-within.
-            The Visual Category Grid is the only navigation; a Vibes rail sits on top. */}
+        {/* Right: Items panel — Visual Category Grid with a Vibes rail at the top. */}
         <aside
           data-testid="library-panel"
-          className="w-80 lg:w-[420px] border-l border-[#EFEFEF] bg-white flex flex-col opacity-65 hover:opacity-100 focus-within:opacity-100 transition-opacity duration-300"
+          className="w-80 lg:w-[420px] border-l border-[#EFEFEF] bg-white flex flex-col"
         >
           {/* Phase-4 · Vibes rail — quick mood-based filters that feed the search
               query. "Collected Objects" toggles the curator's own library. */}

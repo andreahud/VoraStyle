@@ -30,22 +30,40 @@ export default function SetDetail() {
 
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [id]);
 
-  // Hydrate product records lazily once the drawer opens — keeps SetDetail
-  // initial render snappy and avoids fetching when nobody opens the drawer.
-  // `productsHydrated` flips to true regardless of how many records came
-  // back, so the drawer never gets stuck on "Hydrating items…" when every
-  // referenced product has been deleted or is missing.
+  // Hydrate product records lazily once the drawer opens. Each canvas item
+  // already carries the data we need to *render* (image_url, category,
+  // subcategory); the product fetch is purely to upgrade those rows with
+  // title/price/source_url. If a product 404s (orphaned by a purge or
+  // never seeded), we fall back to the item itself so the drawer is
+  // never empty for a set that visibly has pieces.
   useEffect(() => {
     if (!drawerOpen || !set) return;
     if (productsHydrated) return;
-    const ids = Array.from(new Set(
-      (set.items || []).map(it => it.product_id).filter(Boolean)
-    ));
-    if (ids.length === 0) { setProducts([]); setProductsHydrated(true); return; }
+    const itemsWithPid = (set.items || []).filter(it => it.product_id);
+    if (itemsWithPid.length === 0) { setProducts([]); setProductsHydrated(true); return; }
     Promise.allSettled(
-      ids.map(pid => api.get(`/products/${pid}`).then(r => r.data).catch(() => null))
+      itemsWithPid.map(it =>
+        api.get(`/products/${it.product_id}`)
+          .then(r => ({ ...r.data, _item: it }))
+          .catch(() => ({
+            // Fallback row from the canvas item itself
+            id: it.product_id,
+            title: it.title || "Untitled piece",
+            image_url: it.image_url,
+            price: it.price || "",
+            brand: it.brand || "",
+            source_url: it.source_url || "",
+            category: it.category || "",
+            subcategory: it.subcategory || "",
+            _fallback: true,
+            _item: it,
+          }))
+      )
     ).then((rs) => {
-      setProducts(rs.map(r => r.status === "fulfilled" ? r.value : null).filter(Boolean));
+      const rows = rs
+        .map(r => r.status === "fulfilled" ? r.value : null)
+        .filter(Boolean);
+      setProducts(rows);
       setProductsHydrated(true);
     });
   }, [drawerOpen, set, productsHydrated]);
@@ -157,8 +175,11 @@ export default function SetDetail() {
             </div>
           )}
 
-          {/* View Collection (Provenance) trigger */}
-          {sourceableCount > 0 && (
+          {/* View Collection (Provenance) trigger — visible whenever the set
+              has any items at all. Inside the drawer we show a graceful
+              "atmospheric composition" empty state if none of those items
+              carry a product_id. */}
+          {(set.items || []).length > 0 && (
             <div className="mt-5">
               <button
                 type="button"
@@ -167,7 +188,9 @@ export default function SetDetail() {
                 className="inline-flex items-center gap-2 px-5 py-3 bg-[#606C38] hover:bg-[#4A5429] text-[#F5F5F3] font-mono text-[11px] uppercase tracking-[0.22em] transition-colors"
               >
                 <ShoppingBag className="w-3.5 h-3.5" />
-                View collection · {sourceableCount} {sourceableCount === 1 ? "piece" : "pieces"}
+                {sourceableCount > 0
+                  ? <>View collection · {sourceableCount} {sourceableCount === 1 ? "piece" : "pieces"}</>
+                  : <>View composition</>}
               </button>
             </div>
           )}
@@ -268,8 +291,11 @@ export default function SetDetail() {
                   Hydrating items…
                 </div>
               ) : products.length === 0 ? (
-                <div className="py-10 text-center font-mono text-[10px] uppercase tracking-[0.22em] text-[#5C5C5C]">
-                  Sources unavailable for this composition.
+                <div className="py-10 text-center" data-testid="drawer-empty-state">
+                  <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#606C38] mb-2">◇ Atmospheric Composition</div>
+                  <p className="font-body text-[13px] text-[#5C5C5C] leading-relaxed max-w-xs mx-auto">
+                    This spread was composed purely as an atmosphere — no individual pieces to source. Save the mood, palette, and light for your own studio.
+                  </p>
                 </div>
               ) : (
                 <ul className="space-y-3" data-testid="drawer-items">
