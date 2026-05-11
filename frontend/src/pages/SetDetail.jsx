@@ -14,6 +14,7 @@ export default function SetDetail() {
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(true);
   const [products, setProducts] = useState([]); // hydrated for the Provenance drawer
+  const [productsHydrated, setProductsHydrated] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const load = async (retry = 0) => {
@@ -31,19 +32,23 @@ export default function SetDetail() {
 
   // Hydrate product records lazily once the drawer opens — keeps SetDetail
   // initial render snappy and avoids fetching when nobody opens the drawer.
+  // `productsHydrated` flips to true regardless of how many records came
+  // back, so the drawer never gets stuck on "Hydrating items…" when every
+  // referenced product has been deleted or is missing.
   useEffect(() => {
     if (!drawerOpen || !set) return;
-    if (products.length > 0) return;
+    if (productsHydrated) return;
     const ids = Array.from(new Set(
       (set.items || []).map(it => it.product_id).filter(Boolean)
     ));
-    if (ids.length === 0) { setProducts([]); return; }
+    if (ids.length === 0) { setProducts([]); setProductsHydrated(true); return; }
     Promise.allSettled(
       ids.map(pid => api.get(`/products/${pid}`).then(r => r.data).catch(() => null))
     ).then((rs) => {
       setProducts(rs.map(r => r.status === "fulfilled" ? r.value : null).filter(Boolean));
+      setProductsHydrated(true);
     });
-  }, [drawerOpen, set, products.length]);
+  }, [drawerOpen, set, productsHydrated]);
 
   const toggleLike = async () => {
     if (!user) { toast.error("Login to like"); return; }
@@ -245,9 +250,13 @@ export default function SetDetail() {
                 Every piece in this set, with credit and source. Tap a row to visit the original listing — no affiliate, no tracking, just where to find it.
               </p>
 
-              {products.length === 0 ? (
+              {!productsHydrated ? (
                 <div className="py-10 text-center font-mono text-[10px] uppercase tracking-[0.22em] text-[#5C5C5C]">
                   Hydrating items…
+                </div>
+              ) : products.length === 0 ? (
+                <div className="py-10 text-center font-mono text-[10px] uppercase tracking-[0.22em] text-[#5C5C5C]">
+                  Sources unavailable for this composition.
                 </div>
               ) : (
                 <ul className="space-y-3" data-testid="drawer-items">

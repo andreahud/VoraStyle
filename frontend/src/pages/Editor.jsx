@@ -34,7 +34,7 @@ export default function Editor() {
   const [setCategory, setSetCategory] = useState("interior");
   const [tags, setTags] = useState("");
   const [clipUrl, setClipUrl] = useState("");
-  const [clipCat, setClipCat] = useState("fashion");
+  const [clipCat, setClipCat] = useState("interior");
   const [clipSub, setClipSub] = useState("");
   const [clipping, setClipping] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -49,7 +49,7 @@ export default function Editor() {
   const [paletteAttached, setPaletteAttached] = useState(false); // surface on published Set?
   // Upload dialog state — file(s) + category + sub-category picked by the curator
   const [uploadFiles, setUploadFiles] = useState([]); // multi-file
-  const [uploadCat, setUploadCat] = useState("fashion");
+  const [uploadCat, setUploadCat] = useState("interior");
   const [uploadSub, setUploadSub] = useState("");
   const [uploadOpen, setUploadOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -217,7 +217,7 @@ export default function Editor() {
     setUploading(true);
     const fd = new FormData();
     uploadFiles.forEach((f) => fd.append("files", f));
-    fd.append("category", uploadCat || "fashion");
+    fd.append("category", uploadCat || "interior");
     if (uploadSub) fd.append("subcategory", uploadSub);
     try {
       const { data } = await api.post("/products/upload-batch", fd, { headers: { "Content-Type": "multipart/form-data" } });
@@ -292,8 +292,8 @@ export default function Editor() {
           placeholder="Untitled set"
         />
         <select data-testid="set-category" value={setCategory} onChange={(e) => setSetCategory(e.target.value)} className="h-9 border border-[#E5E5E5] px-2 font-mono text-[11px] uppercase tracking-[0.15em] bg-white">
-          <option value="fashion">Fashion</option>
-          <option value="interior">Interior</option>
+          <option value="interior">Home</option>
+          <option value="design_elements">Design Elements</option>
         </select>
         <Input
           value={tags}
@@ -336,17 +336,19 @@ export default function Editor() {
         >
           <div
             ref={canvasRef}
+            key={backdropUrl || "no-backdrop"}
             data-testid="canvas-area"
             onDragOver={(e) => e.preventDefault()}
             onDrop={onCanvasDrop}
             onClick={() => setSelectedId(null)}
-            className="relative mx-auto my-8 bg-white shadow-[0_0_0_1px_#E5E5E5]"
+            className="relative mx-auto my-8 bg-white shadow-[0_0_0_1px_#E5E5E5] transition-opacity duration-300"
             style={{
               width: 800,
               height: 800,
               backgroundImage: backdropUrl ? `url(${resolveImageUrl(backdropUrl)})` : undefined,
               backgroundSize: "cover",
               backgroundPosition: "center",
+              backgroundColor: backdropUrl ? "transparent" : "#FFFFFF",
             }}
           >
             {items.map((it) => {
@@ -414,17 +416,6 @@ export default function Editor() {
                 § Composition palette
               </div>
               <div className="flex items-center gap-3">
-                {palette.length > 0 && (
-                  <label data-testid="palette-attach-toggle" className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.22em] text-[#5C5C5C] hover:text-[#333333] cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={paletteAttached}
-                      onChange={(e) => setPaletteAttached(e.target.checked)}
-                      className="accent-[#606C38] w-3 h-3 cursor-pointer"
-                    />
-                    Attach to composition
-                  </label>
-                )}
                 <button
                   type="button"
                   data-testid="extract-palette"
@@ -443,6 +434,24 @@ export default function Editor() {
                   <Sparkles className="w-3 h-3" />
                   {palettePending ? "Reading…" : palette.length ? "Re-extract" : "Extract palette"}
                 </button>
+                {palette.length > 0 && (
+                  <button
+                    type="button"
+                    data-testid="palette-attach-toggle"
+                    onClick={() => setPaletteAttached((v) => !v)}
+                    aria-pressed={paletteAttached}
+                    title={paletteAttached
+                      ? "Palette will appear under the published board"
+                      : "Pin this palette to the bottom of the published board"}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.22em] border transition-colors cursor-pointer ${
+                      paletteAttached
+                        ? "bg-[#606C38] text-white border-[#606C38] hover:bg-[#4A5429]"
+                        : "bg-white text-[#333333] border-[#333333] hover:bg-[#F5F5F3]"
+                    }`}
+                  >
+                    {paletteAttached ? "✓ Attached to board" : "Attach to board"}
+                  </button>
+                )}
               </div>
             </div>
             {palette.length > 0 ? (
@@ -593,7 +602,7 @@ export default function Editor() {
                   </div>
                 </DialogContent>
               </Dialog>
-              <button data-testid="open-upload" onClick={() => { setUploadOpen(true); setUploadCat(cat !== "all" ? cat : "fashion"); setUploadSub(sub !== "all" && sub !== "__all__" ? sub : ""); }} className={`${baseBtn} border-[#333333] hover:bg-[#333333] hover:text-white`}>
+              <button data-testid="open-upload" onClick={() => { setUploadOpen(true); setUploadCat(cat !== "all" ? cat : "interior"); setUploadSub(sub !== "all" && sub !== "__all__" ? sub : ""); }} className={`${baseBtn} border-[#333333] hover:bg-[#333333] hover:text-white`}>
                 <Upload className="w-3 h-3" /> Collect
               </button>
             </div>

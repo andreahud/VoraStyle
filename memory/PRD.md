@@ -49,6 +49,29 @@ Subsequent pivots: free-to-use + tip jar; modernised Polyvore UI (slim header, m
 - Legal pages `/privacy` and `/terms`.
 
 ## CHANGELOG (latest first)
+- **2026-02-11 — Phase 3 · Editorial Sanctuary + Fashion-Leak Hard Purge**:
+  - **CRITICAL audit fix**: A red Nike Free Flyknit sneaker (Unsplash `photo-1542291026-7eec264c27ff`, originally seeded as a "lamp" thumbnail) was leaking into the Studio's Lighting sub-cat tile. Root cause: a single mis-curated Unsplash ID + an auto-thumbnail path that only overwrites empty `thumbnail_url`s.
+  - **Defence-in-depth fashion blacklist** (`server.py`):
+    - `FASHION_LEAK_URL_PATTERNS` — 32 known Unsplash IDs of shoes/bags/dresses/etc.
+    - `FASHION_LEAK_TITLE_PATTERNS` — 28 apparel keywords (Nike, sneaker, dress, handbag, etc.).
+    - `_is_fashion_leak(url, title)` helper applied at every product write-path (`POST /api/products`, `/clip`, `/clip-image`) — apparel hits **400** at the gateway, never enters the DB.
+    - Boot-time **deep purge** deletes any matching product, scrubs `set.items[]` arrays, and **force-overwrites every Phase-3 sub-cat thumbnail** to a hand-audited `INTERIOR_SAFE_THUMBS[]` entry — even if the DB carries a contaminated URL.
+    - Reseeded `Lighting → photo-1493663284031-b7e3aefcae8e` (moody reading nook · grey tufted sofa + lamp). Confirmed clean by image-content analyser.
+    - Removed `White Sneakers / Common Projects` line from legacy `FALLBACK_PRODUCTS`.
+  - **Navbar — "The Curator"**: renamed `The Archive Tool` link to italic-serif **The Curator** with an Abstract-V SVG mark, "Save inspiration" caption underneath, and the native tooltip "Add pieces from your favorite sites to your VoraStyle Archive."
+  - **Homepage onboarding** (`/`): new "Meet *The Curator* · Save inspiration" band beneath the hero — Abstract-V tile + "Build your own private archive." headline + "Save textures, lighting, and gathered pieces from any corner of the web directly into your Studio." copy + "Open The Curator" CTA.
+  - **Studio taxonomy redesign**:
+    - HOME subs: **Spaces · Seating · Tables · Lighting · Textiles · Atmospheres · Palettes** (7)
+    - DESIGN ELEMENTS subs: **People & Print · Text · Shapes · Frames · Magazine Articles · Writings** (6)
+    - Top-label revert: `Design Atmospheres` → `Design Elements`.
+    - Boot-time **sub-cat migration** (idempotent): legacy values (`furniture`, `art`, `bath`, `bedding`, `decor`, `dining`, `kitchen`, `outdoors`, `rugs`, `typography`, `frames_borders`, `writings_pictures`, `scenes`, `paints`) remapped on `db.products` + `db.sets.items[]` + `db.categories`. Logs `merged/renamed N legacy subs, migrated N products, …`.
+  - **Palette → button**: replaced the "Attach to composition" checkbox with a proper **`Attach to board`** pill button in the Studio (toggles `✓ Attached to board` when active). Same `palette_attached` flag persists to the published set and renders the HEX-labelled bar.
+  - **Stability**:
+    - Image proxy: added 3rd UA profile (no `Referer`, no `Sec-Fetch`), bumped timeout `12s → 20s`, fixed `Sec-Fetch-Site` (`same-origin → cross-site`), clearer 502 error message pointing curators to the extension.
+    - Backdrop ghosting: canvas div now keyed on `backdropUrl` (forces fresh DOM node on swap) + explicit `backgroundColor: transparent` when a backdrop is active + 300ms opacity transition.
+    - "0 items" hydration: SetDetail drawer + Products page now track an explicit `productsHydrated` flag — never displays "0 / empty" while still loading; "Sources unavailable for this composition." reads when fetch succeeded but every referenced product is gone.
+  - **Defaults**: `Editor.jsx` clip + upload + set-category dropdowns now default to `interior` (was `fashion`); set-category dropdown shows **Home · Design Elements** (Fashion option removed).
+
 - **2026-02-11 — Phase 3 · Editorial Vocabulary Pivot**:
   - Replaced technical/utility labels across the site + Studio with editorial language so curators feel like they're keeping a design journal, not using a tool.
   - Mapping applied: `Objects/Items` → **Gathered Pieces**, `Elements` → **Atmospheres**, `Categories` → **Archive**, `sub-category` → **Chapter**, `Uploads/Upload` → **Collect / Collected Objects**, `Scenes` → **Spaces**, `Paint chips & colors` → **Palettes**, `Library` → **Archive**.

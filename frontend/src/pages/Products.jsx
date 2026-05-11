@@ -13,12 +13,13 @@ export default function Products() {
   const nav = useNavigate();
   const { user } = useAuth();
   const [products, setProducts] = useState([]);
+  const [productsHydrated, setProductsHydrated] = useState(false);
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("all");           // "all" | category value
   const [sub, setSub] = useState("all");           // "all" | subcategory value
   const [scope, setScope] = useState("all");       // "all" | "mine"
   const [clipUrl, setClipUrl] = useState("");
-  const [clipCat, setClipCat] = useState("fashion");
+  const [clipCat, setClipCat] = useState("interior");
   const [clipSub, setClipSub] = useState("");
   const [clipping, setClipping] = useState(false);
   const lastLoadedAt = useRef(0);
@@ -38,9 +39,11 @@ export default function Products() {
     try {
       const { data } = await api.get(`/products?${params.toString()}`);
       setProducts(data || []);
+      setProductsHydrated(true);
       lastLoadedAt.current = Date.now();
     } catch (e) {
       if (retry < 2) setTimeout(() => load(retry + 1), 600 * (retry + 1));
+      else setProductsHydrated(true);
     }
   };
 
@@ -89,7 +92,7 @@ export default function Products() {
     if (!files.length) return;
     const fd = new FormData();
     files.forEach((f) => fd.append("files", f));
-    fd.append("category", cat === "all" ? "fashion" : cat);
+    fd.append("category", cat === "all" ? "interior" : cat);
     if (sub !== "all") fd.append("subcategory", sub);
     try {
       const { data } = await api.post("/products/upload-batch", fd, { headers: { "Content-Type": "multipart/form-data" } });
@@ -273,7 +276,11 @@ export default function Products() {
         </div>
       </div>
 
-      {products.length === 0 ? (
+      {!productsHydrated ? (
+        <div className="font-mono text-xs uppercase tracking-[0.3em] text-[#595959] py-20 text-center" data-testid="products-loading">
+          Gathering pieces…
+        </div>
+      ) : products.length === 0 ? (
         <div className="font-body text-[#595959] py-20 text-center" data-testid="products-empty">
           {scope === "mine"
             ? "Your archive is empty. Use the Clip URL button or the browser extension to gather pieces."

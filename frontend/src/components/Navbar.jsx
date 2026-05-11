@@ -46,6 +46,55 @@ export default function Navbar() {
     );
   };
 
+  // "The Curator" — a tighter, editorial pitch for the clipper/extension. Uses
+  // the Abstract-V brand icon and an inline subtext for context. The native
+  // <title> attribute serves as the hover tooltip — no JS, no layout shift.
+  const curatorActive = location.pathname.startsWith("/products");
+  const CuratorLink = (
+    <Link
+      to="/products"
+      data-testid="nav-products"
+      title="Add pieces from your favorite sites to your VoraStyle Archive."
+      className="group flex items-center gap-2 transition-colors"
+    >
+      {/* Abstract V mark */}
+      <svg
+        viewBox="0 0 20 20"
+        aria-hidden="true"
+        className={`w-4 h-4 transition-colors ${curatorActive ? "text-[#606C38]" : "text-[#9B9387] group-hover:text-[#606C38]"}`}
+      >
+        <path
+          d="M3 4 L10 16 L17 4"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M6.5 4 L10 11 L13.5 4"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="0.9"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          opacity="0.55"
+        />
+      </svg>
+      <span className="flex flex-col leading-none">
+        <span
+          data-testid="nav-curator-label"
+          className={`font-heading italic text-[16px] tracking-tight transition-colors ${curatorActive ? "text-[#333333]" : "text-[#333333] group-hover:text-[#606C38]"}`}
+        >
+          The Curator
+        </span>
+        <span className="font-mono text-[8px] uppercase tracking-[0.28em] text-[#9B9387] group-hover:text-[#606C38] transition-colors mt-[1px]">
+          Save inspiration
+        </span>
+      </span>
+    </Link>
+  );
+
   return (
     <nav className="sticky top-0 z-50 bg-white/85 backdrop-blur-xl border-b border-[#EFEFEF]">
       <div className="max-w-[1400px] mx-auto px-6 h-14 grid grid-cols-3 items-center">
@@ -54,7 +103,7 @@ export default function Navbar() {
           {navItem("/", "Home", "nav-home")}
           {navItem("/discover", "Journal", "nav-discover")}
           {navItem("/editor", "Studio", "nav-create-link")}
-          {navItem("/products", "The Archive Tool", "nav-products")}
+          {CuratorLink}
           {user?.role === "admin" && navItem("/admin", "Admin", "nav-admin")}
         </div>
         <div className="md:hidden" />

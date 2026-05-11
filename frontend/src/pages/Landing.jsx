@@ -125,6 +125,37 @@ export default function Landing() {
         </div>
       </section>
 
+      {/* ---- The Curator · onboarding ---- */}
+      <section className="bg-[#F5F5F3]" data-testid="curator-onboarding">
+        <div className="max-w-[1280px] mx-auto px-6 lg:px-10 py-16 md:py-20 grid grid-cols-1 md:grid-cols-[auto_1fr_auto] gap-10 md:gap-16 items-center">
+          {/* Abstract V */}
+          <div className="hidden md:flex items-center justify-center w-28 h-28 border border-[#E7E3DC] bg-white">
+            <svg viewBox="0 0 60 60" aria-hidden="true" className="w-14 h-14 text-[#606C38]">
+              <path d="M8 12 L30 50 L52 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M18 12 L30 33 L42 12" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" opacity="0.5" />
+            </svg>
+          </div>
+          <div>
+            <div className="font-mono text-[10px] uppercase tracking-[0.32em] text-[#606C38] mb-4">
+              ◇ Meet <span className="italic font-heading text-[12px] tracking-tight normal-case">The Curator</span> · Save inspiration
+            </div>
+            <h2 className="font-heading text-3xl sm:text-4xl tracking-tight text-[#333333] leading-[1.1] max-w-2xl">
+              Build your own private archive.
+            </h2>
+            <p className="font-body text-[15px] sm:text-base text-[#5C5C5C] mt-4 max-w-2xl leading-relaxed">
+              Save textures, lighting, and gathered pieces from any corner of the web directly into your Studio. The Curator clips an image, names it, and files it under a chapter — quietly, in the background.
+            </p>
+          </div>
+          <Link
+            to="/products"
+            data-testid="curator-onboarding-cta"
+            className="self-end md:self-center inline-flex items-center gap-2 px-6 py-3.5 bg-[#333333] hover:bg-[#1F1F1F] text-[#F5F5F3] font-mono text-[11px] uppercase tracking-[0.22em] transition-colors whitespace-nowrap"
+          >
+            Open The Curator <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+      </section>
+
       {/* ---- Current Moods ---- */}
       <section className="border-y border-[#E7E3DC] bg-[#EFEAE2]">
         <div className="max-w-[1280px] mx-auto px-6 lg:px-10 py-7 flex flex-col md:flex-row md:items-center gap-5">

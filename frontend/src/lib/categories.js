@@ -1,37 +1,36 @@
 /* Single source of truth for VoraStyle category/subcategory taxonomy.
  *
- * Phase 2 (Feb 2026): platform is now exclusively Interior Design & Aesthetics.
- * The Fashion category has been retired. "interior" is kept on disk for
- * backward-compat with existing seed data + clipper history; surfaced as "Home".
+ * Phase 3 (Feb 2026): platform is exclusively Interior Design & Aesthetics.
+ * Fashion category retired. "interior" kept on disk as DB value (surfaced
+ * as "Home"); "design_elements" stays as DB value.
+ *
+ * Phase-3 sub-cat redesign:
+ *  - HOME: Spaces · Seating · Tables · Lighting · Textiles · Atmospheres · Palettes
+ *  - DESIGN ELEMENTS: People & Print · Text · Shapes · Frames · Magazine Articles · Writings
  */
 
 export const CATEGORIES = [
   { value: "interior",        label: "Home" },
-  { value: "design_elements", label: "Design Atmospheres" },
+  { value: "design_elements", label: "Design Elements" },
 ];
 
 export const SUBCATEGORIES = {
   interior: [
-    { value: "furniture", label: "Furniture" },
-    { value: "art",       label: "Art" },
-    { value: "lighting",  label: "Lighting" },
-    { value: "bath",      label: "Bath" },
-    { value: "bedding",   label: "Bedding" },
-    { value: "decor",     label: "Decor" },
-    { value: "dining",    label: "Dining" },
-    { value: "kitchen",   label: "Kitchen" },
-    { value: "outdoors",  label: "Outdoors" },
-    { value: "rugs",      label: "Rugs" },
+    { value: "spaces",      label: "Spaces" },
+    { value: "seating",     label: "Seating" },
+    { value: "tables",      label: "Tables" },
+    { value: "lighting",    label: "Lighting" },
+    { value: "textiles",    label: "Textiles" },
+    { value: "atmospheres", label: "Atmospheres" },
+    { value: "palettes",    label: "Palettes" },
   ],
   design_elements: [
     { value: "people_print",       label: "People & Print" },
-    { value: "typography",         label: "Text & Typography" },
+    { value: "text",               label: "Text" },
     { value: "shapes",             label: "Shapes" },
-    { value: "frames_borders",     label: "Frames & Borders" },
+    { value: "frames",             label: "Frames" },
     { value: "magazine_articles",  label: "Magazine Articles" },
-    { value: "writings_pictures",  label: "Writings & Pictures" },
-    { value: "scenes",             label: "Spaces" },
-    { value: "paints",             label: "Palettes" },
+    { value: "writings",           label: "Writings" },
   ],
 };
 

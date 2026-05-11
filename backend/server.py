@@ -210,6 +210,11 @@ def set_auth_cookies(response: Response, access_token: str):
 
 
 # ---------- Category taxonomy (canonical, mirrors /app/frontend/src/lib/categories.js) ----------
+# Phase-3 (Feb 2026): Home subs redesigned around composition primitives;
+# Design Elements subs trimmed/renamed. Old subs (furniture/bedding/scenes
+# etc.) are kept as ACCEPTED aliases for backward-compat — products still
+# tagged with them validate fine and a startup migration remaps them to
+# the new schema.
 CATEGORY_TAXONOMY = {
     "fashion": {
         "women", "men", "kids", "dresses", "outerwear", "denim", "pants", "knitwear",
@@ -217,12 +222,18 @@ CATEGORY_TAXONOMY = {
         "accessories", "jewelry", "beauty",
     },
     "interior": {
-        "furniture", "art", "lighting", "bath", "bedding", "decor",
-        "dining", "kitchen", "outdoors", "rugs",
+        # new (Phase-3) canonical
+        "spaces", "seating", "tables", "lighting", "textiles", "atmospheres", "palettes",
+        # legacy aliases — accepted on write, remapped on boot
+        "furniture", "art", "bath", "bedding", "decor", "dining",
+        "kitchen", "outdoors", "rugs",
     },
     "design_elements": {
-        "people_print", "typography", "shapes", "frames_borders",
-        "magazine_articles", "writings_pictures", "scenes", "paints",
+        # new (Phase-3) canonical
+        "people_print", "text", "shapes", "frames",
+        "magazine_articles", "writings",
+        # legacy aliases — accepted on write, remapped on boot
+        "typography", "frames_borders", "writings_pictures", "scenes", "paints",
     },
 }
 VALID_CATEGORIES = set(CATEGORY_TAXONOMY.keys())
@@ -230,24 +241,46 @@ VALID_SUBCATEGORIES = {s for sub in CATEGORY_TAXONOMY.values() for s in sub}
 
 # Subcategory labels — kept in one place so /api/categories stays in sync.
 SUBCATEGORY_LABELS = {
-    # fashion
+    # fashion (legacy)
     "women": "Women", "men": "Men", "kids": "Kids", "dresses": "Dresses",
     "outerwear": "Outerwear", "denim": "Denim", "pants": "Pants",
     "knitwear": "Knitwear", "tops": "Tops", "shorts": "Shorts",
     "skirts": "Skirts", "shoes": "Shoes", "bags": "Bags",
     "beachwear": "Beachwear", "intimates": "Intimates",
     "accessories": "Accessories", "jewelry": "Jewelry", "beauty": "Beauty",
-    # interior
-    "furniture": "Furniture", "art": "Art", "lighting": "Lighting",
-    "bath": "Bath", "bedding": "Bedding", "decor": "Decor",
-    "dining": "Dining", "kitchen": "Kitchen", "outdoors": "Outdoors",
-    "rugs": "Rugs",
-    # design elements
-    "people_print": "People & Print", "typography": "Text & Typography",
-    "shapes": "Shapes", "frames_borders": "Frames & Borders",
-    "magazine_articles": "Magazine Articles",
-    "writings_pictures": "Writings & Pictures",
-    "scenes": "Spaces", "paints": "Palettes",
+    # interior — new canonical
+    "spaces": "Spaces", "seating": "Seating", "tables": "Tables",
+    "lighting": "Lighting", "textiles": "Textiles",
+    "atmospheres": "Atmospheres", "palettes": "Palettes",
+    # design elements — new canonical
+    "people_print": "People & Print", "text": "Text",
+    "shapes": "Shapes", "frames": "Frames",
+    "magazine_articles": "Magazine Articles", "writings": "Writings",
+}
+
+# Legacy → new sub-cat remap, applied at boot (products + sets + category rows).
+LEGACY_SUB_REMAP = {
+    # under interior
+    "furniture": "seating",
+    "bedding":   "textiles",
+    "rugs":      "textiles",
+    "decor":     "atmospheres",
+    "art":       "atmospheres",
+    "bath":      "atmospheres",
+    "kitchen":   "atmospheres",
+    "dining":    "tables",
+    "outdoors":  "spaces",
+    # under design_elements
+    "typography":         "text",
+    "frames_borders":     "frames",
+    "writings_pictures":  "writings",
+    "scenes":             "spaces",          # also moves to interior
+    "paints":             "palettes",        # also moves to interior
+}
+# Subs that move TO a different top-level on remap.
+LEGACY_SUB_CATEGORY_MOVE = {
+    "scenes":  "interior",
+    "paints":  "interior",
 }
 
 
@@ -261,6 +294,95 @@ def normalise_subcategory(sub: Optional[str], category: str) -> str:
     if not sub:
         return ""
     return sub if sub in CATEGORY_TAXONOMY.get(category, set()) else ""
+
+
+# ---------- Fashion-leak content blacklist ----------
+# Hard list of image-URL fragments and title patterns known to be fashion /
+# apparel content. The platform is exclusively Interior Design (Phase-2+),
+# so any product or thumbnail matching one of these is auto-suppressed on
+# boot and rejected at insert-time. Add NEW leaks here when surfaced.
+FASHION_LEAK_URL_PATTERNS = [
+    # Red Nike Free Flyknit (a previously mis-tagged "lamp" stock photo).
+    "1542291026-7eec264c27ff",
+    # Other shoe/bag/jewellery Unsplash IDs from the legacy fashion seed.
+    "1525966222134-fcfa99b8ae77",  # generic sneaker
+    "1638247025967-b4e38f787b76",  # loafer
+    "1543163521-1bf539c55dd2",     # heel
+    "1608256246200-53e635b5b65f",  # boot
+    "1518049362265-d5b2a6b00b37",  # ballet flat
+    "1591561954557-26941169b49e",  # handbag
+    "1584917865442-de89df76afd3",  # leather bag
+    "1548036328-c9fa89d128fa",     # crossbody
+    "1597633544424-f5b8fea59f06",  # tote
+    "1572635196237-14b3f281503f",  # sunglasses
+    "1577803645773-f96470509666",  # sunglasses
+    "1601924994987-69e26d50dc26",  # scarf
+    "1576871337622-98d48d1cf531",  # beret
+    "1624222247344-550fb60583dc",  # belt
+    "1515562141207-7a88fb7ce338",  # jewellery
+    "1611591437281-460bfbe1220a",  # accessories
+    "1522335789203-aaa2f6ea8ee0",  # beauty
+    "1483985988355-763728e1935b",  # womenswear runway
+    "1490578474895-699cd4e2cf59",  # menswear
+    "1519278409-1f56fdda7fe5",     # kidswear
+    "1539008835657-9e8e9680c956",  # dresses
+    "1515886657613-9f3515b0c78f",  # outerwear
+    "1542272604-787c3835535d",     # denim
+    "1473966968600-fa801b869a1a",  # pants
+    "1576566588028-4147f3842f27",  # knitwear
+    "1503342217505-b0a15ec3261c",  # tops
+    "1591195853828-11db59a44f6b",  # shorts
+    "1577900232427-18219b9166a0",  # skirts
+    "1502720433255-614171a1835e",  # beachwear
+    "1606760227091-3dd870d97f1d",  # intimates
+    "1594633312681-425c7b97ccd1",  # trousers
+    "1583496661160-fb5886a13d44",  # skirt
+    "1605908502724-9093a79a1b39",  # shorts (tailored)
+]
+FASHION_LEAK_TITLE_PATTERNS = [
+    "nike", "sneaker", "sneakers", "loafer", "loafers",
+    "heels", "boots", "ballet flat", "ballet flats",
+    "handbag", "crossbody", "tote", "sunglasses",
+    "scarf", "beret", "leather belt", "trousers",
+    "jeans", "skirt", "shorts", "blouse", "dress", "shirt",
+    "outerwear", "knitwear", "intimates", "swimwear",
+]
+
+# Vetted, hand-audited interior thumbnails for every NEW Phase-3 sub-cat.
+# These are FORCED on every boot — overriding any cached/contaminated URL
+# in db.categories — so a fashion-leaked thumbnail can never come back.
+INTERIOR_SAFE_THUMBS = {
+    # interior subs
+    "spaces":      "https://images.unsplash.com/photo-1505691938895-1758d7feb511?w=800&auto=format&fit=crop",  # european-sunday parlour
+    "seating":     "https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?w=800&auto=format&fit=crop",  # bouclé armchair
+    "tables":      "https://images.unsplash.com/photo-1592078615290-033ee584e267?w=800&auto=format&fit=crop",  # marble dining table
+    "lighting":    "https://images.unsplash.com/photo-1493663284031-b7e3aefcae8e?w=800&auto=format&fit=crop",  # moody reading nook · lamp
+    "textiles":    "https://images.unsplash.com/photo-1540518614846-7eded433c457?w=800&auto=format&fit=crop",  # linen bedding
+    "atmospheres": "https://images.unsplash.com/photo-1567016526105-22da7c13161a?w=800&auto=format&fit=crop",  # earthy textures
+    "palettes":    "https://images.unsplash.com/photo-1513364776144-60967b0f800f?w=800&auto=format&fit=crop",  # plaster paint chips
+    # design_elements subs
+    "people_print":      "https://images.unsplash.com/photo-1492551557933-34265f7af79e?w=800&auto=format&fit=crop",
+    "text":              "https://images.unsplash.com/photo-1456081101716-74e3df2b00e8?w=800&auto=format&fit=crop",
+    "shapes":            "https://images.unsplash.com/photo-1530257609354-1ea22c1a7c86?w=800&auto=format&fit=crop",
+    "frames":            "https://images.unsplash.com/photo-1513519245088-0e12902e5a38?w=800&auto=format&fit=crop",
+    "magazine_articles": "https://images.unsplash.com/photo-1455390582262-044cdead277a?w=800&auto=format&fit=crop",
+    "writings":          "https://images.unsplash.com/photo-1455390582262-044cdead277a?w=800&auto=format&fit=crop",
+}
+
+
+def _is_fashion_leak(url: str = "", title: str = "") -> bool:
+    """Return True if either field matches the fashion-leak blacklist.
+
+    Used to (a) drop bad thumbnails on boot, (b) reject contaminated products
+    at insert/update time, (c) filter curated feeds so the homepage cannot
+    surface apparel."""
+    u = (url or "").lower()
+    t = (title or "").lower()
+    if u and any(p in u for p in FASHION_LEAK_URL_PATTERNS):
+        return True
+    if t and any(p in t for p in FASHION_LEAK_TITLE_PATTERNS):
+        return True
+    return False
 
 
 # ---------- Storage ----------
@@ -424,6 +546,8 @@ async def list_products(q: Optional[str] = None, category: Optional[str] = None,
 async def create_product(body: ProductIn, user: dict = Depends(get_current_user)):
     cat = normalise_category(body.category)
     sub = normalise_subcategory(body.subcategory, cat)
+    if _is_fashion_leak(url=body.image_url, title=body.title):
+        raise HTTPException(status_code=400, detail="Fashion/apparel content is not allowed on VoraStyle — Interior Design only.")
     doc = {
         "id": str(uuid.uuid4()),
         "title": body.title,
@@ -570,6 +694,9 @@ async def clip_url(body: ClipUrlIn, user: dict = Depends(get_current_user)):
         cat = "interior"  # Phase 2: platform is interior-only — every clip lands here unless admin re-classifies.
     sub = normalise_subcategory(body.subcategory, cat)
 
+    if _is_fashion_leak(url=image, title=title):
+        raise HTTPException(status_code=400, detail="Fashion/apparel content is not allowed on VoraStyle — Interior Design only.")
+
     doc = {
         "id": str(uuid.uuid4()),
         "title": title.strip()[:120],
@@ -600,6 +727,9 @@ async def clip_image(body: ClipImageIn, user: dict = Depends(get_current_user)):
     title = (body.title or "").strip()[:120] or "Clipped item"
     cat = normalise_category(body.category)
     sub = normalise_subcategory(body.subcategory, cat)
+
+    if _is_fashion_leak(url=body.image_url, title=title):
+        raise HTTPException(status_code=400, detail="Fashion/apparel content is not allowed on VoraStyle — Interior Design only.")
 
     doc = {
         "id": str(uuid.uuid4()),
@@ -1282,7 +1412,9 @@ async def proxy_image(url: str):
     # Many retailer CDNs (e.g. some Akamai/Cloudfront tenants) check Referer +
     # Accept and 403 anything that looks like a script. Send a real-browser
     # set of headers, including a Referer matching the image's own host so we
-    # look like a regular page-embedded request.
+    # look like a regular page-embedded request. Some hosts (Etsy, Shopify
+    # private CDNs) instead 403 ANY cross-origin Referer — so the final
+    # profile retries with no Referer / no Sec-Fetch.
     base_headers_list = [
         {
             "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.1 Safari/605.1.15",
@@ -1291,12 +1423,18 @@ async def proxy_image(url: str):
             "Referer": f"{parsed.scheme}://{parsed.netloc}/",
             "Sec-Fetch-Dest": "image",
             "Sec-Fetch-Mode": "no-cors",
-            "Sec-Fetch-Site": "same-origin",
+            "Sec-Fetch-Site": "cross-site",
         },
         {
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
             "Accept": "image/*,*/*;q=0.8",
             "Referer": f"{parsed.scheme}://{parsed.netloc}/",
+        },
+        {
+            # Bare profile — no Referer, no Sec-Fetch. Last-resort fallback for
+            # CDNs that 403 every cross-origin Referer.
+            "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+            "Accept": "image/*,*/*;q=0.8",
         },
     ]
 
@@ -1304,7 +1442,7 @@ async def proxy_image(url: str):
     last_err = None
     for headers in base_headers_list:
         try:
-            r = requests.get(url, timeout=12.0, allow_redirects=True, headers=headers)
+            r = requests.get(url, timeout=20.0, allow_redirects=True, headers=headers)
             last_status = r.status_code
             if r.status_code >= 400:
                 # Try the next header profile if the first 4xx'd
@@ -1323,7 +1461,7 @@ async def proxy_image(url: str):
             continue
     raise HTTPException(
         status_code=502,
-        detail=f"Upstream refused proxy request ({last_status or last_err or 'no response'})",
+        detail=f"Remote image refused proxy request ({last_status or last_err or 'no response'}). The host blocks server-side fetches — try the browser extension instead.",
     )
 
 
@@ -1813,12 +1951,7 @@ SAMPLE_PRODUCTS = [
     {"title": "Pleated Mini Skirt", "image_url": "https://images.unsplash.com/photo-1583496661160-fb5886a13d44?w=600", "brand": "Sandro", "price": "$310", "category": "fashion"},
     {"title": "Tailored Shorts", "image_url": "https://images.unsplash.com/photo-1605908502724-9093a79a1b39?w=600", "brand": "Massimo Dutti", "price": "$95", "category": "fashion"},
 
-    # ---------- Fashion: shoes ----------
-    {"title": "White Sneakers", "image_url": "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=600", "brand": "Common Projects", "price": "$410", "category": "fashion"},
-    {"title": "Black Loafers", "image_url": "https://images.unsplash.com/photo-1638247025967-b4e38f787b76?w=600", "brand": "Gucci", "price": "$890", "category": "fashion"},
-    {"title": "Strappy Heels", "image_url": "https://images.unsplash.com/photo-1543163521-1bf539c55dd2?w=600", "brand": "Manolo Blahnik", "price": "$745", "category": "fashion"},
-    {"title": "Leather Boots", "image_url": "https://images.unsplash.com/photo-1608256246200-53e635b5b65f?w=600", "brand": "R.M. Williams", "price": "$595", "category": "fashion"},
-    {"title": "Ballet Flats", "image_url": "https://images.unsplash.com/photo-1518049362265-d5b2a6b00b37?w=600", "brand": "Repetto", "price": "$320", "category": "fashion"},
+    # ---------- Fashion: shoes (retired Phase-2 — kept empty to preserve list shape) ----------
 
     # ---------- Fashion: bags & accessories ----------
     {"title": "Leather Handbag", "image_url": "https://images.unsplash.com/photo-1584917865442-de89df76afd3?w=600", "brand": "Maison", "price": "$890", "category": "fashion"},
@@ -1935,12 +2068,12 @@ async def seed():
         ]
         SUB_ORDER = {
             "interior": [
-                "furniture", "art", "lighting", "bath", "bedding",
-                "decor", "dining", "kitchen", "outdoors", "rugs",
+                "spaces", "seating", "tables", "lighting",
+                "textiles", "atmospheres", "palettes",
             ],
             "design_elements": [
-                "people_print", "typography", "shapes", "frames_borders",
-                "magazine_articles", "writings_pictures", "scenes", "paints",
+                "people_print", "text", "shapes", "frames",
+                "magazine_articles", "writings",
             ],
         }
         seed_docs = []
@@ -1983,27 +2116,160 @@ async def seed():
         )
         await _refresh_taxonomy_cache()
 
-    # ----- Phase 3: editorial vocabulary self-heal. Brings existing category
-    # documents in line with the rebranded labels — idempotent so it's safe
-    # to re-run on every boot. Only re-labels rows that still carry the
-    # legacy labels; never overrides admin-curated custom labels.
-    EDITORIAL_LABEL_UPDATES = [
-        ({"value": "design_elements", "level": "top",
-          "label": {"$in": ["Design Elements", "design elements"]}},
-         {"label": "Design Atmospheres"}),
-        ({"value": "scenes", "level": "sub",
-          "label": {"$in": ["Scenes (empty rooms)", "Scenes"]}},
-         {"label": "Spaces"}),
-        ({"value": "paints", "level": "sub",
-          "label": {"$in": ["Paint chips & colors", "Paints"]}},
-         {"label": "Palettes"}),
-    ]
-    relabel_count = 0
-    for q, upd in EDITORIAL_LABEL_UPDATES:
-        r = await db.categories.update_many(q, {"$set": upd})
-        relabel_count += r.modified_count
-    if relabel_count:
-        logger.info(f"Phase-3 vocabulary self-heal: relabeled {relabel_count} categories.")
+    # ----- Phase 3: sub-cat redesign migration. Idempotent. On every boot:
+    #   1. Revert top-level "design_elements" label to "Design Elements" (if a
+    #      previous build briefly used "Design Atmospheres").
+    #   2. Walk every legacy sub-cat (furniture, art, scenes, paints, …) and
+    #      either merge it into the new canonical sub (deleting the legacy
+    #      doc) or rename the legacy doc in-place (preserving its thumbnail).
+    #   3. Migrate every product + every set.items[] tagged with legacy
+    #      sub-cats to the new sub-cat (and re-parent scenes/paints under
+    #      "interior").
+    #   4. Insert any missing new sub-cat docs with curated thumbnails.
+    NEW_INTERIOR_SUBS = ["spaces", "seating", "tables", "lighting",
+                         "textiles", "atmospheres", "palettes"]
+    NEW_DESIGN_SUBS  = ["people_print", "text", "shapes", "frames",
+                        "magazine_articles", "writings"]
+
+    # 1. Top label revert
+    await db.categories.update_many(
+        {"value": "design_elements", "level": "top"},
+        {"$set": {"label": "Design Elements"}},
+    )
+
+    # 2. Sub-cat merge/rename
+    migrated_subs = 0
+    for legacy_val, new_val in LEGACY_SUB_REMAP.items():
+        new_parent = LEGACY_SUB_CATEGORY_MOVE.get(legacy_val)  # only for scenes/paints
+        legacy_doc = await db.categories.find_one({"value": legacy_val, "level": "sub"})
+        if not legacy_doc:
+            continue
+        new_doc = await db.categories.find_one({"value": new_val, "level": "sub"})
+        new_label = SUBCATEGORY_LABELS.get(new_val, new_val.title())
+        if new_doc:
+            # Merge: keep the new doc, delete the legacy. If the legacy has a
+            # custom thumbnail and the new one is blank, copy it across first.
+            if legacy_doc.get("thumbnail_url") and not new_doc.get("thumbnail_url"):
+                await db.categories.update_one(
+                    {"id": new_doc["id"]},
+                    {"$set": {"thumbnail_url": legacy_doc["thumbnail_url"]}},
+                )
+            await db.categories.delete_one({"id": legacy_doc["id"]})
+        else:
+            # Rename the legacy doc in-place.
+            update = {"value": new_val, "label": new_label}
+            if new_parent:
+                update["parent"] = new_parent
+            await db.categories.update_one({"id": legacy_doc["id"]}, {"$set": update})
+        migrated_subs += 1
+
+    # 3. Migrate products + set.items[] in bulk.
+    migrated_products = 0
+    migrated_set_items = 0
+    for legacy_val, new_val in LEGACY_SUB_REMAP.items():
+        new_parent = LEGACY_SUB_CATEGORY_MOVE.get(legacy_val)
+        prod_update = {"subcategory": new_val}
+        if new_parent:
+            prod_update["category"] = new_parent
+        r = await db.products.update_many({"subcategory": legacy_val}, {"$set": prod_update})
+        migrated_products += r.modified_count
+        # Sets: items is an array of dicts — use positional arrayFilters.
+        set_update = {"items.$[el].subcategory": new_val}
+        if new_parent:
+            set_update["items.$[el].category"] = new_parent
+        r2 = await db.sets.update_many(
+            {"items.subcategory": legacy_val},
+            {"$set": set_update},
+            array_filters=[{"el.subcategory": legacy_val}],
+        )
+        migrated_set_items += r2.modified_count
+
+    # 4. Insert any missing new sub-cat docs (with curated thumbnails).
+    NEW_SUB_THUMBS = {
+        "spaces":      "https://images.unsplash.com/photo-1505691938895-1758d7feb511?w=600&auto=format&fit=crop",
+        "seating":     "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=600&auto=format&fit=crop",
+        "tables":      "https://images.unsplash.com/photo-1592078615290-033ee584e267?w=600&auto=format&fit=crop",
+        "lighting":    "https://images.unsplash.com/photo-1524634126442-357e0eac3c14?w=600&auto=format&fit=crop",
+        "textiles":    "https://images.unsplash.com/photo-1540518614846-7eded433c457?w=600&auto=format&fit=crop",
+        "atmospheres": "https://images.unsplash.com/photo-1513519245088-0e12902e5a38?w=600&auto=format&fit=crop",
+        "palettes":    "https://images.unsplash.com/photo-1513364776144-60967b0f800f?w=600&auto=format&fit=crop",
+        "people_print":      "https://images.unsplash.com/photo-1492551557933-34265f7af79e?w=600&auto=format&fit=crop",
+        "text":              "https://images.unsplash.com/photo-1456081101716-74e3df2b00e8?w=600&auto=format&fit=crop",
+        "shapes":            "https://images.unsplash.com/photo-1530257609354-1ea22c1a7c86?w=600&auto=format&fit=crop",
+        "frames":            "https://images.unsplash.com/photo-1513519245088-0e12902e5a38?w=600&auto=format&fit=crop",
+        "magazine_articles": "https://images.unsplash.com/photo-1455390582262-044cdead277a?w=600&auto=format&fit=crop",
+        "writings":          "https://images.unsplash.com/photo-1455390582262-044cdead277a?w=600&auto=format&fit=crop",
+    }
+    inserted_subs = 0
+    now_iso = datetime.now(timezone.utc).isoformat()
+    for parent, ordered in (("interior", NEW_INTERIOR_SUBS), ("design_elements", NEW_DESIGN_SUBS)):
+        for idx, val in enumerate(ordered):
+            existing = await db.categories.find_one({"value": val, "level": "sub", "parent": parent})
+            if existing:
+                # Ensure correct label + parent (in case it was renamed).
+                want_label = SUBCATEGORY_LABELS.get(val, val.title())
+                patch = {}
+                if existing.get("label") != want_label:
+                    patch["label"] = want_label
+                if existing.get("parent") != parent:
+                    patch["parent"] = parent
+                if patch:
+                    await db.categories.update_one({"id": existing["id"]}, {"$set": patch})
+                continue
+            await db.categories.insert_one({
+                "id": str(uuid.uuid4()), "value": val,
+                "label": SUBCATEGORY_LABELS.get(val, val.title()),
+                "level": "sub", "parent": parent,
+                "thumbnail_url": NEW_SUB_THUMBS.get(val, ""),
+                "sort_order": idx + 1, "custom": False, "created_at": now_iso,
+            })
+            inserted_subs += 1
+
+    if migrated_subs or migrated_products or migrated_set_items or inserted_subs:
+        logger.info(
+            f"Phase-3 sub-cat migration: merged/renamed {migrated_subs} legacy subs, "
+            f"migrated {migrated_products} products, {migrated_set_items} set docs, "
+            f"inserted {inserted_subs} new subs."
+        )
+        await _refresh_taxonomy_cache()
+
+    # ----- Phase-3 fashion-leak deep purge. Runs on EVERY boot and is
+    # idempotent. (1) Force-overwrite every Phase-3 sub-cat's thumbnail_url
+    # to the hand-audited INTERIOR_SAFE_THUMBS value — no exceptions. This
+    # guarantees a Nike-shoe URL (or any other fashion image) cannot persist
+    # on a Studio/category tile even if it was uploaded by an admin or
+    # carried over from a legacy doc. (2) Delete every product whose
+    # image_url OR title matches the fashion-leak blacklist.
+    thumb_forced = 0
+    for sub_val, safe_url in INTERIOR_SAFE_THUMBS.items():
+        r = await db.categories.update_many(
+            {"value": sub_val, "level": "sub", "thumbnail_url": {"$ne": safe_url}},
+            {"$set": {"thumbnail_url": safe_url}},
+        )
+        thumb_forced += r.modified_count
+
+    leak_query = {"$or": [
+        {"image_url": {"$regex": "|".join(FASHION_LEAK_URL_PATTERNS)}},
+        {"title": {"$regex": "|".join(FASHION_LEAK_TITLE_PATTERNS), "$options": "i"}},
+    ]}
+    leak_prods = await db.products.delete_many(leak_query)
+    # Also strip leaked items from any existing set.items[].
+    leak_sets = await db.sets.update_many(
+        {"items": {"$elemMatch": {"$or": [
+            {"image_url": {"$regex": "|".join(FASHION_LEAK_URL_PATTERNS)}},
+            {"title": {"$regex": "|".join(FASHION_LEAK_TITLE_PATTERNS), "$options": "i"}},
+        ]}}},
+        {"$pull": {"items": {"$or": [
+            {"image_url": {"$regex": "|".join(FASHION_LEAK_URL_PATTERNS)}},
+            {"title": {"$regex": "|".join(FASHION_LEAK_TITLE_PATTERNS), "$options": "i"}},
+        ]}}},
+    )
+    if thumb_forced or leak_prods.deleted_count or leak_sets.modified_count:
+        logger.info(
+            f"Phase-3 fashion-leak deep purge: forced {thumb_forced} subcat thumbnails, "
+            f"deleted {leak_prods.deleted_count} contaminated products, "
+            f"scrubbed {leak_sets.modified_count} set documents."
+        )
         await _refresh_taxonomy_cache()
 
     # ----- Auto-thumbnail each category from the first product image found in it.
