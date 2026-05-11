@@ -298,8 +298,8 @@ export default function Admin() {
           <div className="flex flex-wrap gap-2">
             {tabBtn("stats",      "Stats")}
             {tabBtn("users",      `Users (${users.length})`)}
-            {tabBtn("products",   `Products (${products.length})`)}
-            {tabBtn("categories", `Categories (${categories.length})`)}
+            {tabBtn("products",   `Gathered Pieces (${products.length})`)}
+            {tabBtn("categories", `Archive (${categories.length})`)}
             {tabBtn("sets",       `Sets (${sets.length})`)}
             {tabBtn("settings",   "Site Settings")}
           </div>
@@ -389,7 +389,7 @@ export default function Admin() {
                 onChange={(e) => { setProductCat(e.target.value); setProductSub("all"); }}
                 className="border border-[#E5E5E5] bg-white px-3 py-2 font-mono text-[10px] uppercase tracking-widest cursor-pointer hover:border-[#333333]"
               >
-                <option value="all">All categories</option>
+                <option value="all">All archive</option>
                 {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
               </select>
               {productCat !== "all" && (
@@ -399,7 +399,7 @@ export default function Admin() {
                   onChange={(e) => setProductSub(e.target.value)}
                   className="border border-[#E5E5E5] bg-white px-3 py-2 font-mono text-[10px] uppercase tracking-widest cursor-pointer hover:border-[#333333]"
                 >
-                  <option value="all">All sub-categories</option>
+                  <option value="all">All chapters</option>
                   {getSubcats(productCat).map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
                 </select>
               )}
@@ -427,7 +427,7 @@ export default function Admin() {
                   </div>
                 </div>
               ))}
-              {products.length === 0 && <div className="col-span-full py-12 text-center font-body text-[#595959]">No products match.</div>}
+              {products.length === 0 && <div className="col-span-full py-12 text-center font-body text-[#595959]">No gathered pieces match.</div>}
             </div>
           </div>
         )}
@@ -437,7 +437,7 @@ export default function Admin() {
           <div data-testid="admin-categories" className="space-y-6">
             {/* Add new */}
             <div className="bg-white border border-[#EFEFEF] p-5">
-              <SectionLabel>+ Add a category</SectionLabel>
+              <SectionLabel>+ Add a chapter</SectionLabel>
               <p className="font-body text-xs text-[#595959] -mt-1 mb-3">
                 Tip: type a label like <em>“Workout Wear”</em>, then hit <span className="font-mono uppercase tracking-widest text-[#606C38]">AI Suggest</span> — it generates the slug and a Gemini Nano Banana thumbnail in one click.
               </p>
@@ -512,20 +512,20 @@ export default function Admin() {
                       </div>
                       <div>
                         <div className="font-heading text-2xl">{top.label} <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959] ml-2">/{top.value}/</span></div>
-                        <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">{subs.length} sub · {top.product_count} products{top.custom ? " · custom" : ""}</div>
+                        <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">{subs.length} chapters · {top.product_count} pieces{top.custom ? " · custom" : ""}</div>
                       </div>
                     </div>
                     <div className="flex gap-2">
                       <button type="button" data-testid={`edit-cat-${top.id}`} disabled={busy} onClick={() => setEditingCat({ ...top })} className={btnDark}>
                         <Pencil className="w-3 h-3" /> Edit
                       </button>
-                      <button type="button" data-testid={`del-cat-${top.id}`} disabled={busy || top.product_count > 0 || subs.length > 0} onClick={() => deleteCategory(top)} className={btnRed} title={top.product_count > 0 ? "Has products" : subs.length > 0 ? "Has sub-categories" : ""}>
+                      <button type="button" data-testid={`del-cat-${top.id}`} disabled={busy || top.product_count > 0 || subs.length > 0} onClick={() => deleteCategory(top)} className={btnRed} title={top.product_count > 0 ? "Has pieces" : subs.length > 0 ? "Has chapters" : ""}>
                         <Trash2 className="w-3 h-3" />
                       </button>
                     </div>
                   </div>
                   {subs.length === 0 ? (
-                    <div className="px-5 py-6 font-body text-sm text-[#595959]">No sub-categories yet.</div>
+                    <div className="px-5 py-6 font-body text-sm text-[#595959]">No chapters yet.</div>
                   ) : (
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2 p-3">
                       {subs.map(s => (

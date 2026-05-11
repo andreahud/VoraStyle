@@ -236,7 +236,7 @@ export default function Editor() {
   };
 
   const save = async () => {
-    if (items.length === 0) { toast.error("Add at least one item"); return; }
+    if (items.length === 0) { toast.error("Gather at least one piece"); return; }
     setSaving(true);
     try {
       const cover = items[0]?.image_url;
@@ -303,7 +303,7 @@ export default function Editor() {
           data-testid="set-tags"
         />
         <div className="ml-auto flex items-center gap-2">
-          <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959] hidden md:inline">{items.length} items</span>
+          <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959] hidden md:inline">{items.length} pieces</span>
           <button
             data-testid="open-backdrop"
             type="button"
@@ -397,7 +397,7 @@ export default function Editor() {
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                 <div className="text-center px-8">
                   <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#606C38]">◇ Empty Canvas</div>
-                  <div className="font-heading text-3xl mt-3 text-[#333333]">Drag items from the right →</div>
+                  <div className="font-heading text-3xl mt-3 text-[#333333]">Drag pieces from the right →</div>
                   <div className="font-body text-sm text-[#595959] mt-2">Or click any item to drop it on the canvas.</div>
                 </div>
               </div>
@@ -462,7 +462,7 @@ export default function Editor() {
               </div>
             ) : (
               <div className="h-9 border border-dashed border-[#DCD6D0] flex items-center justify-center font-mono text-[9px] uppercase tracking-[0.22em] text-[#5C5C5C]">
-                {items.length === 0 ? "Add items to extract a palette" : "Tap Extract to read the composition"}
+                {items.length === 0 ? "Gather pieces to extract a palette" : "Tap Extract to read the composition"}
               </div>
             )}
           </div>
@@ -521,7 +521,7 @@ export default function Editor() {
               No more tab-bar or chip-row — the whole grid IS the picker. */}
           <div className="flex items-center justify-between px-4 pt-4 pb-2 border-b border-[#EFEFEF]" data-testid="lib-breadcrumb">
             {cat === "all" && q.trim() === "" ? (
-              <div className="font-mono text-[10px] uppercase tracking-[0.25em] text-[#333333]">◇ Library · pick a category</div>
+              <div className="font-mono text-[10px] uppercase tracking-[0.25em] text-[#333333]">◇ The Archive · pick a chapter</div>
             ) : (
               <button
                 type="button"
@@ -536,7 +536,7 @@ export default function Editor() {
               </button>
             )}
             <span className="font-mono text-[9px] uppercase tracking-[0.22em] text-[#A0A0A0]">
-              {q.trim() !== "" || (cat !== "all" && (sub !== "all" || sub === "__all__")) ? `${products.length} items` : `${topCats.length} categories`}
+              {q.trim() !== "" || (cat !== "all" && (sub !== "all" || sub === "__all__")) ? `${products.length} pieces` : `${topCats.length} chapters`}
             </span>
           </div>
 
@@ -546,7 +546,7 @@ export default function Editor() {
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#595959]" />
               <Input
                 data-testid="library-search"
-                placeholder={cat === "all" ? "Search the whole library" : `Search ${topCats.find(c=>c.value===cat)?.label || cat}`}
+                placeholder={cat === "all" ? "Search the whole archive" : `Search ${topCats.find(c=>c.value===cat)?.label || cat}`}
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 className="rounded-none border-[#E5E5E5] focus-visible:ring-0 focus-visible:border-[#333333] pl-9 h-10"
@@ -582,7 +582,7 @@ export default function Editor() {
                         onChange={(e) => setClipSub(e.target.value)}
                         className="border border-[#E5E5E5] bg-white px-2 py-2 font-mono text-[10px] uppercase tracking-[0.18em] cursor-pointer"
                       >
-                        <option value="">— Sub-category —</option>
+                        <option value="">— Chapter —</option>
                         {getSubcats(clipCat).map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
                       </select>
                     </div>
@@ -594,7 +594,7 @@ export default function Editor() {
                 </DialogContent>
               </Dialog>
               <button data-testid="open-upload" onClick={() => { setUploadOpen(true); setUploadCat(cat !== "all" ? cat : "fashion"); setUploadSub(sub !== "all" && sub !== "__all__" ? sub : ""); }} className={`${baseBtn} border-[#333333] hover:bg-[#333333] hover:text-white`}>
-                <Upload className="w-3 h-3" /> Upload
+                <Upload className="w-3 h-3" /> Collect
               </button>
             </div>
           </div>
@@ -628,7 +628,7 @@ export default function Editor() {
                       <div className="absolute left-3 bottom-3 right-3 text-left">
                         <div className="font-heading text-2xl text-white tracking-tight">{c.label}</div>
                         <div className="font-mono text-[9px] uppercase tracking-[0.3em] text-white/70 mt-0.5">
-                          {(taxonomy.subcategories?.[c.value] || []).length} sub-categories
+                          {(taxonomy.subcategories?.[c.value] || []).length} chapters
                         </div>
                       </div>
                     </button>
@@ -653,7 +653,7 @@ export default function Editor() {
                       className="aspect-square border border-[#333333] bg-[#333333] text-white flex flex-col items-center justify-center cursor-pointer hover:bg-[#333] transition-colors"
                     >
                       <div className="font-heading text-xl tracking-tight">All</div>
-                      <div className="font-mono text-[9px] uppercase tracking-[0.25em] text-white/70 mt-1">items</div>
+                      <div className="font-mono text-[9px] uppercase tracking-[0.25em] text-white/70 mt-1">pieces</div>
                     </button>
                     {(taxonomy.subcategories?.[cat] || []).map((s) => (
                       <button
@@ -695,7 +695,7 @@ export default function Editor() {
             {products.length === 0 && (
               <div className="col-span-2 text-center py-10 font-body text-sm text-[#595959]">
                 <X className="w-5 h-5 mx-auto mb-2" />
-                No items match.
+                No gathered pieces match.
               </div>
             )}
           </div>
@@ -784,11 +784,11 @@ export default function Editor() {
       <Dialog open={uploadOpen} onOpenChange={(o) => !o && setUploadOpen(false)}>
         <DialogContent className="rounded-none border-[#E5E5E5] max-w-xl" data-testid="upload-dialog">
           <DialogHeader>
-            <DialogTitle className="font-heading text-2xl">Upload to library</DialogTitle>
+            <DialogTitle className="font-heading text-2xl">Collect to the Archive</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#595959] -mt-1">
-              Pick a category once — every file you select lands in that shelf, not just on this canvas.
+              Pick a chapter once — every Collected Object lands in that shelf of the Archive, not just on this canvas.
             </p>
             <input
               data-testid="upload-input"
@@ -821,7 +821,7 @@ export default function Editor() {
             )}
             <div className="grid grid-cols-2 gap-2">
               <label className="block">
-                <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#595959]">Category</span>
+                <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#595959]">Archive</span>
                 <select
                   data-testid="upload-category"
                   value={uploadCat}
@@ -832,7 +832,7 @@ export default function Editor() {
                 </select>
               </label>
               <label className="block">
-                <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#595959]">Sub-category</span>
+                <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#595959]">Chapter</span>
                 <select
                   data-testid="upload-subcategory"
                   value={uploadSub}
@@ -851,7 +851,7 @@ export default function Editor() {
                 Cancel
               </button>
               <button type="button" data-testid="upload-submit" onClick={onUpload} disabled={!uploadFiles.length || uploading} className={`${baseBtn} bg-[#606C38] text-white border-[#606C38] hover:bg-[#4A5429]`}>
-                {uploading ? "Uploading…" : `Upload ${uploadFiles.length || ""} to library`}
+                {uploading ? "Collecting…" : `Collect ${uploadFiles.length || ""} to the Archive`}
               </button>
             </div>
           </div>

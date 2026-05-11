@@ -247,7 +247,7 @@ SUBCATEGORY_LABELS = {
     "shapes": "Shapes", "frames_borders": "Frames & Borders",
     "magazine_articles": "Magazine Articles",
     "writings_pictures": "Writings & Pictures",
-    "scenes": "Scenes (empty rooms)", "paints": "Paint chips & colors",
+    "scenes": "Spaces", "paints": "Palettes",
 }
 
 
@@ -1931,7 +1931,7 @@ async def seed():
     if await db.categories.count_documents({}) == 0:
         TOP_ORDER = [
             ("interior",        "Home"),
-            ("design_elements", "Design Elements"),
+            ("design_elements", "Design Atmospheres"),
         ]
         SUB_ORDER = {
             "interior": [
@@ -1981,6 +1981,29 @@ async def seed():
             f"Phase-2 fashion purge: removed {res_cats.deleted_count} categories, "
             f"{res_prods.deleted_count} products, {res_sets.deleted_count} sets."
         )
+        await _refresh_taxonomy_cache()
+
+    # ----- Phase 3: editorial vocabulary self-heal. Brings existing category
+    # documents in line with the rebranded labels — idempotent so it's safe
+    # to re-run on every boot. Only re-labels rows that still carry the
+    # legacy labels; never overrides admin-curated custom labels.
+    EDITORIAL_LABEL_UPDATES = [
+        ({"value": "design_elements", "level": "top",
+          "label": {"$in": ["Design Elements", "design elements"]}},
+         {"label": "Design Atmospheres"}),
+        ({"value": "scenes", "level": "sub",
+          "label": {"$in": ["Scenes (empty rooms)", "Scenes"]}},
+         {"label": "Spaces"}),
+        ({"value": "paints", "level": "sub",
+          "label": {"$in": ["Paint chips & colors", "Paints"]}},
+         {"label": "Palettes"}),
+    ]
+    relabel_count = 0
+    for q, upd in EDITORIAL_LABEL_UPDATES:
+        r = await db.categories.update_many(q, {"$set": upd})
+        relabel_count += r.modified_count
+    if relabel_count:
+        logger.info(f"Phase-3 vocabulary self-heal: relabeled {relabel_count} categories.")
         await _refresh_taxonomy_cache()
 
     # ----- Auto-thumbnail each category from the first product image found in it.

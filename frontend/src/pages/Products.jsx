@@ -109,9 +109,9 @@ export default function Products() {
       <div className="border-b border-[#E5E5E5] pb-8 mb-8">
         <div className="flex items-end justify-between flex-wrap gap-4">
           <div>
-            <div className="font-mono text-xs uppercase tracking-[0.3em] text-[#606C38] mb-3">⌗ Library</div>
-            <h1 className="font-heading text-5xl sm:text-6xl tracking-tight">Products</h1>
-            <p className="font-body text-[#595959] mt-3 max-w-xl">Every product clipped by the community. Use them in your sets.</p>
+            <div className="font-mono text-xs uppercase tracking-[0.3em] text-[#606C38] mb-3">⌗ The Archive</div>
+            <h1 className="font-heading text-5xl sm:text-6xl tracking-tight">Gathered Pieces</h1>
+            <p className="font-body text-[#595959] mt-3 max-w-xl">Every piece gathered by the collective. Compose them into your spaces.</p>
           </div>
           <Button data-testid="products-create-set" onClick={() => nav("/editor")} className="rounded-none bg-[#606C38] hover:bg-[#4A5429] text-white px-6 py-6">
             <Plus className="w-4 h-4 mr-2" /> Create a Set
@@ -124,7 +124,7 @@ export default function Products() {
             <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#606C38] mb-2">◇ New · v0.2 · MV3</div>
             <h3 className="font-heading text-2xl sm:text-3xl tracking-tight">VoraStyle Clipper · browser extension</h3>
             <p className="font-body text-sm text-white/70 mt-2 max-w-2xl leading-relaxed">
-              Right-click any image on any retailer, choose <em>Clip image to VoraStyle</em>, pick the category, and the product lands in your library — ready to drag onto a canvas.
+              Right-click any image on any retailer, choose <em>Clip image to VoraStyle</em>, pick a chapter, and the piece lands in your archive — ready to drag onto a canvas.
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-2">
@@ -179,7 +179,7 @@ export default function Products() {
                   onClick={() => setScope("mine")}
                   className={`px-3 py-2 font-mono text-[10px] uppercase tracking-widest cursor-pointer transition-colors ${scope === "mine" ? "bg-[#606C38] text-white" : "bg-white text-[#333333] hover:bg-[#F5F5F3]"}`}
                 >
-                  My Library
+                  My Archive
                 </button>
               </div>
             )}
@@ -252,7 +252,7 @@ export default function Products() {
                       onChange={(e) => setClipSub(e.target.value)}
                       className="border border-[#E5E5E5] bg-white px-3 py-2 font-mono text-[11px] uppercase tracking-widest"
                     >
-                      <option value="">— Sub-category —</option>
+                      <option value="">— Chapter —</option>
                       {getSubcats(clipCat).map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
                     </select>
                   </div>
@@ -266,7 +266,7 @@ export default function Products() {
             <label className="cursor-pointer">
               <input data-testid="products-upload" type="file" accept="image/*" multiple className="hidden" onChange={(e) => onUpload(e.target.files)} />
               <span className="inline-flex items-center px-4 py-2.5 border border-[#333333] text-xs font-mono uppercase tracking-widest hover:bg-[#F5F5F3]">
-                <Upload className="w-3.5 h-3.5 mr-2" /> Upload
+                <Upload className="w-3.5 h-3.5 mr-2" /> Collect
               </span>
             </label>
           </div>
@@ -276,8 +276,8 @@ export default function Products() {
       {products.length === 0 ? (
         <div className="font-body text-[#595959] py-20 text-center" data-testid="products-empty">
           {scope === "mine"
-            ? "Your library is empty. Use the Clip URL button or the browser extension to add items."
-            : "No products found."}
+            ? "Your archive is empty. Use the Clip URL button or the browser extension to gather pieces."
+            : "No gathered pieces found."}
         </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">

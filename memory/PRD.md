@@ -49,6 +49,14 @@ Subsequent pivots: free-to-use + tip jar; modernised Polyvore UI (slim header, m
 - Legal pages `/privacy` and `/terms`.
 
 ## CHANGELOG (latest first)
+- **2026-02-11 — Phase 3 · Editorial Vocabulary Pivot**:
+  - Replaced technical/utility labels across the site + Studio with editorial language so curators feel like they're keeping a design journal, not using a tool.
+  - Mapping applied: `Objects/Items` → **Gathered Pieces**, `Elements` → **Atmospheres**, `Categories` → **Archive**, `sub-category` → **Chapter**, `Uploads/Upload` → **Collect / Collected Objects**, `Scenes` → **Spaces**, `Paint chips & colors` → **Palettes**, `Library` → **Archive**.
+  - **Backend self-heal**: idempotent DB relabel on every boot (`design_elements` → "Design Atmospheres", `scenes` → "Spaces", `paints` → "Palettes"). Logs `Phase-3 vocabulary self-heal: relabeled N categories.`
+  - **Studio (`/editor`)** copy: top counter `N items` → `N pieces`; right-panel header → `◇ The Archive · pick a chapter`; meta → `N pieces / N chapters`; placeholder `Drag items from the right` → `Drag pieces from the right`; upload button `Upload` → `Collect`; upload dialog → "Collect to the Archive / Pick a chapter once — every Collected Object lands in that shelf"; form labels `Category / Sub-category` → `Archive / Chapter`; palette extractor empty state → "Gather pieces to extract a palette".
+  - **Products page (`/products`)** rebranded as **"The Archive · Gathered Pieces"** with copy "Every piece gathered by the collective. Compose them into your spaces." `My Library` → `My Archive`; `Upload` button → `Collect`; empty states use "gathered pieces".
+  - **Admin Console** tab labels: `Products` → `Gathered Pieces`, `Categories` → `Archive`. "Add a category" → "Add a chapter". Category card meta: "N sub · N products" → "N chapters · N pieces". Dropdown labels updated.
+  - **SetDetail** drawer CTA: "View collection · N item(s)" → "N piece(s)".
 - **2026-02-11 — Phase 2 · Brand Reset & Interior Transformation**:
   - **Fashion category retired** — every Fashion top + 18 sub-categories removed from `db.categories`; ~80 fashion products purged; every fashion-tagged set deleted. Self-healing purge runs on every backend boot.
   - **Frontend taxonomy** now `CATEGORIES = [Home, Design Elements]` only. Default category fallback flipped from `fashion` → `interior` across server.py + Editor.jsx.

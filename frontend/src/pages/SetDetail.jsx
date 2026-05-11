@@ -149,7 +149,7 @@ export default function SetDetail() {
                 className="inline-flex items-center gap-2 px-5 py-3 bg-[#606C38] hover:bg-[#4A5429] text-[#F5F5F3] font-mono text-[11px] uppercase tracking-[0.22em] transition-colors"
               >
                 <ShoppingBag className="w-3.5 h-3.5" />
-                View collection · {sourceableCount} {sourceableCount === 1 ? "item" : "items"}
+                View collection · {sourceableCount} {sourceableCount === 1 ? "piece" : "pieces"}
               </button>
             </div>
           )}

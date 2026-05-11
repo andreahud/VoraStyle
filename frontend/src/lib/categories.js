@@ -7,7 +7,7 @@
 
 export const CATEGORIES = [
   { value: "interior",        label: "Home" },
-  { value: "design_elements", label: "Design Elements" },
+  { value: "design_elements", label: "Design Atmospheres" },
 ];
 
 export const SUBCATEGORIES = {
@@ -30,8 +30,8 @@ export const SUBCATEGORIES = {
     { value: "frames_borders",     label: "Frames & Borders" },
     { value: "magazine_articles",  label: "Magazine Articles" },
     { value: "writings_pictures",  label: "Writings & Pictures" },
-    { value: "scenes",             label: "Scenes (empty rooms)" },
-    { value: "paints",             label: "Paint chips & colors" },
+    { value: "scenes",             label: "Spaces" },
+    { value: "paints",             label: "Palettes" },
   ],
 };
 
