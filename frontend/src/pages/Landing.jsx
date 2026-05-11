@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import api from "@/lib/api";
 import SetCard from "@/components/SetCard";
-import BetaBanner from "@/components/BetaBanner";
 import { ArrowRight, Sparkles } from "lucide-react";
 
 /* ---------------------------------------------------------------------------
@@ -80,8 +79,6 @@ export default function Landing() {
 
   return (
     <div className="bg-[#F5F5F3]">
-      <BetaBanner />
-
       {/* ---- Editorial Hero ---- */}
       <section className="relative">
         <div className="max-w-[1280px] mx-auto px-6 lg:px-10 pt-16 pb-10 lg:pt-24 lg:pb-16 text-center">
