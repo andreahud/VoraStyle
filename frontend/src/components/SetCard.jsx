@@ -39,7 +39,7 @@ function MosaicPreview({ items = [], cover }) {
   );
 }
 
-export default function SetCard({ set }) {
+export default function SetCard({ set, hidePalette = false }) {
   return (
     <Link
       data-testid={`set-card-${set.id}`}
@@ -58,7 +58,7 @@ export default function SetCard({ set }) {
             </div>
           )}
         </div>
-        {set.palette?.length > 0 && (
+        {!hidePalette && set.palette?.length > 0 && (
           <div className="absolute bottom-2 left-2 flex gap-0.5">
             {set.palette.slice(0, 5).map((c, i) => (
               <span

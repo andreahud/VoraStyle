@@ -16,44 +16,40 @@ import { ArrowRight, Sparkles } from "lucide-react";
  * ------------------------------------------------------------------------- */
 const ATMOSPHERIC_SPREADS = [
   {
-    key: "rainy_sunday",
-    mood: "Rainy Sunday",
-    caption: "Window light, ceramic mug, a paperback you've read twice.",
-    img: "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1600&q=80&auto=format&fit=crop",
+    key: "moody_reading_nook",
+    mood: "Moody Reading Nook",
+    caption: "A single armchair, a low lamp, the hush of a Sunday afternoon.",
+    img: "https://images.unsplash.com/photo-1493663284031-b7e3aefcae8e?w=1600&q=85&auto=format&fit=crop",
   },
   {
-    key: "coastal_morning",
-    mood: "Coastal Morning",
-    caption: "Linen sheets, driftwood, the kettle humming somewhere.",
-    img: "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1600&q=80&auto=format&fit=crop",
+    key: "european_sunday",
+    mood: "European Sunday",
+    caption: "Tall windows, parquet floors, fresh bread on the table.",
+    img: "https://images.unsplash.com/photo-1505691938895-1758d7feb511?w=1600&q=85&auto=format&fit=crop",
   },
   {
-    key: "quiet_luxury",
-    mood: "Quiet Luxury",
-    caption: "Sage walls, bouclé chairs, marble that's seen better mornings.",
-    img: "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=1600&q=80&auto=format&fit=crop",
+    key: "quiet_luxury_living",
+    mood: "Quiet Luxury Living",
+    caption: "Bouclé, brass, plaster — a living room that whispers.",
+    img: "https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?w=1600&q=85&auto=format&fit=crop",
   },
   {
-    key: "warm_concrete",
-    mood: "Warm Concrete",
-    caption: "Architectural plaster, soft afternoon, nothing in a hurry.",
-    img: "https://images.unsplash.com/photo-1505691938895-1758d7feb511?w=1600&q=80&auto=format&fit=crop",
+    key: "earthy_textures",
+    mood: "Earthy Textures",
+    caption: "Clay, oak, plaster and weave — texture as the only ornament.",
+    img: "https://images.unsplash.com/photo-1567016526105-22da7c13161a?w=1600&q=85&auto=format&fit=crop",
   },
 ];
 
-// Better, distinct imagery per spread (the unsplash links above were duplicated).
-ATMOSPHERIC_SPREADS[0].img = "https://images.unsplash.com/photo-1493663284031-b7e3aefcae8e?w=1600&q=80&auto=format&fit=crop";
-ATMOSPHERIC_SPREADS[1].img = "https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?w=1600&q=80&auto=format&fit=crop";
-ATMOSPHERIC_SPREADS[2].img = "https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?w=1600&q=80&auto=format&fit=crop";
-ATMOSPHERIC_SPREADS[3].img = "https://images.unsplash.com/photo-1567016526105-22da7c13161a?w=1600&q=80&auto=format&fit=crop";
+// (older inline override block removed — single source of truth above)
 
 const CURRENT_MOODS = [
-  "Rainy Sunday",
-  "Coastal Morning",
-  "Quiet Luxury",
-  "Linen Daydream",
-  "Slow Apartment",
-  "Warm Concrete",
+  "Moody Reading Nook",
+  "Quiet Luxury Living",
+  "European Sunday",
+  "Earthy Textures",
+  "Minimalist Bath",
+  "Sun-drenched Kitchen",
 ];
 
 export default function Landing() {
@@ -260,7 +256,7 @@ export default function Landing() {
           </div>
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-            {sets.slice(0, 12).map((s) => <SetCard key={s.id} set={s} />)}
+            {sets.slice(0, 12).map((s) => <SetCard key={s.id} set={s} hidePalette />)}
           </div>
         )}
       </section>

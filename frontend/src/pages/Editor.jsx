@@ -13,6 +13,7 @@ import {
 import ManualEditModal from "@/components/ManualEditModal";
 import ProductCardWithVariants from "@/components/ProductCardWithVariants";
 import BackdropPopover from "@/components/BackdropPopover";
+import { extractPalette } from "@/lib/extractPalette";
 
 const baseBtn = "inline-flex items-center justify-center gap-1 px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.18em] border transition-colors";
 
@@ -30,7 +31,7 @@ export default function Editor() {
   const [selectedId, setSelectedId] = useState(null);
   const [title, setTitle] = useState("Untitled set");
   const [description, setDescription] = useState("");
-  const [setCategory, setSetCategory] = useState("fashion");
+  const [setCategory, setSetCategory] = useState("interior");
   const [tags, setTags] = useState("");
   const [clipUrl, setClipUrl] = useState("");
   const [clipCat, setClipCat] = useState("fashion");
@@ -42,6 +43,9 @@ export default function Editor() {
   const [editingItem, setEditingItem] = useState(null); // canvas item under Manual Edit
   const [backdropUrl, setBackdropUrl] = useState("");
   const [backdropOpen, setBackdropOpen] = useState(false);
+  // Phase-2 palette extraction state (under-canvas swatch row).
+  const [palette, setPalette] = useState([]);          // string[] of 5 hex colours
+  const [palettePending, setPalettePending] = useState(false);
   // Upload dialog state — file(s) + category + sub-category picked by the curator
   const [uploadFiles, setUploadFiles] = useState([]); // multi-file
   const [uploadCat, setUploadCat] = useState("fashion");
@@ -68,9 +72,10 @@ export default function Editor() {
     if (!id) return;
     api.get(`/sets/${id}`).then(({ data }) => {
       setTitle(data.title); setDescription(data.description || "");
-      setSetCategory(data.category || "fashion");
+      setSetCategory(data.category || "interior");
       setTags((data.tags || []).join(", "));
       setBackdropUrl(data.backdrop_url || "");
+      setPalette(Array.isArray(data.palette) ? data.palette : []);
       setItems((data.items || []).map((it, i) => ({ ...it, id: `it-${i}-${Math.random().toString(36).slice(2, 8)}` })));
     }).catch(() => {});
   }, [id]);
@@ -244,6 +249,7 @@ export default function Editor() {
         title, description, cover_image: cover, category: setCategory,
         subcategory: dominantSub,
         backdrop_url: backdropUrl || "",
+        palette: palette || [],
         tags: tags.split(",").map((t) => t.trim()).filter(Boolean),
         items: items.map(({ id: _, ...rest }) => rest),
       };
@@ -391,6 +397,49 @@ export default function Editor() {
                   <div className="font-heading text-3xl mt-3 text-[#333333]">Drag items from the right →</div>
                   <div className="font-body text-sm text-[#595959] mt-2">Or click any item to drop it on the canvas.</div>
                 </div>
+              </div>
+            )}
+          </div>
+
+          {/* Palette strip — extracted from the composition on demand. Pure
+              artistic feature: distills the canvas to a 5-colour bar. */}
+          <div className="px-6 pb-4 pt-3" data-testid="palette-strip-wrap">
+            <div className="flex items-center justify-between mb-2">
+              <div className="font-mono text-[10px] uppercase tracking-[0.28em] text-[#606C38]">
+                § Composition palette
+              </div>
+              <button
+                type="button"
+                data-testid="extract-palette"
+                disabled={palettePending || items.length === 0}
+                onClick={async () => {
+                  setPalettePending(true);
+                  try {
+                    const p = await extractPalette(items, { count: 5 });
+                    if (p.length === 0) { toast.error("Couldn't read the palette — try adding more items."); }
+                    else setPalette(p);
+                  } catch (e) { toast.error("Palette extraction failed."); }
+                  finally { setPalettePending(false); }
+                }}
+                className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#606C38] hover:text-[#4A5429] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer inline-flex items-center gap-1.5"
+              >
+                <Sparkles className="w-3 h-3" />
+                {palettePending ? "Reading…" : palette.length ? "Re-extract" : "Extract palette"}
+              </button>
+            </div>
+            {palette.length > 0 ? (
+              <div className="flex h-9 border border-[#E7E3DC]" data-testid="palette-strip">
+                {palette.map((c, i) => (
+                  <div key={i} className="flex-1 relative group" style={{ backgroundColor: c }}>
+                    <span className="absolute inset-x-0 bottom-1 text-center font-mono text-[9px] uppercase tracking-[0.18em] text-white/0 group-hover:text-white/95 transition-colors">
+                      {c}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="h-9 border border-dashed border-[#DCD6D0] flex items-center justify-center font-mono text-[9px] uppercase tracking-[0.22em] text-[#5C5C5C]">
+                {items.length === 0 ? "Add items to extract a palette" : "Tap Extract to read the composition"}
               </div>
             )}
           </div>

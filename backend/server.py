@@ -67,7 +67,7 @@ class ProductIn(BaseModel):
     source_url: Optional[str] = ""
     price: Optional[str] = ""
     brand: Optional[str] = ""
-    category: Optional[str] = "fashion"
+    category: Optional[str] = "interior"
     subcategory: Optional[str] = ""
 
 
@@ -83,7 +83,7 @@ class ClipImageIn(BaseModel):
     title: Optional[str] = ""
     brand: Optional[str] = ""
     price: Optional[str] = ""
-    category: Optional[str] = "fashion"
+    category: Optional[str] = "interior"
     subcategory: Optional[str] = ""
 
 
@@ -114,7 +114,7 @@ class SetIn(BaseModel):
     cover_image: Optional[str] = ""
     items: List[CanvasItem] = []
     tags: List[str] = []
-    category: str = "fashion"
+    category: str = "interior"
     subcategory: Optional[str] = ""
     palette: List[str] = []
     backdrop_url: Optional[str] = ""
@@ -250,7 +250,7 @@ SUBCATEGORY_LABELS = {
 }
 
 
-def normalise_category(cat: Optional[str], default: str = "fashion") -> str:
+def normalise_category(cat: Optional[str], default: str = "interior") -> str:
     cat = (cat or "").strip().lower()
     return cat if cat in VALID_CATEGORIES else default
 
@@ -566,7 +566,7 @@ async def clip_url(body: ClipUrlIn, user: dict = Depends(get_current_user)):
     if user_cat:
         cat = user_cat
     else:
-        cat = "interior" if any(k in body.url.lower() for k in ["/home", "/decor", "interior", "furniture", "living"]) else "fashion"
+        cat = "interior"  # Phase 2: platform is interior-only — every clip lands here unless admin re-classifies.
     sub = normalise_subcategory(body.subcategory, cat)
 
     doc = {
@@ -623,7 +623,7 @@ async def upload_product(file: UploadFile = File(...),
                          title: str = Form("Uploaded Product"),
                          brand: str = Form(""),
                          price: str = Form(""),
-                         category: str = Form("fashion"),
+                         category: str = Form("interior"),
                          subcategory: str = Form(""),
                          user: dict = Depends(get_current_user)):
     """Single-file product upload. Reads category/subcategory from the
@@ -655,7 +655,7 @@ async def upload_product(file: UploadFile = File(...),
 @api_router.post("/products/upload-batch")
 async def upload_products_batch(
     files: List[UploadFile] = File(...),
-    category: str = Form("fashion"),
+    category: str = Form("interior"),
     subcategory: str = Form(""),
     brand: str = Form(""),
     user: dict = Depends(get_current_user),
@@ -1138,9 +1138,9 @@ async def admin_patch_product(product_id: str, body: ProductPatchIn,
     if body.price is not None:
         patch["price"] = body.price.strip()[:32]
     if body.category is not None:
-        patch["category"] = normalise_category(body.category, default=p.get("category", "fashion"))
+        patch["category"] = normalise_category(body.category, default=p.get("category", "interior"))
     if body.subcategory is not None:
-        cat = patch.get("category", p.get("category", "fashion"))
+        cat = patch.get("category", p.get("category", "interior"))
         patch["subcategory"] = normalise_subcategory(body.subcategory, cat)
     if not patch:
         raise HTTPException(status_code=400, detail="No fields to update")
@@ -1928,16 +1928,10 @@ async def seed():
     # dictionary; otherwise leave the admin-curated state alone.
     if await db.categories.count_documents({}) == 0:
         TOP_ORDER = [
-            ("fashion",         "Fashion"),
             ("interior",        "Home"),
             ("design_elements", "Design Elements"),
         ]
         SUB_ORDER = {
-            "fashion": [
-                "women", "men", "kids", "dresses", "outerwear", "denim",
-                "pants", "knitwear", "tops", "shorts", "skirts", "shoes",
-                "bags", "beachwear", "intimates", "accessories", "jewelry", "beauty",
-            ],
             "interior": [
                 "furniture", "art", "lighting", "bath", "bedding",
                 "decor", "dining", "kitchen", "outdoors", "rugs",
@@ -1963,6 +1957,29 @@ async def seed():
                     "sort_order": j + 1, "custom": False, "created_at": now,
                 })
         await db.categories.insert_many(seed_docs)
+
+    # ----- Phase 2: platform is now exclusively Interior Design & Aesthetics.
+    # On every boot, wipe any Fashion-tagged remnants — the category itself, all
+    # its sub-categories, every product still tagged category=fashion, and every
+    # set still tagged category=fashion. This is idempotent and safe to re-run.
+    FASHION_SUBS = [
+        "women", "men", "kids", "dresses", "outerwear", "denim",
+        "pants", "knitwear", "tops", "shorts", "skirts", "shoes",
+        "bags", "beachwear", "intimates", "accessories", "jewelry", "beauty",
+    ]
+    res_cats = await db.categories.delete_many({"$or": [
+        {"value": "fashion", "level": "top"},
+        {"parent": "fashion"},
+        {"value": {"$in": FASHION_SUBS}, "level": "sub"},
+    ]})
+    res_prods = await db.products.delete_many({"category": "fashion"})
+    res_sets = await db.sets.delete_many({"category": "fashion"})
+    if res_cats.deleted_count or res_prods.deleted_count or res_sets.deleted_count:
+        logger.info(
+            f"Phase-2 fashion purge: removed {res_cats.deleted_count} categories, "
+            f"{res_prods.deleted_count} products, {res_sets.deleted_count} sets."
+        )
+        await _refresh_taxonomy_cache()
 
     # ----- Auto-thumbnail each category from the first product image found in it.
     # Runs every boot but is cheap (one query per category) and keeps the visual
@@ -2036,9 +2053,12 @@ async def seed():
     # Refresh in-memory taxonomy cache so normalisation matches the DB
     await _refresh_taxonomy_cache()
 
-    # products — upsert by title so new seed entries show up across restarts
+    # products — upsert by title. Phase 2: skip any fashion entries in
+    # SAMPLE_PRODUCTS — the platform is interior-only now.
     admin_user = await db.users.find_one({"email": admin_email})
     for p in SAMPLE_PRODUCTS:
+        if p.get("category") == "fashion":
+            continue
         existing = await db.products.find_one({"title": p["title"]})
         if not existing:
             await db.products.insert_one({
@@ -2049,17 +2069,12 @@ async def seed():
                 "created_at": datetime.now(timezone.utc).isoformat(),
             })
 
-    # Bulk-import from DummyJSON (free public API) — adds ~120 real products
-    # across fashion + home categories, dramatically widening the library.
+    # Bulk-import from DummyJSON (free public API) — adds real interior products
+    # to widen the library. Fashion slugs were removed in Phase 2.
     if await db.products.count_documents({"via": "dummyjson"}) == 0:
         DUMMY_CATEGORIES = {
             # category_slug : our_category
-            "mens-shirts": "fashion", "mens-shoes": "fashion", "mens-watches": "fashion",
-            "womens-bags": "fashion", "womens-dresses": "fashion", "womens-jewellery": "fashion",
-            "womens-shoes": "fashion", "womens-watches": "fashion", "tops": "fashion",
-            "sunglasses": "fashion",
             "furniture": "interior", "home-decoration": "interior",
-            "kitchen-accessories": "interior",
         }
         for slug, our_cat in DUMMY_CATEGORIES.items():
             try:
@@ -2171,7 +2186,10 @@ async def seed():
             "created_at": datetime.now(timezone.utc).isoformat(),
         })
 
-    # Sample sets — Masterpiece collection (4 hand-curated featured sets)
+    # Sample sets — Masterpiece collection (4 hand-curated featured sets).
+    # Phase 2: platform is now exclusively interior — wipe any legacy fashion
+    # featured sets before we count, so the re-seed runs cleanly.
+    await db.sets.delete_many({"featured": True, "category": "fashion"})
     if await db.sets.count_documents({"featured": True}) < 4:
         # Wipe earlier auto-generated demo sets to avoid clutter
         await db.sets.delete_many({"featured": {"$ne": True}})
@@ -2249,95 +2267,103 @@ async def seed():
             ],
         )
 
-        # 3. Quiet Luxury · Atelier Day
+        # 3. Quiet Luxury Living
         await _master(
-            "Quiet Luxury · Atelier Day",
-            "Tailored wool, ivory linen, a single pearl. Quiet luxury for an atelier afternoon — no logos, all silhouette.",
-            "fashion",
-            ["quiet-luxury", "minimalist", "tailored", "ivory"],
-            ["#F5EFE5", "#D4C4AC", "#8E7A60", "#1A1A1A", "#FFFFFF"],
+            "Quiet Luxury · Living",
+            "Tonal layers, bouclé and plaster — a living room that whispers.",
+            "interior",
+            ["quiet-luxury-living", "neutral", "tonal", "modern-organic"],
+            ["#F4ECDF", "#D6CBB6", "#A8987F", "#6E6253", "#333333"],
             [
-                {"match": "Wool Blazer",       "x":  80, "y":  80, "w": 320, "h": 420},
-                {"match": "Pleated Trousers",  "x": 420, "y":  80, "w": 240, "h": 420},
-                {"match": "Canvas Tote",       "x": 670, "y": 120, "w": 130, "h": 200},
-                {"match": "Ballet Flats",      "x": 110, "y": 540, "w": 240, "h": 180},
-                {"match": "Pearl Necklace",    "x": 390, "y": 540, "w": 170, "h": 170},
-                {"match": "Wristwatch",        "x": 600, "y": 540, "w": 180, "h": 180},
+                {"match": "Linen Sofa",          "x":  90, "y": 260, "w": 380, "h": 260},
+                {"match": "Velvet Armchair",     "x": 500, "y": 240, "w": 230, "h": 300},
+                {"match": "Ceramic Vase",        "x": 220, "y":  80, "w": 130, "h": 160},
+                {"match": "Brass Floor Lamp",    "x": 360, "y":  50, "w": 130, "h": 230},
+                {"match": "Coffee Table Books",  "x": 100, "y": 560, "w": 180, "h": 160},
+                {"match": "Persian Area Rug",    "x": 290, "y": 580, "w": 440, "h": 140},
             ],
         )
 
-        # 4. Parisian Chic · Rive Gauche
+        # 4. Earthy Textures · The Atelier Wall
         await _master(
-            "Parisian Chic · Rive Gauche",
-            "Black silk, a wool beret, a single red accent. Rive Gauche, in 7 pieces.",
-            "fashion",
-            ["parisian", "chic", "noir", "classic", "beret"],
-            ["#333333", "#FFFFFF", "#606C38", "#C9A864", "#1B2740"],
+            "Earthy Textures · The Atelier Wall",
+            "Clay, oak, plaster and weave — texture as the only ornament.",
+            "interior",
+            ["earthy-textures", "natural", "tactile", "modern-organic"],
+            ["#EFE5D2", "#D4B58A", "#A07A52", "#5C4A35", "#333333"],
             [
-                {"match": "Black Slip Dress",      "x":  80, "y":  80, "w": 290, "h": 460},
-                {"match": "Black Loafers",         "x":  80, "y": 570, "w": 240, "h": 160},
-                {"match": "Mini Top Handle Bag",   "x": 400, "y": 100, "w": 220, "h": 240},
-                {"match": "Wool Beret",            "x": 640, "y":  80, "w": 140, "h": 180},
-                {"match": "Cat-Eye Sunglasses",    "x": 410, "y": 380, "w": 220, "h": 130},
-                {"match": "Silk Scarf",            "x": 650, "y": 290, "w": 130, "h": 200},
-                {"match": "Leather Belt",          "x": 360, "y": 580, "w": 420, "h": 130},
+                {"match": "Wooden Coffee Table", "x":  90, "y": 240, "w": 360, "h": 250},
+                {"match": "Sculptural Vase",     "x": 510, "y": 200, "w": 200, "h": 290},
+                {"match": "Indoor Plant",        "x":  90, "y":  60, "w": 200, "h": 160},
+                {"match": "Persian Area Rug",    "x":  90, "y": 540, "w": 620, "h": 170},
+                {"match": "Wooden Dining Chair", "x": 330, "y":  60, "w": 200, "h": 160},
+                {"match": "Table Lamp",          "x": 560, "y":  60, "w": 160, "h": 160},
             ],
         )
 
-    # ----- Mood-themed interior sets (auto-curated from interior product pool) -----
-    # Ensures the homepage Journal feed (which filters category=interior) always
-    # has enough on-brand sets to look full. Each mood pulls a small ROUND-ROBIN
-    # of interior products so the cards visually differ.
+    # ----- Mood-themed interior sets (Phase 2: 6 hand-themed sanctuaries) -----
+    # Each mood uses a high-quality Unsplash atmospheric photo as the FIRST item
+    # (acts as the room/scene backdrop), then layers 3-4 smaller product photos
+    # on top — making the cards feel like human-curated moodboards rather than
+    # a tile grid of catalogue cut-outs.
     MOOD_SETS = [
         {
-            "title": "Rainy Sunday · Window Seat",
-            "description": "Soft light through linen, a paperback abandoned mid-sentence, the kettle whistling somewhere off-frame.",
-            "tags": ["rainy-sunday", "cozy", "soft-light", "quiet-luxury"],
-            "palette": ["#EFEAE2", "#DCD6D0", "#606C38", "#5C5751", "#333333"],
+            "title": "Moody Reading Nook",
+            "description": "A single armchair, a low lamp, a paperback that's been read twice. The hush of a Sunday afternoon.",
+            "tags": ["moody-reading-nook", "cozy", "reading", "quiet"],
+            "palette": ["#2B2620", "#5C4A35", "#A0876B", "#D4BFA0", "#E8DECE"],
+            "backdrop": "https://images.unsplash.com/photo-1493663284031-b7e3aefcae8e?w=1400&q=85&auto=format&fit=crop",
         },
         {
-            "title": "Coastal Morning · Slow",
-            "description": "Driftwood, raw linen, ceramics that have seen the sea. Salt in the air, no agenda.",
-            "tags": ["coastal-morning", "linen", "ceramic", "natural"],
-            "palette": ["#F5F0E6", "#D8CFC0", "#9CB3A8", "#7A8D85", "#333333"],
+            "title": "Quiet Luxury Living",
+            "description": "Bouclé, brass, plaster. Tonal layers, nothing shouting. A living room that whispers.",
+            "tags": ["quiet-luxury-living", "tonal", "neutral", "modern-organic"],
+            "palette": ["#F4ECDF", "#DCC9B0", "#A8987F", "#6E6253", "#333333"],
+            "backdrop": "https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?w=1400&q=85&auto=format&fit=crop",
         },
         {
-            "title": "Linen Daydream",
-            "description": "Everything washed once too often, in the best way. An afternoon you didn't plan.",
-            "tags": ["linen-daydream", "soft", "neutral", "minimal"],
-            "palette": ["#F4ECDF", "#E2D3BB", "#B5A48B", "#7E6F58", "#333333"],
+            "title": "European Sunday",
+            "description": "Tall windows, parquet floors, fresh bread on the table. A long, slow morning in someone's Paris apartment.",
+            "tags": ["european-sunday", "parisian", "lived-in", "warm-light"],
+            "palette": ["#F0E6D2", "#D6BC92", "#9C8163", "#5C4A35", "#333333"],
+            "backdrop": "https://images.unsplash.com/photo-1505691938895-1758d7feb511?w=1400&q=85&auto=format&fit=crop",
         },
         {
-            "title": "Slow Apartment · Sunday",
-            "description": "Plants outpacing the morning, vinyl warm in the corner. Living small, living well.",
-            "tags": ["slow-apartment", "plants", "warm", "lived-in"],
-            "palette": ["#EAE3D2", "#C9B89B", "#606C38", "#4A5429", "#333333"],
+            "title": "Earthy Textures",
+            "description": "Clay, oak, plaster and weave. Texture as the only ornament — the new modern-organic.",
+            "tags": ["earthy-textures", "natural", "tactile", "modern-organic"],
+            "palette": ["#EFE5D2", "#D4B58A", "#A07A52", "#5C4A35", "#333333"],
+            "backdrop": "https://images.unsplash.com/photo-1567016526105-22da7c13161a?w=1400&q=85&auto=format&fit=crop",
         },
         {
-            "title": "Warm Concrete · Atelier",
-            "description": "Polished plaster, oversized arches, light that moves through the room slowly enough to read by.",
-            "tags": ["warm-concrete", "atelier", "architectural", "modern-organic"],
-            "palette": ["#EFE9DD", "#D6CBB6", "#8B7E68", "#5C5340", "#333333"],
+            "title": "Minimalist Bath",
+            "description": "Travertine, terrazzo, a single fluted vase. Bath as a quiet ritual.",
+            "tags": ["minimalist-bath", "calm", "stone", "ritual"],
+            "palette": ["#F0EDE6", "#DAD2C4", "#A89C8B", "#6E6457", "#333333"],
+            "backdrop": "https://images.unsplash.com/photo-1552321554-5fefe8c9ef14?w=1400&q=85&auto=format&fit=crop",
         },
         {
-            "title": "Cozy Corner · Reading Nook",
-            "description": "A bouclé chair, a half-drunk coffee, four blankets in three colours of beige.",
-            "tags": ["cozy-corner", "reading", "neutral", "lived-in"],
-            "palette": ["#F0E9DD", "#DCC9B0", "#9B8569", "#5E4F3E", "#333333"],
+            "title": "Sun-drenched Kitchen",
+            "description": "Pale oak cabinets, terracotta tiles, a single bowl of lemons. Late morning sun through linen curtains.",
+            "tags": ["sun-drenched-kitchen", "warm", "natural-light", "cottage"],
+            "palette": ["#F5EBD8", "#E2C997", "#C99060", "#7E5A36", "#333333"],
+            "backdrop": "https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?w=1400&q=85&auto=format&fit=crop",
         },
     ]
-    # ----- Re-curate mood sets if any of them are missing OR contain
-    # off-brand kitchen / fashion items (legacy seed). Wipe non-featured
-    # mood-tagged sets so the re-seed has a clean slate.
-    MOOD_TAGS = ["rainy-sunday", "coastal-morning", "linen-daydream",
-                 "slow-apartment", "warm-concrete", "cozy-corner"]
+    # ----- Re-curate mood sets if any of them are missing OR contain legacy
+    # tags from earlier phases. Wipe ALL non-featured sets so the re-seed has
+    # a clean slate (Phase 2 reset — only featured + new moods should remain).
+    LEGACY_MOOD_TAGS = ["rainy-sunday", "coastal-morning", "linen-daydream",
+                        "slow-apartment", "warm-concrete", "cozy-corner"]
+    NEW_MOOD_TAGS = ["moody-reading-nook", "quiet-luxury-living", "european-sunday",
+                     "earthy-textures", "minimalist-bath", "sun-drenched-kitchen"]
+    MOOD_TAGS = LEGACY_MOOD_TAGS + NEW_MOOD_TAGS
     await db.sets.delete_many({
-        "category": "interior",
         "tags": {"$in": MOOD_TAGS},
         "featured": {"$ne": True},
     })
 
-    if await db.sets.count_documents({"category": "interior", "tags": {"$in": MOOD_TAGS}}) < len(MOOD_SETS):
+    if await db.sets.count_documents({"tags": {"$in": NEW_MOOD_TAGS}}) < len(MOOD_SETS):
         # Pull a pool of MOODY home products only. We filter by both
         # subcategory AND image-url path because the upstream seed data
         # (dummyjson) mis-classified a lot of kitchenware as "decor" — the
@@ -2382,42 +2408,48 @@ async def seed():
         _rnd.shuffle(interior_pool)
         if interior_pool:
             curator_user = await db.users.find_one({"email": curator_email})
-            # Predefined gallery-style layouts (5 items per set, varied)
-            LAYOUT_GRIDS = [
+            # Layout strategy: full-bleed atmospheric backdrop (item 1) + 3
+            # smaller product accents composed in the lower corners. Each mood
+            # gets a slightly different accent arrangement so cards visually
+            # differ at a glance.
+            ACCENT_GRIDS = [
                 [
-                    {"x":  90, "y":  90, "w": 320, "h": 280},
-                    {"x": 440, "y":  90, "w": 280, "h": 280},
-                    {"x":  90, "y": 410, "w": 260, "h": 300},
-                    {"x": 380, "y": 410, "w": 220, "h": 300},
-                    {"x": 620, "y": 410, "w": 100, "h": 300},
+                    {"x":  60, "y": 480, "w": 200, "h": 240},
+                    {"x": 290, "y": 540, "w": 180, "h": 180},
+                    {"x": 540, "y": 500, "w": 200, "h": 220},
                 ],
                 [
-                    {"x":  80, "y": 100, "w": 320, "h": 360},
-                    {"x": 430, "y":  90, "w": 290, "h": 220},
-                    {"x": 430, "y": 330, "w": 290, "h": 130},
-                    {"x":  80, "y": 490, "w": 320, "h": 220},
-                    {"x": 430, "y": 490, "w": 290, "h": 220},
+                    {"x":  80, "y": 510, "w": 230, "h": 220},
+                    {"x": 360, "y": 480, "w": 200, "h": 240},
+                    {"x": 600, "y": 540, "w": 140, "h": 180},
                 ],
                 [
-                    {"x": 100, "y": 100, "w": 600, "h": 300},
-                    {"x": 100, "y": 420, "w": 280, "h": 280},
-                    {"x": 410, "y": 420, "w": 290, "h": 280},
-                    {"x":  80, "y":  30, "w":  80, "h":  60},
-                    {"x": 640, "y": 720, "w":  80, "h":  60},
+                    {"x":  60, "y":  60, "w": 180, "h": 200},
+                    {"x":  80, "y": 540, "w": 240, "h": 200},
+                    {"x": 560, "y": 510, "w": 200, "h": 220},
                 ],
             ]
             for i, mood in enumerate(MOOD_SETS):
-                # Skip if a set with this exact title already exists
                 if await db.sets.find_one({"title": mood["title"]}):
                     continue
-                # Round-robin slice of 5 products from the interior pool
-                start = (i * 5) % max(1, len(interior_pool) - 5)
-                chosen = interior_pool[start:start + 5]
-                if len(chosen) < 3:
+                # Pick 3 distinct accent items from the pool, offset per mood
+                start = (i * 4) % max(1, len(interior_pool) - 3)
+                accents = interior_pool[start:start + 3]
+                if len(accents) < 2:
                     continue
-                grid = LAYOUT_GRIDS[i % len(LAYOUT_GRIDS)]
-                items = []
-                for j, p in enumerate(chosen[:5]):
+                items = [
+                    # The backdrop is the full canvas (800×800) at z=1
+                    {
+                        "product_id": str(uuid.uuid4()),
+                        "image_url": mood["backdrop"],
+                        "x": 0, "y": 0,
+                        "width": 800, "height": 800,
+                        "rotation": 0, "z_index": 1,
+                        "flipped_x": False, "flipped_y": False,
+                    },
+                ]
+                grid = ACCENT_GRIDS[i % len(ACCENT_GRIDS)]
+                for j, p in enumerate(accents):
                     g = grid[j % len(grid)]
                     items.append({
                         "product_id": p["id"],
@@ -2425,21 +2457,21 @@ async def seed():
                         "x": g["x"], "y": g["y"],
                         "width": g["w"], "height": g["h"],
                         "rotation": 0,
-                        "z_index": j + 1,
+                        "z_index": j + 2,
                         "flipped_x": False, "flipped_y": False,
                     })
                 await db.sets.insert_one({
                     "id": str(uuid.uuid4()),
                     "title": mood["title"],
                     "description": mood["description"],
-                    "cover_image": items[0]["image_url"],
+                    "cover_image": mood["backdrop"],
                     "items": items,
                     "tags": mood["tags"],
                     "category": "interior",
                     "subcategory": "",
                     "palette": mood["palette"],
                     "featured": False,
-                    "backdrop_url": "",
+                    "backdrop_url": mood["backdrop"],
                     "author_id": curator_user["id"],
                     "likes_count": 0,
                     "comments_count": 0,

@@ -115,7 +115,7 @@ export default function Discover() {
       ) : (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
           {sets.map((s, i) => (
-            <SetCard key={s.id} set={s} span={i % 7 === 0 ? "md:col-span-2 md:row-span-2" : ""} />
+            <SetCard key={s.id} set={s} hidePalette span={i % 7 === 0 ? "md:col-span-2 md:row-span-2" : ""} />
           ))}
         </div>
       )}

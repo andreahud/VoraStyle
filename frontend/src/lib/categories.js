@@ -1,37 +1,16 @@
 /* Single source of truth for VoraStyle category/subcategory taxonomy.
- * Used by Products, Editor, Clipper, Admin, and the browser extension popup.
  *
- * NOTE: the "interior" value is kept on disk for backward-compat with the
- * 138 seeded products + every previously-clipped item. Display label is "Home".
+ * Phase 2 (Feb 2026): platform is now exclusively Interior Design & Aesthetics.
+ * The Fashion category has been retired. "interior" is kept on disk for
+ * backward-compat with existing seed data + clipper history; surfaced as "Home".
  */
 
 export const CATEGORIES = [
-  { value: "fashion",         label: "Fashion" },
   { value: "interior",        label: "Home" },
   { value: "design_elements", label: "Design Elements" },
 ];
 
 export const SUBCATEGORIES = {
-  fashion: [
-    { value: "women",       label: "Women" },
-    { value: "men",         label: "Men" },
-    { value: "kids",        label: "Kids" },
-    { value: "dresses",     label: "Dresses" },
-    { value: "outerwear",   label: "Outerwear" },
-    { value: "denim",       label: "Denim" },
-    { value: "pants",       label: "Pants" },
-    { value: "knitwear",    label: "Knitwear" },
-    { value: "tops",        label: "Tops" },
-    { value: "shorts",      label: "Shorts" },
-    { value: "skirts",      label: "Skirts" },
-    { value: "shoes",       label: "Shoes" },
-    { value: "bags",        label: "Bags" },
-    { value: "beachwear",   label: "Beachwear" },
-    { value: "intimates",   label: "Intimates" },
-    { value: "accessories", label: "Accessories" },
-    { value: "jewelry",     label: "Jewelry" },
-    { value: "beauty",      label: "Beauty" },
-  ],
   interior: [
     { value: "furniture", label: "Furniture" },
     { value: "art",       label: "Art" },
