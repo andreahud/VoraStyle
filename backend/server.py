@@ -1671,13 +1671,14 @@ async def admin_rebuild_thumbnails(_: dict = Depends(get_admin_user)):
     for c in cats:
         thumb = ""
         if c["level"] == "top":
-            sample = await db.products.find_one({"category": c["value"]}, sort=[("created_at", -1)])
+            # Top-level tiles always prefer the curated editorial default.
+            thumb = DEFAULT_THUMBS.get(c["value"], "")
         else:
             sample = await db.products.find_one(
                 {"category": c.get("parent"), "subcategory": c["value"]},
                 sort=[("created_at", -1)],
             )
-        thumb = (sample or {}).get("image_url") or DEFAULT_THUMBS.get(c["value"], "")
+            thumb = (sample or {}).get("image_url") or DEFAULT_THUMBS.get(c["value"], "")
         if thumb:
             await db.categories.update_one({"id": c["id"]}, {"$set": {"thumbnail_url": thumb}})
             updated += 1
@@ -2009,15 +2010,18 @@ async def seed():
     }
     cats_no_thumb = await db.categories.find({"thumbnail_url": ""}).to_list(200)
     for c in cats_no_thumb:
+        # Top-level tiles always prefer the curated editorial default — a random
+        # latest-product image is rarely the right cover for "Fashion" overall.
+        # Sub-cats prefer real product photos and fall back to the curated
+        # default when no product exists yet.
         if c["level"] == "top":
-            sample = await db.products.find_one({"category": c["value"]}, sort=[("created_at", -1)])
+            thumb = DEFAULT_THUMBS.get(c["value"], "")
         else:
             sample = await db.products.find_one(
                 {"category": c["parent"], "subcategory": c["value"]},
                 sort=[("created_at", -1)],
             )
-        # Prefer a real product photo; fall back to a curated editorial default.
-        thumb = (sample or {}).get("image_url") or DEFAULT_THUMBS.get(c["value"], "")
+            thumb = (sample or {}).get("image_url") or DEFAULT_THUMBS.get(c["value"], "")
         if thumb:
             await db.categories.update_one(
                 {"id": c["id"]}, {"$set": {"thumbnail_url": thumb}}
