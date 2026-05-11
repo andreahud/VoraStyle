@@ -396,9 +396,9 @@ export default function Editor() {
             {items.length === 0 && (
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                 <div className="text-center px-8">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#606C38]">◇ Empty Canvas</div>
-                  <div className="font-heading text-3xl mt-3 text-[#333333]">Drag pieces from the right →</div>
-                  <div className="font-body text-sm text-[#595959] mt-2">Or click any item to drop it on the canvas.</div>
+                  <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#606C38]">◇ A Blank Spread</div>
+                  <div className="font-heading text-3xl mt-3 text-[#333333] italic">Begin gathering.</div>
+                  <div className="font-body text-sm text-[#595959] mt-3 max-w-xs mx-auto leading-relaxed">The right shelf is the Archive — drag a piece, or tap one to set it down.</div>
                 </div>
               </div>
             )}
