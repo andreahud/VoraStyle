@@ -49,6 +49,16 @@ Subsequent pivots: free-to-use + tip jar; modernised Polyvore UI (slim header, m
 - Legal pages `/privacy` and `/terms`.
 
 ## CHANGELOG (latest first)
+- **2026-02-11 — Phase 2 · Brand Reset & Interior Transformation**:
+  - **Fashion category retired** — every Fashion top + 18 sub-categories removed from `db.categories`; ~80 fashion products purged; every fashion-tagged set deleted. Self-healing purge runs on every backend boot.
+  - **Frontend taxonomy** now `CATEGORIES = [Home, Design Elements]` only. Default category fallback flipped from `fashion` → `interior` across server.py + Editor.jsx.
+  - **6 new masterpiece moodboards** seeded with backdrop-driven layouts: Moody Reading Nook · Quiet Luxury Living · European Sunday · Earthy Textures · Minimalist Bath · Sun-drenched Kitchen. Each set's first item is a full-bleed Unsplash atmospheric photo (800×800) with 3 product accents composed on top — feels human-curated, not catalogue.
+  - **4 featured sets refreshed** to interior-only: Japandi · Quiet Hours, Modern Organic · Earthy Loft, Quiet Luxury · Living, Earthy Textures · The Atelier Wall.
+  - **Hide palette bars** on homepage + Discover (`<SetCard hidePalette />`). Palette is now reserved for the Studio as an artistic feature.
+  - **Studio Palette Extraction** — new client-side extractor (`/app/frontend/src/lib/extractPalette.js`) samples each canvas item via Canvas API, quantises to a 32-bucket RGB space, weights by visible area, drops near-grey extremes, de-clusters, and orders the result by lightness. UI strip under the canvas in `/editor` (`data-testid=palette-strip-wrap`) with `Extract palette` button, persisted to `set.palette` on publish.
+  - **Typography pivot**: `.font-heading` → Playfair Display (serif), `.font-body` → Outfit, body bg `#F5F5F3`, text `#333333`. Applied globally.
+  - **Homepage Current Moods** + Atmospheric Spreads renamed to match the 6 new mood themes.
+  - 11/11 new Phase-2 backend tests green; every frontend testid verified live.
 - **2026-02-08 — Phase 6 polish & stability**:
   - **Hero centered**: VoraStyle wordmark + slogan ("Create style. Curate space. / Be a part of the collective.") now centered under the brand on small screens, left-aligned on lg+.
   - **Backdrop apply bug**: popover now preloads the generated image (or 5s fallback) before flipping state — canvas never shows a blank moment between toast and render.
