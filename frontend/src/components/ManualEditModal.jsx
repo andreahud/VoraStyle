@@ -303,13 +303,20 @@ export default function ManualEditModal({ open, item, productId, onClose, onAppl
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose?.()}>
-      <DialogContent className="rounded-none border-[#E5E5E5] max-w-4xl" data-testid="manual-edit-modal">
-        <DialogHeader>
+      <DialogContent
+        className="rounded-none border-[#E5E5E5] max-w-4xl max-h-[92vh] p-0 flex flex-col"
+        data-testid="manual-edit-modal"
+      >
+        <DialogHeader className="px-6 pt-6 pb-3 shrink-0">
           <DialogTitle className="font-heading text-2xl flex items-center gap-2">
             <Crop className="w-5 h-5 text-[#606C38]" /> Manual edit
             <span className="font-mono text-[9px] uppercase tracking-[0.25em] text-[#606C38] border border-[#606C38] px-1.5 py-[1px] ml-2">Beta</span>
           </DialogTitle>
         </DialogHeader>
+
+        {/* Scrollable body — keeps the DialogFooter buttons pinned at the
+            bottom of the modal even on short laptop screens. */}
+        <div className="flex-1 overflow-y-auto px-6 pb-3 min-h-0">
 
         {/* Tool tabs */}
         <div className="flex border border-[#E5E5E5] divide-x divide-[#E5E5E5]" data-testid="manual-edit-tools">
@@ -478,7 +485,9 @@ export default function ManualEditModal({ open, item, productId, onClose, onAppl
           />
         </div>
 
-        <DialogFooter className="mt-4 gap-2 flex-wrap">
+        </div>
+        {/* Pinned action row — never scrolls offscreen */}
+        <DialogFooter className="px-6 py-4 gap-2 flex-wrap border-t border-[#E5E5E5] bg-white shrink-0">
           <button type="button" data-testid="manual-edit-undo" onClick={undo} disabled={!canUndo} className={`${baseBtn} border-[#E5E5E5] text-[#595959] hover:border-[#333333] hover:text-[#333333]`}>
             <Undo2 className="w-3 h-3" /> Undo
           </button>
