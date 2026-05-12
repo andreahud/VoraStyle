@@ -18,7 +18,7 @@ function NavSocial({ href, label, testid, children }) {
       rel="noopener noreferrer"
       aria-label={`VoraStyle on ${label}`}
       data-testid={`nav-social-${testid}`}
-      className="w-7 h-7 inline-flex items-center justify-center text-[#595959] hover:text-[#606C38] hover:bg-[#F5F5F3] transition-colors"
+      className="w-7 h-7 inline-flex items-center justify-center text-[#595959] hover:text-[#9CA47E] hover:bg-[#F2EDE3] transition-colors"
     >
       {children}
     </a>
@@ -61,7 +61,7 @@ export default function Navbar() {
       <svg
         viewBox="0 0 20 20"
         aria-hidden="true"
-        className={`w-4 h-4 transition-colors ${curatorActive ? "text-[#606C38]" : "text-[#9B9387] group-hover:text-[#606C38]"}`}
+        className={`w-4 h-4 transition-colors ${curatorActive ? "text-[#9CA47E]" : "text-[#9B9387] group-hover:text-[#9CA47E]"}`}
       >
         <path
           d="M3 4 L10 16 L17 4"
@@ -84,11 +84,11 @@ export default function Navbar() {
       <span className="flex flex-col leading-none">
         <span
           data-testid="nav-curator-label"
-          className={`font-heading italic text-[16px] tracking-tight transition-colors ${curatorActive ? "text-[#333333]" : "text-[#333333] group-hover:text-[#606C38]"}`}
+          className={`font-heading italic text-[16px] tracking-tight transition-colors ${curatorActive ? "text-[#333333]" : "text-[#333333] group-hover:text-[#9CA47E]"}`}
         >
           The Curator
         </span>
-        <span className="font-mono text-[8px] uppercase tracking-[0.28em] text-[#9B9387] group-hover:text-[#606C38] transition-colors mt-[1px]">
+        <span className="font-mono text-[8px] uppercase tracking-[0.28em] text-[#9B9387] group-hover:text-[#9CA47E] transition-colors mt-[1px]">
           Save inspiration
         </span>
       </span>
@@ -141,14 +141,14 @@ export default function Navbar() {
           <Link
             to="/support"
             data-testid="nav-tip"
-            className="hidden sm:inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.18em] text-[#606C38] hover:underline underline-offset-4"
+            className="hidden sm:inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.18em] text-[#9CA47E] hover:underline underline-offset-4"
           >
             <Coffee className="w-3.5 h-3.5" /> Tip
           </Link>
           <Link
             to="/editor"
             data-testid="nav-create"
-            className="hidden md:inline-flex items-center gap-1 px-3 py-1.5 bg-[#606C38] text-[#F5F5F3] font-mono text-[11px] uppercase tracking-[0.18em] hover:bg-[#4A5429] transition-colors"
+            className="hidden md:inline-flex items-center gap-1 px-3 py-1.5 bg-[#9CA47E] text-[#F2EDE3] font-mono text-[11px] uppercase tracking-[0.18em] hover:bg-[#7E876A] transition-colors"
           >
             <Plus className="w-3 h-3" /> Studio
           </Link>

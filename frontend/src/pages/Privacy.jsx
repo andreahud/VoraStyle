@@ -1,7 +1,7 @@
 export default function Privacy() {
   return (
     <div className="max-w-3xl mx-auto px-6 py-16" data-testid="privacy-page">
-      <div className="font-mono text-xs uppercase tracking-[0.3em] text-[#606C38] mb-3">⌗ Legal</div>
+      <div className="font-mono text-xs uppercase tracking-[0.3em] text-[#9CA47E] mb-3">⌗ Legal</div>
       <h1 className="font-heading text-5xl tracking-tight">Privacy Policy</h1>
       <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-[#595959] mt-4">Last updated · February 2026</p>
 
@@ -36,7 +36,7 @@ export default function Privacy() {
 
         <section>
           <h2 className="font-heading text-2xl">5. Your rights</h2>
-          <p>Email <a href="mailto:Support@VoraStyle.com" className="underline underline-offset-4 decoration-[#606C38]">Support@VoraStyle.com</a> any time to access, export, or delete your data. Account deletion is permanent.</p>
+          <p>Email <a href="mailto:Support@VoraStyle.com" className="underline underline-offset-4 decoration-[#9CA47E]">Support@VoraStyle.com</a> any time to access, export, or delete your data. Account deletion is permanent.</p>
         </section>
 
         <section>

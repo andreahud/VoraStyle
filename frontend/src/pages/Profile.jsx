@@ -58,19 +58,19 @@ export default function Profile() {
           {profile.username[0]?.toUpperCase()}
         </div>
         <div className="flex-1 w-full">
-          <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#606C38]">◇ {profile.plan} member</div>
+          <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#9CA47E]">◇ {profile.plan} member</div>
           <h1 className="font-heading text-5xl mt-3" data-testid="profile-username">@{profile.username}</h1>
 
           {/* About me */}
           <div className="mt-6 max-w-2xl" data-testid="profile-about">
             <div className="flex items-center justify-between gap-3 mb-2">
-              <div className="font-mono text-[10px] uppercase tracking-[0.25em] text-[#606C38]">§ About me</div>
+              <div className="font-mono text-[10px] uppercase tracking-[0.25em] text-[#9CA47E]">§ About me</div>
               {isMe && (
                 <button
                   type="button"
                   data-testid="edit-bio-btn"
                   onClick={openEdit}
-                  className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#595959] hover:text-[#606C38] cursor-pointer inline-flex items-center gap-1"
+                  className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#595959] hover:text-[#9CA47E] cursor-pointer inline-flex items-center gap-1"
                 >
                   <Pencil className="w-3 h-3" /> {profile.bio ? "Edit bio" : "Add bio"}
                 </button>
@@ -95,14 +95,14 @@ export default function Profile() {
             <div><span className="font-heading text-2xl text-[#333333]">{profile.following_count}</span><div className="text-[#595959] mt-1">Following</div></div>
           </div>
           {!isMe && (
-            <Button data-testid="follow-btn" onClick={toggleFollow} className={`rounded-none mt-6 ${following ? "bg-white border border-[#333333] text-[#333333] hover:bg-[#F5F5F3]" : "bg-[#333333] text-white hover:bg-[#333]"}`}>
+            <Button data-testid="follow-btn" onClick={toggleFollow} className={`rounded-none mt-6 ${following ? "bg-white border border-[#333333] text-[#333333] hover:bg-[#F2EDE3]" : "bg-[#333333] text-white hover:bg-[#333]"}`}>
               {following ? "Following" : "Follow"}
             </Button>
           )}
         </div>
       </div>
 
-      <div className="font-mono text-xs uppercase tracking-[0.3em] text-[#606C38] mb-6">§ Sets</div>
+      <div className="font-mono text-xs uppercase tracking-[0.3em] text-[#9CA47E] mb-6">§ Sets</div>
       {sets.length === 0 ? (
         <div className="font-body text-[#595959] py-20 text-center">No sets yet.</div>
       ) : (
@@ -148,7 +148,7 @@ export default function Profile() {
               data-testid="edit-bio-save"
               onClick={saveBio}
               disabled={savingBio}
-              className={`${baseBtn} border-[#606C38] bg-[#606C38] text-white hover:bg-[#4A5429]`}
+              className={`${baseBtn} border-[#9CA47E] bg-[#9CA47E] text-white hover:bg-[#7E876A]`}
             >
               {savingBio ? "Saving…" : "Save bio"}
             </button>

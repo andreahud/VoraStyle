@@ -35,8 +35,8 @@ export default function Support() {
       {/* Hero */}
       <div className="grid grid-cols-12 gap-10 items-end border-b border-[#E5E5E5] pb-16">
         <div className="col-span-12 md:col-span-7">
-          <div className="font-mono text-xs uppercase tracking-[0.3em] text-[#606C38] mb-4 inline-flex items-center gap-2">
-            <Heart className="w-3.5 h-3.5 fill-[#606C38]" /> Free for everyone, forever
+          <div className="font-mono text-xs uppercase tracking-[0.3em] text-[#9CA47E] mb-4 inline-flex items-center gap-2">
+            <Heart className="w-3.5 h-3.5 fill-[#9CA47E]" /> Free for everyone, forever
           </div>
           <h1 className="font-heading font-medium text-5xl sm:text-7xl tracking-tight leading-[0.95]">
             Support<br /> the <span className="italic">collective</span>.
@@ -47,12 +47,12 @@ export default function Support() {
         </div>
         <div className="col-span-12 md:col-span-5">
           <div className="border border-[#333333] bg-[#333333] text-white p-8">
-            <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#606C38] mb-3">⌗ Where tips go</div>
+            <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#9CA47E] mb-3">⌗ Where tips go</div>
             <ul className="space-y-3 font-body text-sm text-white/85">
-              <li className="flex gap-3"><Check className="w-4 h-4 mt-0.5 text-[#606C38]" /> Hosting + image storage</li>
-              <li className="flex gap-3"><Check className="w-4 h-4 mt-0.5 text-[#606C38]" /> Background-removal model & APIs</li>
-              <li className="flex gap-3"><Check className="w-4 h-4 mt-0.5 text-[#606C38]" /> Building new editor tools</li>
-              <li className="flex gap-3"><Check className="w-4 h-4 mt-0.5 text-[#606C38]" /> Featuring community curators</li>
+              <li className="flex gap-3"><Check className="w-4 h-4 mt-0.5 text-[#9CA47E]" /> Hosting + image storage</li>
+              <li className="flex gap-3"><Check className="w-4 h-4 mt-0.5 text-[#9CA47E]" /> Background-removal model & APIs</li>
+              <li className="flex gap-3"><Check className="w-4 h-4 mt-0.5 text-[#9CA47E]" /> Building new editor tools</li>
+              <li className="flex gap-3"><Check className="w-4 h-4 mt-0.5 text-[#9CA47E]" /> Featuring community curators</li>
             </ul>
           </div>
         </div>
@@ -60,7 +60,7 @@ export default function Support() {
 
       {/* Tip jar */}
       <div className="mt-16">
-        <div className="font-mono text-xs uppercase tracking-[0.3em] text-[#606C38] mb-4">◇ Tip jar</div>
+        <div className="font-mono text-xs uppercase tracking-[0.3em] text-[#9CA47E] mb-4">◇ Tip jar</div>
         <h2 className="font-heading text-4xl sm:text-5xl tracking-tight">Buy us a coffee.</h2>
         <p className="font-body text-[#595959] mt-3 max-w-xl">One-time tip — pick an amount or set your own. No account needed (but logged-in tips show on your profile soon).</p>
 
@@ -71,7 +71,7 @@ export default function Support() {
               data-testid={`tip-${t.amount}`}
               onClick={() => tip(t.amount)}
               disabled={submitting}
-              className={`text-left p-8 ${i > 0 ? "border-l border-[#E5E5E5]" : ""} transition-colors ${t.featured ? "bg-[#606C38] text-white hover:bg-[#4A5429]" : "bg-white hover:bg-[#F5F5F3]"}`}
+              className={`text-left p-8 ${i > 0 ? "border-l border-[#E5E5E5]" : ""} transition-colors ${t.featured ? "bg-[#9CA47E] text-white hover:bg-[#7E876A]" : "bg-white hover:bg-[#F2EDE3]"}`}
             >
               <Coffee className={`w-5 h-5 ${t.featured ? "text-white" : "text-[#333333]"}`} />
               <div className="font-heading text-4xl mt-4">${t.amount}</div>
@@ -97,12 +97,12 @@ export default function Support() {
           </Button>
         </div>
         <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#595959] mt-4">
-          Prefer external? <a href="https://www.buymeacoffee.com" target="_blank" rel="noreferrer" className="underline underline-offset-4 text-[#606C38]">Buy Me a Coffee →</a>
+          Prefer external? <a href="https://www.buymeacoffee.com" target="_blank" rel="noreferrer" className="underline underline-offset-4 text-[#9CA47E]">Buy Me a Coffee →</a>
         </div>
       </div>
 
       {/* Future membership */}
-      <div className="mt-24 border border-[#E5E5E5] bg-[#F5F5F3] p-10 sm:p-14 grid grid-cols-1 md:grid-cols-3 gap-8 items-center">
+      <div className="mt-24 border border-[#E5E5E5] bg-[#F2EDE3] p-10 sm:p-14 grid grid-cols-1 md:grid-cols-3 gap-8 items-center">
         <div className="md:col-span-2">
           <div className="font-mono text-xs uppercase tracking-[0.3em] text-[#333333] mb-3 inline-flex items-center gap-2">
             <Lock className="w-3.5 h-3.5" /> Coming later · 2026
@@ -114,7 +114,7 @@ export default function Support() {
           </p>
           <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-6 font-body text-sm">
             {["Custom domains for sets", "Audience analytics", "Priority web clipper", "Brand partnership tools"].map((f) => (
-              <li key={f} className="flex gap-2"><Sparkles className="w-3.5 h-3.5 mt-1 text-[#606C38]" />{f}</li>
+              <li key={f} className="flex gap-2"><Sparkles className="w-3.5 h-3.5 mt-1 text-[#9CA47E]" />{f}</li>
             ))}
           </ul>
         </div>
@@ -130,7 +130,7 @@ export default function Support() {
 
       {/* Free pledge */}
       <div className="mt-24 text-center max-w-2xl mx-auto">
-        <div className="font-mono text-xs uppercase tracking-[0.3em] text-[#606C38] mb-3">§ Our pledge</div>
+        <div className="font-mono text-xs uppercase tracking-[0.3em] text-[#9CA47E] mb-3">§ Our pledge</div>
         <h3 className="font-heading text-3xl sm:text-4xl tracking-tight">Always free at the core.</h3>
         <p className="font-body text-[#595959] mt-4 leading-relaxed">
           Whatever happens, the canvas, the clipper and the community will stay free.

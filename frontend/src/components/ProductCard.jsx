@@ -13,7 +13,7 @@ export default function ProductCard({ product, onAdd, draggable = false }) {
       onClick={onAdd ? () => onAdd(product) : undefined}
       className="group relative border border-[#E5E5E5] bg-white cursor-pointer hover:border-[#333333] transition-colors"
     >
-      <div className="aspect-square bg-[#F5F5F3] overflow-hidden">
+      <div className="aspect-square bg-[#F2EDE3] overflow-hidden">
         <img
           src={resolveImageUrl(product.image_url)}
           alt={product.title}

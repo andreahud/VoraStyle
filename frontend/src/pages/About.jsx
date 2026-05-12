@@ -3,12 +3,12 @@ import { ArrowRight, Compass, Layers, Users } from "lucide-react";
 
 export default function About() {
   return (
-    <div className="bg-[#F5F5F3]">
+    <div className="bg-[#F2EDE3]">
       {/* Hero */}
       <section className="border-b border-[#EFEFEF] bg-white">
         <div className="max-w-[1200px] mx-auto px-6 py-20 md:py-28 grid grid-cols-1 md:grid-cols-[1.2fr_1fr] gap-12 items-end">
           <div>
-            <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#606C38]">◇ The Collective</div>
+            <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#9CA47E]">◇ The Collective</div>
             <h1 className="font-heading text-5xl sm:text-6xl lg:text-7xl tracking-tight leading-[0.95] mt-5">
               We make<br />moodboards<br /><span className="italic">together.</span>
             </h1>
@@ -16,8 +16,8 @@ export default function About() {
               VoraStyle is a creative curation collective in the spirit of the great visual journals of the last decade — a place to clip beautiful things from anywhere on the web, compose them into sets on a drag-and-drop canvas, and share them with curators who actually look back.
             </p>
           </div>
-          <div className="font-mono text-[11px] uppercase tracking-[0.25em] text-[#333333] leading-relaxed border-l-2 border-[#606C38] pl-5">
-            <div className="text-[#606C38] mb-3">§ Our promise</div>
+          <div className="font-mono text-[11px] uppercase tracking-[0.25em] text-[#333333] leading-relaxed border-l-2 border-[#9CA47E] pl-5">
+            <div className="text-[#9CA47E] mb-3">§ Our promise</div>
             Open community.<br />
             No paywalls on the canvas.<br />
             Credit goes to the curator.<br />
@@ -58,7 +58,7 @@ export default function About() {
       {/* Story */}
       <section className="border-t border-[#EFEFEF] bg-white">
         <div className="max-w-[920px] mx-auto px-6 py-20">
-          <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#606C38] mb-3">§ The story</div>
+          <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#9CA47E] mb-3">§ The story</div>
           <h2 className="font-heading text-4xl sm:text-5xl tracking-tight leading-[1.05]">A quiet love letter to the visual journal.</h2>
           <div className="font-body text-base text-[#333333] leading-relaxed mt-7 space-y-5 max-w-[68ch]">
             <p>
@@ -77,7 +77,7 @@ export default function About() {
       {/* Beliefs */}
       <section className="max-w-[1200px] mx-auto px-6 py-20 grid grid-cols-1 md:grid-cols-2 gap-12">
         <div>
-          <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#606C38] mb-3">§ What we believe</div>
+          <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#9CA47E] mb-3">§ What we believe</div>
           <h3 className="font-heading text-3xl sm:text-4xl tracking-tight leading-[1.05]">Tools that disappear. Communities that don't.</h3>
         </div>
         <ul className="font-body text-[#333333] text-base leading-relaxed space-y-4">
@@ -88,7 +88,7 @@ export default function About() {
             "Free where we can, paid where it sustains the work — never confused.",
           ].map((b) => (
             <li key={b} className="flex gap-3">
-              <span className="text-[#606C38] mt-1">◇</span>
+              <span className="text-[#9CA47E] mt-1">◇</span>
               <span>{b}</span>
             </li>
           ))}
@@ -99,13 +99,13 @@ export default function About() {
       <section className="bg-[#333333] text-white">
         <div className="max-w-[1200px] mx-auto px-6 py-16 grid grid-cols-1 md:grid-cols-[1.6fr_1fr] gap-10 items-end">
           <div>
-            <div className="font-mono text-[11px] uppercase tracking-[0.3em] text-[#606C38] mb-3">◇ Join in</div>
+            <div className="font-mono text-[11px] uppercase tracking-[0.3em] text-[#9CA47E] mb-3">◇ Join in</div>
             <h2 className="font-heading text-4xl sm:text-5xl tracking-tight leading-[1]">
               Open the canvas.<br /><span className="italic">Make something.</span>
             </h2>
           </div>
           <div className="flex flex-col gap-3">
-            <Link to="/register" data-testid="about-cta-register" className="px-5 py-4 bg-[#606C38] hover:bg-[#4A5429] text-white font-mono text-[12px] uppercase tracking-[0.18em] inline-flex items-center justify-center gap-2">
+            <Link to="/register" data-testid="about-cta-register" className="px-5 py-4 bg-[#9CA47E] hover:bg-[#7E876A] text-white font-mono text-[12px] uppercase tracking-[0.18em] inline-flex items-center justify-center gap-2">
               Join the collective <ArrowRight className="w-3.5 h-3.5" />
             </Link>
             <Link to="/discover" data-testid="about-cta-discover" className="px-5 py-4 bg-transparent border border-white text-white hover:bg-white hover:text-[#333333] font-mono text-[12px] uppercase tracking-[0.18em] text-center transition-colors">

@@ -42,7 +42,7 @@ export default function ProductCardWithVariants({ product, onAdd }) {
       onClick={onCardClick}
       className="group relative border border-[#EFEFEF] bg-white hover:border-[#333333] transition-colors cursor-pointer"
     >
-      <div className="aspect-square bg-[#F5F5F3] overflow-hidden">
+      <div className="aspect-square bg-[#F2EDE3] overflow-hidden">
         <img
           src={resolveImageUrl(product.image_url)}
           alt={product.title}
@@ -65,7 +65,7 @@ export default function ProductCardWithVariants({ product, onAdd }) {
           type="button"
           data-testid={`variants-badge-${product.id}`}
           onClick={(e) => { e.stopPropagation(); setOpen(o => !o); }}
-          className={`absolute top-1.5 left-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.18em] cursor-pointer transition-colors ${open ? "bg-[#606C38] text-white" : "bg-white border border-[#606C38] text-[#606C38] hover:bg-[#606C38] hover:text-white"}`}
+          className={`absolute top-1.5 left-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.18em] cursor-pointer transition-colors ${open ? "bg-[#9CA47E] text-white" : "bg-white border border-[#9CA47E] text-[#9CA47E] hover:bg-[#9CA47E] hover:text-white"}`}
           title={`${variants.length} community edit${variants.length === 1 ? "" : "s"}`}
         >
           <Layers className="w-2.5 h-2.5" /> ×{variants.length}
@@ -80,7 +80,7 @@ export default function ProductCardWithVariants({ product, onAdd }) {
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex items-center justify-between mb-1.5">
-            <div className="font-mono text-[8px] uppercase tracking-[0.2em] text-[#606C38]">◇ Community edits</div>
+            <div className="font-mono text-[8px] uppercase tracking-[0.2em] text-[#9CA47E]">◇ Community edits</div>
             <button type="button" onClick={() => setOpen(false)} className="font-mono text-[8px] uppercase tracking-[0.2em] text-[#595959] cursor-pointer hover:text-[#333333]">close</button>
           </div>
           <div className="flex gap-1.5 overflow-x-auto pb-1">
@@ -89,7 +89,7 @@ export default function ProductCardWithVariants({ product, onAdd }) {
               type="button"
               data-testid={`variant-original-${product.id}`}
               onClick={(e) => { onAdd?.(product, null); setOpen(false); e.stopPropagation(); }}
-              className="shrink-0 w-14 h-14 border border-[#333333] bg-[#F5F5F3] cursor-pointer hover:ring-2 hover:ring-[#606C38] transition-all relative"
+              className="shrink-0 w-14 h-14 border border-[#333333] bg-[#F2EDE3] cursor-pointer hover:ring-2 hover:ring-[#9CA47E] transition-all relative"
               title="Original"
             >
               <img src={resolveImageUrl(product.image_url)} alt="" className="w-full h-full object-cover" />
@@ -101,12 +101,12 @@ export default function ProductCardWithVariants({ product, onAdd }) {
                 type="button"
                 data-testid={`variant-${v.id}`}
                 onClick={(e) => { addVariant(e, v); setOpen(false); }}
-                className="shrink-0 w-14 h-14 border border-[#E5E5E5] bg-white cursor-pointer hover:border-[#606C38] hover:ring-2 hover:ring-[#606C38] transition-all relative"
+                className="shrink-0 w-14 h-14 border border-[#E5E5E5] bg-white cursor-pointer hover:border-[#9CA47E] hover:ring-2 hover:ring-[#9CA47E] transition-all relative"
                 title={`@${v.author_username || "?"} · used ${v.used_count} time${v.used_count === 1 ? "" : "s"}${v.note ? ` — ${v.note}` : ""}`}
               >
                 <img src={resolveImageUrl(v.image_url)} alt="" className="w-full h-full object-cover" />
                 {v.used_count > 0 && (
-                  <span className="absolute top-0 right-0 bg-[#606C38] text-white font-mono text-[7px] uppercase tracking-widest px-1 py-[1px]">×{v.used_count}</span>
+                  <span className="absolute top-0 right-0 bg-[#9CA47E] text-white font-mono text-[7px] uppercase tracking-widest px-1 py-[1px]">×{v.used_count}</span>
                 )}
               </button>
             ))}

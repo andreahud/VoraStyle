@@ -8,7 +8,7 @@ import { toast } from "sonner";
 const SUPPORT_EMAIL = "Support@VoraStyle.com";
 
 const SectionLabel = ({ children }) => (
-  <div className="font-mono text-[11px] uppercase tracking-[0.3em] text-[#606C38] mb-3">{children}</div>
+  <div className="font-mono text-[11px] uppercase tracking-[0.3em] text-[#9CA47E] mb-3">{children}</div>
 );
 
 export default function Contact() {
@@ -37,7 +37,7 @@ export default function Contact() {
   };
 
   return (
-    <div className="bg-[#F5F5F3] text-[#333333] min-h-screen">
+    <div className="bg-[#F2EDE3] text-[#333333] min-h-screen">
       {/* Hero */}
       <section className="bg-white border-b border-[#EFEFEF]">
         <div className="max-w-[1100px] mx-auto px-6 py-16 grid grid-cols-12 gap-10 items-end">
@@ -52,13 +52,13 @@ export default function Contact() {
           </div>
           <div className="col-span-12 md:col-span-5">
             <div className="border border-[#333333] bg-[#333333] text-white p-6">
-              <div className="font-mono text-[10px] uppercase tracking-[0.25em] text-[#606C38]">◆ Email us</div>
+              <div className="font-mono text-[10px] uppercase tracking-[0.25em] text-[#9CA47E]">◆ Email us</div>
               <div className="font-heading text-2xl mt-3 break-all" data-testid="contact-email">{SUPPORT_EMAIL}</div>
               <div className="flex gap-2 mt-5">
                 <a
                   data-testid="contact-mailto"
                   href={`mailto:${SUPPORT_EMAIL}`}
-                  className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#606C38] hover:bg-[#4A5429] text-white font-mono text-[11px] uppercase tracking-[0.18em]"
+                  className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#9CA47E] hover:bg-[#7E876A] text-white font-mono text-[11px] uppercase tracking-[0.18em]"
                 >
                   <Mail className="w-3.5 h-3.5" /> Open in mail
                 </a>
@@ -109,12 +109,12 @@ export default function Contact() {
               href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(c.subject)}`}
               className="group block bg-white border border-[#EFEFEF] hover:border-[#333333] transition-colors p-6"
             >
-              <div className="w-10 h-10 bg-[#333333] text-white flex items-center justify-center group-hover:bg-[#606C38] transition-colors">
+              <div className="w-10 h-10 bg-[#333333] text-white flex items-center justify-center group-hover:bg-[#9CA47E] transition-colors">
                 {c.icon}
               </div>
               <div className="font-heading text-2xl mt-4">{c.title}</div>
               <p className="font-body text-sm text-[#595959] mt-2 leading-relaxed">{c.body}</p>
-              <div className="mt-4 font-mono text-[10px] uppercase tracking-[0.2em] text-[#606C38] inline-flex items-center gap-1.5">
+              <div className="mt-4 font-mono text-[10px] uppercase tracking-[0.2em] text-[#9CA47E] inline-flex items-center gap-1.5">
                 {c.cta} <Send className="w-3 h-3" />
               </div>
             </a>
@@ -178,7 +178,7 @@ export default function Contact() {
             <Button
               data-testid="contact-send"
               type="submit"
-              className="rounded-none w-full bg-[#606C38] hover:bg-[#4A5429] text-white py-6 font-mono text-[11px] uppercase tracking-[0.18em]"
+              className="rounded-none w-full bg-[#9CA47E] hover:bg-[#7E876A] text-white py-6 font-mono text-[11px] uppercase tracking-[0.18em]"
             >
               <Send className="w-4 h-4 mr-2" /> Send to Support@VoraStyle.com
             </Button>
@@ -197,21 +197,21 @@ export default function Contact() {
             <p className="font-body text-sm text-[#595959] mt-2 leading-relaxed">
               Mention your username in the email and we'll find your account in seconds.
             </p>
-            <Link to="/login" className="mt-3 font-mono text-[10px] uppercase tracking-[0.2em] underline underline-offset-4 text-[#606C38] inline-block">Sign in →</Link>
+            <Link to="/login" className="mt-3 font-mono text-[10px] uppercase tracking-[0.2em] underline underline-offset-4 text-[#9CA47E] inline-block">Sign in →</Link>
           </div>
           <div>
             <div className="font-heading text-2xl">Stuck on the Clipper?</div>
             <p className="font-body text-sm text-[#595959] mt-2 leading-relaxed">
               The 6-step install guide on the Clipper page covers 90% of issues.
             </p>
-            <Link to="/clipper#install" className="mt-3 font-mono text-[10px] uppercase tracking-[0.2em] underline underline-offset-4 text-[#606C38] inline-block">Install guide →</Link>
+            <Link to="/clipper#install" className="mt-3 font-mono text-[10px] uppercase tracking-[0.2em] underline underline-offset-4 text-[#9CA47E] inline-block">Install guide →</Link>
           </div>
           <div>
             <div className="font-heading text-2xl">Want to support?</div>
             <p className="font-body text-sm text-[#595959] mt-2 leading-relaxed">
               VoraStyle stays open to everyone. The tip jar keeps the lights on.
             </p>
-            <Link to="/support" className="mt-3 font-mono text-[10px] uppercase tracking-[0.2em] underline underline-offset-4 text-[#606C38] inline-block">Tip the collective →</Link>
+            <Link to="/support" className="mt-3 font-mono text-[10px] uppercase tracking-[0.2em] underline underline-offset-4 text-[#9CA47E] inline-block">Tip the collective →</Link>
           </div>
         </div>
       </section>

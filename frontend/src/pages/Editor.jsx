@@ -379,7 +379,7 @@ export default function Editor() {
 
   if (!user) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F5F5F3]">
+      <div className="min-h-screen flex items-center justify-center bg-[#F2EDE3]">
         <div className="text-center bg-white border border-[#EFEFEF] p-10">
           <h2 className="font-heading text-3xl">Sign in to start a set</h2>
           <button onClick={() => nav("/login")} className="mt-5 px-5 py-2.5 bg-[#333333] text-white font-mono text-[11px] uppercase tracking-[0.18em]">Sign in</button>
@@ -391,13 +391,13 @@ export default function Editor() {
   const selected = items.find((i) => i.id === selectedId);
 
   return (
-    <div className="h-screen w-full flex flex-col bg-[#FAF7F2]">
+    <div className="h-screen w-full flex flex-col bg-[#F2EDE3]">
       {/* Top bar — Title / Tags / Backdrop / Publish */}
       <div
         data-testid="editor-top-bar"
-        className="h-12 border-b border-[#E7E2D8] bg-white flex items-center px-4 gap-3 shrink-0"
+        className="h-12 border-b border-[#DDD4C2] bg-white flex items-center px-4 gap-3 shrink-0"
       >
-        <button data-testid="editor-back" onClick={() => nav("/")} className="flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.18em] hover:text-[#606C38]">
+        <button data-testid="editor-back" onClick={() => nav("/")} className="flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.18em] hover:text-[#9CA47E]">
           <ChevronLeft className="w-3.5 h-3.5" /> Exit
         </button>
         <div className="font-heading text-lg ml-1">VoraStyle</div>
@@ -426,7 +426,7 @@ export default function Editor() {
             data-testid="open-backdrop"
             type="button"
             onClick={() => setBackdropOpen(o => !o)}
-            className={`px-3 py-2 font-mono text-[10px] uppercase tracking-[0.18em] border cursor-pointer transition-colors ${backdropUrl ? "bg-[#606C38] text-white border-[#606C38] hover:bg-[#4A5429]" : "bg-white text-[#333333] border-[#333333] hover:bg-[#333333] hover:text-white"}`}
+            className={`px-3 py-2 font-mono text-[10px] uppercase tracking-[0.18em] border cursor-pointer transition-colors ${backdropUrl ? "bg-[#9CA47E] text-white border-[#9CA47E] hover:bg-[#7E876A]" : "bg-white text-[#333333] border-[#333333] hover:bg-[#333333] hover:text-white"}`}
             title="AI backdrop"
           >
             <span className="inline-flex items-center gap-1"><ImageIcon className="w-3 h-3" /> Backdrop</span>
@@ -435,7 +435,7 @@ export default function Editor() {
             data-testid="editor-save"
             onClick={save}
             disabled={saving}
-            className="px-4 py-2 bg-[#606C38] hover:bg-[#4A5429] text-white font-mono text-[11px] uppercase tracking-[0.18em] disabled:opacity-50"
+            className="px-4 py-2 bg-[#9CA47E] hover:bg-[#7E876A] text-white font-mono text-[11px] uppercase tracking-[0.18em] disabled:opacity-50"
           >
             {saving ? "Publishing…" : "Publish set"}
           </button>
@@ -458,7 +458,7 @@ export default function Editor() {
               draft. Title/Tags/Backdrop/Publish remain in the top bar. */}
           <div
             data-testid="edge-toolbar"
-            className="absolute left-3 top-3 z-20 flex flex-col items-center gap-1 bg-white/90 backdrop-blur-sm border border-[#E7E2D8] py-2 px-1 shadow-[0_1px_3px_rgba(40,30,20,0.04)]"
+            className="absolute left-3 top-3 z-20 flex flex-col items-center gap-1 bg-white/90 backdrop-blur-sm border border-[#DDD4C2] py-2 px-1 shadow-[0_1px_3px_rgba(40,30,20,0.04)]"
           >
             <EdgeBtn testid="tool-undo" onClick={undo} disabled={historyRef.current.length === 0} title="Undo (⌘Z)">
               <Undo2 className="w-4 h-4" />
@@ -466,13 +466,13 @@ export default function Editor() {
             <EdgeBtn testid="tool-redo" onClick={redo} disabled={futureRef.current.length === 0} title="Redo (⌘⇧Z)">
               <Redo2 className="w-4 h-4" />
             </EdgeBtn>
-            <div className="h-px w-6 bg-[#E7E2D8] my-1" />
+            <div className="h-px w-6 bg-[#DDD4C2] my-1" />
             <EdgeBtn testid="tool-zoom-in"  onClick={zoomIn}  title="Zoom in"><ZoomIn  className="w-4 h-4" /></EdgeBtn>
             <EdgeBtn testid="tool-zoom-out" onClick={zoomOut} title="Zoom out"><ZoomOut className="w-4 h-4" /></EdgeBtn>
             <div className="font-mono text-[8px] uppercase tracking-[0.18em] text-[#8A847B] my-1" data-testid="tool-zoom-level">
               {Math.round(zoom * 100)}%
             </div>
-            <div className="h-px w-6 bg-[#E7E2D8] my-1" />
+            <div className="h-px w-6 bg-[#DDD4C2] my-1" />
             <EdgeBtn testid="tool-center" onClick={recenterCanvas} title="Center canvas">
               <Crosshair className="w-4 h-4" />
             </EdgeBtn>
@@ -526,7 +526,7 @@ export default function Editor() {
                   data-testid={`canvas-item-${it.id}`}
                   onMouseDown={(e) => onItemDragStart(e, it)}
                   onClick={(e) => { e.stopPropagation(); setSelectedId(it.id); }}
-                  className={`absolute select-none ${selectedId === it.id ? "outline outline-[1.5px] outline-[#606C38]" : ""}`}
+                  className={`absolute select-none ${selectedId === it.id ? "outline outline-[1.5px] outline-[#9CA47E]" : ""}`}
                   style={{
                     left: it.x, top: it.y, width: it.width, height: it.height,
                     transform: `rotate(${it.rotation}deg) scale(${sx}, ${sy})`,
@@ -543,17 +543,17 @@ export default function Editor() {
                     <div
                       data-testid={`attribution-chip-${it.id}`}
                       title={`Edited by @${it.variant_author_username}${it.variant_kind ? ` · ${it.variant_kind}` : ""}`}
-                      className="absolute -top-2 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 px-1.5 py-[2px] bg-white border border-[#606C38] font-mono text-[8px] uppercase tracking-[0.2em] text-[#606C38] whitespace-nowrap pointer-events-none shadow-sm"
+                      className="absolute -top-2 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 px-1.5 py-[2px] bg-white border border-[#9CA47E] font-mono text-[8px] uppercase tracking-[0.2em] text-[#9CA47E] whitespace-nowrap pointer-events-none shadow-sm"
                       style={{ transform: `translateX(-50%) scale(${sx}, ${sy})` }}
                     >
-                      <span className="text-[#606C38]">◇</span>
+                      <span className="text-[#9CA47E]">◇</span>
                       <span className="text-[#333333]">@{it.variant_author_username}</span>
                     </div>
                   )}
                   {selectedId === it.id && (
                     <div
                       onMouseDown={(e) => onResizeStart(e, it)}
-                      className="absolute -bottom-1.5 -right-1.5 w-3 h-3 bg-[#606C38] cursor-se-resize"
+                      className="absolute -bottom-1.5 -right-1.5 w-3 h-3 bg-[#9CA47E] cursor-se-resize"
                       style={{ transform: `scale(${sx}, ${sy})` }}
                     />
                   )}
@@ -562,7 +562,7 @@ export default function Editor() {
             })}
 
             {items.length === 0 && !chosenLight && !id && !backdropUrl && (
-              <div className="absolute inset-0 flex items-center justify-center bg-[#F5F5F3]/85 backdrop-blur-[1px]" data-testid="choose-your-light">
+              <div className="absolute inset-0 flex items-center justify-center bg-[#F2EDE3]/85 backdrop-blur-[1px]" data-testid="choose-your-light">
                 <div className="text-center px-8 max-w-2xl relative">
                   <button
                     type="button"
@@ -573,14 +573,14 @@ export default function Editor() {
                   >
                     <X className="w-4 h-4" />
                   </button>
-                  <div className="font-mono text-[10px] uppercase tracking-[0.32em] text-[#606C38]">◇ A New Spread</div>
+                  <div className="font-mono text-[10px] uppercase tracking-[0.32em] text-[#9CA47E]">◇ A New Spread</div>
                   <h2 className="font-heading text-4xl mt-3 text-[#333333] italic leading-tight">Choose your light.</h2>
                   <p className="font-body text-sm text-[#595959] mt-3 max-w-md mx-auto leading-relaxed">
                     Every spread begins with a mood. Pick the atmosphere your room is in — or skip and start on a blank spread.
                   </p>
                   <div className="grid grid-cols-3 gap-3 mt-8" data-testid="light-options">
                     {[
-                      { key: "moody",  label: "Moody",  caption: "Deep, low-lit",       css: "linear-gradient(135deg, #2F2A26 0%, #3D3934 60%, #5B524A 100%)",  fg: "#F5F5F3" },
+                      { key: "moody",  label: "Moody",  caption: "Deep, low-lit",       css: "linear-gradient(135deg, #2F2A26 0%, #3D3934 60%, #5B524A 100%)",  fg: "#F2EDE3" },
                       { key: "linen",  label: "Linen",  caption: "Bright, gentle",      css: "linear-gradient(135deg, #F5F0E7 0%, #EFE7DA 60%, #E5DCC8 100%)",  fg: "#333333" },
                       { key: "amber",  label: "Amber",  caption: "Warm, golden hour",   css: "linear-gradient(135deg, #C6916A 0%, #D9A77F 50%, #E9C39D 100%)",  fg: "#332416" },
                     ].map((light) => (
@@ -593,7 +593,7 @@ export default function Editor() {
                           setChosenLight(light.key);
                           setBackdropUrl(`:light/${light.key}`);
                         }}
-                        className="group aspect-[3/4] flex flex-col items-start justify-end p-4 border border-[#DCD6D0] cursor-pointer transition-transform hover:scale-[1.02] hover:border-[#606C38]"
+                        className="group aspect-[3/4] flex flex-col items-start justify-end p-4 border border-[#CFC8B6] cursor-pointer transition-transform hover:scale-[1.02] hover:border-[#9CA47E]"
                         style={{ background: light.css, color: light.fg }}
                       >
                         <div className="font-heading text-2xl tracking-tight italic">{light.label}</div>
@@ -605,7 +605,7 @@ export default function Editor() {
                     type="button"
                     data-testid="light-skip"
                     onClick={() => { sessionStorage.setItem("vs_chosen_light", "blank"); setChosenLight("blank"); }}
-                    className="mt-7 font-mono text-[10px] uppercase tracking-[0.22em] text-[#606C38] hover:text-[#4A5429] cursor-pointer underline-offset-4 hover:underline"
+                    className="mt-7 font-mono text-[10px] uppercase tracking-[0.22em] text-[#9CA47E] hover:text-[#7E876A] cursor-pointer underline-offset-4 hover:underline"
                   >
                     Skip · start on a blank spread
                   </button>
@@ -616,7 +616,7 @@ export default function Editor() {
             {items.length === 0 && (chosenLight || id || backdropUrl) && (
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                 <div className="text-center px-8">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#606C38]">◇ A Blank Spread</div>
+                  <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#9CA47E]">◇ A Blank Spread</div>
                   <div className="font-heading text-3xl mt-3 text-[#333333] italic">Begin gathering.</div>
                   <div className="font-body text-sm text-[#595959] mt-3 max-w-xs mx-auto leading-relaxed">The Archive sits on the left — drag a piece, or tap one to set it down.</div>
                 </div>
@@ -630,7 +630,7 @@ export default function Editor() {
               renders as an elegant HEX-labelled strip below the canvas. */}
           <div className="px-6 pb-4 pt-3" data-testid="palette-strip-wrap">
             <div className="flex items-center justify-between mb-2">
-              <div className="font-mono text-[10px] uppercase tracking-[0.28em] text-[#606C38]">
+              <div className="font-mono text-[10px] uppercase tracking-[0.28em] text-[#9CA47E]">
                 § Composition palette
               </div>
               <div className="flex items-center gap-3">
@@ -647,7 +647,7 @@ export default function Editor() {
                     } catch (e) { toast.error("Palette extraction failed."); }
                     finally { setPalettePending(false); }
                   }}
-                  className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#606C38] hover:text-[#4A5429] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer inline-flex items-center gap-1.5"
+                  className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#9CA47E] hover:text-[#7E876A] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer inline-flex items-center gap-1.5"
                 >
                   <Sparkles className="w-3 h-3" />
                   {palettePending ? "Reading…" : palette.length ? "Re-extract" : "Extract palette"}
@@ -663,8 +663,8 @@ export default function Editor() {
                       : "Pin this palette to the bottom of the published board"}
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.22em] border transition-colors cursor-pointer ${
                       paletteAttached
-                        ? "bg-[#606C38] text-white border-[#606C38] hover:bg-[#4A5429]"
-                        : "bg-white text-[#333333] border-[#333333] hover:bg-[#F5F5F3]"
+                        ? "bg-[#9CA47E] text-white border-[#9CA47E] hover:bg-[#7E876A]"
+                        : "bg-white text-[#333333] border-[#333333] hover:bg-[#F2EDE3]"
                     }`}
                   >
                     {paletteAttached ? "✓ Attached to board" : "Attach to board"}
@@ -688,7 +688,7 @@ export default function Editor() {
                 </div>
               </div>
             ) : (
-              <div className="h-9 border border-dashed border-[#DCD6D0] flex items-center justify-center font-mono text-[9px] uppercase tracking-[0.22em] text-[#5C5C5C]">
+              <div className="h-9 border border-dashed border-[#CFC8B6] flex items-center justify-center font-mono text-[9px] uppercase tracking-[0.22em] text-[#5C5C5C]">
                 {items.length === 0 ? "Gather pieces to extract a palette" : "Tap Extract to read the composition"}
               </div>
             )}
@@ -745,13 +745,13 @@ export default function Editor() {
             because the workspace wrapper uses flex-row-reverse. */}
         <aside
           data-testid="library-panel"
-          className="w-80 lg:w-[400px] border-r border-[#E7E2D8] bg-white flex flex-col shrink-0"
+          className="w-80 lg:w-[400px] border-r border-[#DDD4C2] bg-white flex flex-col shrink-0"
         >
           {/* ─── TABS ─────────────────────────────────────────────────
               Home · Design Elements · Mine. Switches the panel between
               the two top-level archives and the curator's own pieces.
               Replaces both the old breadcrumb and the giant hero cards. */}
-          <div className="flex border-b border-[#E7E2D8] bg-white" data-testid="lib-tabs">
+          <div className="flex border-b border-[#DDD4C2] bg-white" data-testid="lib-tabs">
             {topCats.map((c) => {
               const active = cat === c.value;
               return (
@@ -762,7 +762,7 @@ export default function Editor() {
                   onClick={() => { setCat(c.value); setSub("all"); setMineMode(false); }}
                   className={`flex-1 py-3.5 font-body text-[12px] tracking-[0.18em] uppercase transition-colors cursor-pointer border-b-2 ${
                     active && !mineMode
-                      ? "text-[#2C2A26] border-[#606C38]"
+                      ? "text-[#2C2A26] border-[#9CA47E]"
                       : "text-[#8A847B] border-transparent hover:text-[#2C2A26]"
                   }`}
                 >
@@ -776,7 +776,7 @@ export default function Editor() {
               onClick={() => { setMineMode(true); setSub("all"); }}
               className={`flex-1 py-3.5 font-body text-[12px] tracking-[0.18em] uppercase transition-colors cursor-pointer border-b-2 ${
                 mineMode
-                  ? "text-[#2C2A26] border-[#606C38]"
+                  ? "text-[#2C2A26] border-[#9CA47E]"
                   : "text-[#8A847B] border-transparent hover:text-[#2C2A26]"
               }`}
             >
@@ -785,7 +785,7 @@ export default function Editor() {
           </div>
 
           {/* ─── SEARCH BAR ─────────────────────────────────────────── */}
-          <div className="px-4 pt-4 pb-3 border-b border-[#EFEAE0] bg-[#FAF7F2]">
+          <div className="px-4 pt-4 pb-3 border-b border-[#E5DECE] bg-[#F2EDE3]">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#8A847B]" />
               <Input
@@ -797,7 +797,7 @@ export default function Editor() {
                 }
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                className="rounded-none border-[#E7E2D8] focus-visible:ring-0 focus-visible:border-[#606C38] pl-9 h-10 bg-white font-body text-[13px]"
+                className="rounded-none border-[#DDD4C2] focus-visible:ring-0 focus-visible:border-[#9CA47E] pl-9 h-10 bg-white font-body text-[13px]"
               />
             </div>
           </div>
@@ -810,7 +810,7 @@ export default function Editor() {
             <>
               {/* Breadcrumb when drilled in */}
               {!mineMode && (
-                <div className="flex items-center justify-between px-4 py-2.5 border-b border-[#EFEAE0] bg-white" data-testid="lib-breadcrumb">
+                <div className="flex items-center justify-between px-4 py-2.5 border-b border-[#E5DECE] bg-white" data-testid="lib-breadcrumb">
                   <button
                     type="button"
                     data-testid="lib-back"
@@ -861,7 +861,7 @@ export default function Editor() {
                       onClick={() => setSub(s.value)}
                       className="group w-full flex flex-col items-center gap-1.5 cursor-pointer"
                     >
-                      <div className="w-full aspect-square overflow-hidden bg-white border border-[#E7E2D8] group-hover:border-[#606C38] transition-colors">
+                      <div className="w-full aspect-square overflow-hidden bg-white border border-[#DDD4C2] group-hover:border-[#9CA47E] transition-colors">
                         {s.thumbnail_url ? (
                           <img
                             src={resolveImageUrl(s.thumbnail_url)}
@@ -869,7 +869,7 @@ export default function Editor() {
                             className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
                           />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center bg-[#FAF7F2]">
+                          <div className="w-full h-full flex items-center justify-center bg-[#F2EDE3]">
                             <span className="font-heading italic text-2xl text-[#C9C0B3]">{s.label[0]}</span>
                           </div>
                         )}
@@ -888,7 +888,7 @@ export default function Editor() {
                           setThumbEditUrl(s.thumbnail_url || "");
                         }}
                         title="Edit thumbnail"
-                        className="absolute top-1.5 right-1.5 w-7 h-7 inline-flex items-center justify-center bg-white/95 border border-[#E7E2D8] text-[#5C5650] hover:text-[#606C38] hover:border-[#606C38] opacity-0 group-hover/tile:opacity-100 transition-opacity cursor-pointer"
+                        className="absolute top-1.5 right-1.5 w-7 h-7 inline-flex items-center justify-center bg-white/95 border border-[#DDD4C2] text-[#5C5650] hover:text-[#9CA47E] hover:border-[#9CA47E] opacity-0 group-hover/tile:opacity-100 transition-opacity cursor-pointer"
                       >
                         <Settings className="w-3.5 h-3.5" />
                       </button>
@@ -900,7 +900,7 @@ export default function Editor() {
           )}
 
           {/* ─── PINNED BOTTOM ACTIONS — Collect & Clip URL ─────────── */}
-          <div className="border-t border-[#E7E2D8] bg-white p-3 flex gap-2 shrink-0">
+          <div className="border-t border-[#DDD4C2] bg-white p-3 flex gap-2 shrink-0">
             <button
               data-testid="open-upload"
               onClick={() => { setUploadOpen(true); setUploadCat(cat !== "all" ? cat : "interior"); setUploadSub(sub !== "all" && sub !== "__all__" ? sub : ""); }}
@@ -918,18 +918,18 @@ export default function Editor() {
                   <Link2 className="w-3 h-3" /> Clip URL
                 </button>
               </DialogTrigger>
-              <DialogContent className="rounded-none border-[#E7E2D8]">
+              <DialogContent className="rounded-none border-[#DDD4C2]">
                 <DialogHeader>
                   <DialogTitle className="font-heading text-2xl">Clip from URL</DialogTitle>
                 </DialogHeader>
                 <div className="space-y-3">
-                  <Input data-testid="clip-url-input" placeholder="https://…/product" value={clipUrl} onChange={(e) => setClipUrl(e.target.value)} className="rounded-none border-[#E7E2D8] focus-visible:ring-0" />
+                  <Input data-testid="clip-url-input" placeholder="https://…/product" value={clipUrl} onChange={(e) => setClipUrl(e.target.value)} className="rounded-none border-[#DDD4C2] focus-visible:ring-0" />
                   <div className="grid grid-cols-2 gap-2">
                     <select
                       data-testid="clip-url-category"
                       value={clipCat}
                       onChange={(e) => { setClipCat(e.target.value); setClipSub(""); }}
-                      className="border border-[#E7E2D8] bg-white px-2 py-2 font-body text-[11px] tracking-[0.16em] uppercase cursor-pointer"
+                      className="border border-[#DDD4C2] bg-white px-2 py-2 font-body text-[11px] tracking-[0.16em] uppercase cursor-pointer"
                     >
                       {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
                     </select>
@@ -937,7 +937,7 @@ export default function Editor() {
                       data-testid="clip-url-subcategory"
                       value={clipSub}
                       onChange={(e) => setClipSub(e.target.value)}
-                      className="border border-[#E7E2D8] bg-white px-2 py-2 font-body text-[11px] tracking-[0.16em] uppercase cursor-pointer"
+                      className="border border-[#DDD4C2] bg-white px-2 py-2 font-body text-[11px] tracking-[0.16em] uppercase cursor-pointer"
                     >
                       <option value="">— Chapter —</option>
                       {getSubcats(clipCat).map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
@@ -956,7 +956,7 @@ export default function Editor() {
           {selectedId && selectedVariants.length > 0 && (
             <div className="p-3 border-t border-[#EFEFEF] bg-white" data-testid="selected-variants-rail">
               <div className="flex items-center justify-between mb-2">
-                <div className="font-mono text-[9px] uppercase tracking-[0.22em] text-[#606C38]">◇ Community edits · {selectedVariants.length}</div>
+                <div className="font-mono text-[9px] uppercase tracking-[0.22em] text-[#9CA47E]">◇ Community edits · {selectedVariants.length}</div>
                 <span className="font-mono text-[8px] uppercase tracking-[0.2em] text-[#A0A0A0]">tap to swap</span>
               </div>
               <div className="flex gap-1.5 overflow-x-auto pb-1">
@@ -970,7 +970,7 @@ export default function Editor() {
                       type="button"
                       data-testid="selected-variant-original"
                       onClick={() => update(selectedId, { image_url: origUrl, variant_id: "", variant_author_username: "", variant_kind: "" })}
-                      className="shrink-0 w-14 h-14 border border-[#333333] bg-[#F5F5F3] cursor-pointer hover:ring-2 hover:ring-[#606C38] transition-all relative"
+                      className="shrink-0 w-14 h-14 border border-[#333333] bg-[#F2EDE3] cursor-pointer hover:ring-2 hover:ring-[#9CA47E] transition-all relative"
                       title="Original"
                     >
                       <img src={resolveImageUrl(origUrl)} alt="" className="w-full h-full object-cover" />
@@ -989,12 +989,12 @@ export default function Editor() {
                       variant_author_username: v.author_username || "",
                       variant_kind: v.kind || "",
                     })}
-                    className="shrink-0 w-14 h-14 border border-[#E5E5E5] bg-white cursor-pointer hover:border-[#606C38] hover:ring-2 hover:ring-[#606C38] transition-all relative"
+                    className="shrink-0 w-14 h-14 border border-[#E5E5E5] bg-white cursor-pointer hover:border-[#9CA47E] hover:ring-2 hover:ring-[#9CA47E] transition-all relative"
                     title={`@${v.author_username || "?"} · used ${v.used_count || 0} time${(v.used_count || 0) === 1 ? "" : "s"}${v.note ? ` — ${v.note}` : ""}`}
                   >
                     <img src={resolveImageUrl(v.image_url)} alt="" className="w-full h-full object-cover" />
                     {v.used_count > 0 && (
-                      <span className="absolute top-0 right-0 bg-[#606C38] text-white font-mono text-[7px] uppercase tracking-widest px-1 py-[1px]">×{v.used_count}</span>
+                      <span className="absolute top-0 right-0 bg-[#9CA47E] text-white font-mono text-[7px] uppercase tracking-widest px-1 py-[1px]">×{v.used_count}</span>
                     )}
                   </button>
                 ))}
@@ -1003,7 +1003,7 @@ export default function Editor() {
           )}
 
           {/* Description footer */}
-          <div className="p-3 border-t border-[#EFEFEF] bg-[#F5F5F3]">
+          <div className="p-3 border-t border-[#EFEFEF] bg-[#F2EDE3]">
             <label className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#595959]">Description</label>
             <textarea
               data-testid="set-description"
@@ -1049,8 +1049,8 @@ export default function Editor() {
               className="block w-full text-sm font-body file:mr-3 file:px-4 file:py-2 file:border file:border-[#333333] file:bg-white file:font-mono file:text-[10px] file:uppercase file:tracking-[0.18em] file:cursor-pointer file:hover:bg-[#333333] file:hover:text-white"
             />
             {uploadFiles.length > 0 && (
-              <div className="border border-[#EFEFEF] bg-[#F5F5F3] p-2 max-h-44 overflow-y-auto" data-testid="upload-preview">
-                <div className="font-mono text-[9px] uppercase tracking-[0.22em] text-[#606C38] mb-1">◇ {uploadFiles.length} file{uploadFiles.length === 1 ? "" : "s"}</div>
+              <div className="border border-[#EFEFEF] bg-[#F2EDE3] p-2 max-h-44 overflow-y-auto" data-testid="upload-preview">
+                <div className="font-mono text-[9px] uppercase tracking-[0.22em] text-[#9CA47E] mb-1">◇ {uploadFiles.length} file{uploadFiles.length === 1 ? "" : "s"}</div>
                 <div className="grid grid-cols-6 gap-1">
                   {uploadFiles.map((f, i) => (
                     <div key={i} className="relative group">
@@ -1061,7 +1061,7 @@ export default function Editor() {
                         type="button"
                         data-testid={`upload-remove-${i}`}
                         onClick={() => setUploadFiles(arr => arr.filter((_, idx) => idx !== i))}
-                        className="absolute -top-1 -right-1 w-4 h-4 bg-[#606C38] text-white text-[10px] leading-none rounded-full opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                        className="absolute -top-1 -right-1 w-4 h-4 bg-[#9CA47E] text-white text-[10px] leading-none rounded-full opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
                         title="Remove"
                       >×</button>
                     </div>
@@ -1100,7 +1100,7 @@ export default function Editor() {
               <button type="button" data-testid="upload-cancel" onClick={() => setUploadOpen(false)} className={`${baseBtn} border-[#E5E5E5] text-[#595959] hover:border-[#333333] hover:text-[#333333]`}>
                 Cancel
               </button>
-              <button type="button" data-testid="upload-submit" onClick={onUpload} disabled={!uploadFiles.length || uploading} className={`${baseBtn} bg-[#606C38] text-white border-[#606C38] hover:bg-[#4A5429]`}>
+              <button type="button" data-testid="upload-submit" onClick={onUpload} disabled={!uploadFiles.length || uploading} className={`${baseBtn} bg-[#9CA47E] text-white border-[#9CA47E] hover:bg-[#7E876A]`}>
                 {uploading ? "Collecting…" : `Collect ${uploadFiles.length || ""} to the Archive`}
               </button>
             </div>
@@ -1110,7 +1110,7 @@ export default function Editor() {
 
       {/* Admin · inline thumbnail editor (Studio) */}
       <Dialog open={!!thumbEditSub} onOpenChange={(o) => { if (!o) { setThumbEditSub(null); setThumbEditUrl(""); } }}>
-        <DialogContent className="rounded-none border-[#E7E2D8] max-w-md">
+        <DialogContent className="rounded-none border-[#DDD4C2] max-w-md">
           <DialogHeader>
             <DialogTitle className="font-heading text-xl">
               Edit thumbnail · <span className="italic">{thumbEditSub?.label}</span>
@@ -1124,7 +1124,7 @@ export default function Editor() {
             {/* Upload from computer */}
             <label
               data-testid="thumb-edit-upload-label"
-              className="flex items-center justify-center gap-2 px-4 py-3 border border-dashed border-[#606C38] text-[#606C38] hover:bg-[#FAF7F2] cursor-pointer font-body text-[11px] tracking-[0.18em] uppercase transition-colors"
+              className="flex items-center justify-center gap-2 px-4 py-3 border border-dashed border-[#9CA47E] text-[#9CA47E] hover:bg-[#F2EDE3] cursor-pointer font-body text-[11px] tracking-[0.18em] uppercase transition-colors"
             >
               <Upload className="w-4 h-4" />
               {thumbSaving ? "Uploading…" : "Upload from your computer"}
@@ -1143,9 +1143,9 @@ export default function Editor() {
             </label>
 
             <div className="flex items-center gap-2">
-              <div className="flex-1 h-px bg-[#E7E2D8]" />
+              <div className="flex-1 h-px bg-[#DDD4C2]" />
               <span className="font-mono text-[9px] uppercase tracking-[0.22em] text-[#8A847B]">or</span>
-              <div className="flex-1 h-px bg-[#E7E2D8]" />
+              <div className="flex-1 h-px bg-[#DDD4C2]" />
             </div>
 
             <Input
@@ -1153,10 +1153,10 @@ export default function Editor() {
               placeholder="https://images.unsplash.com/photo-…"
               value={thumbEditUrl}
               onChange={(e) => setThumbEditUrl(e.target.value)}
-              className="rounded-none border-[#E7E2D8] focus-visible:ring-0 font-body text-[13px]"
+              className="rounded-none border-[#DDD4C2] focus-visible:ring-0 font-body text-[13px]"
             />
             {thumbEditUrl && (thumbEditUrl.startsWith("http") || thumbEditUrl.startsWith("/")) && (
-              <div className="aspect-square w-full border border-[#E7E2D8] bg-[#FAF7F2] overflow-hidden">
+              <div className="aspect-square w-full border border-[#DDD4C2] bg-[#F2EDE3] overflow-hidden">
                 <img src={thumbEditUrl} alt="preview" className="w-full h-full object-cover" />
               </div>
             )}
@@ -1165,7 +1165,7 @@ export default function Editor() {
                 type="button"
                 data-testid="thumb-edit-cancel"
                 onClick={() => { setThumbEditSub(null); setThumbEditUrl(""); }}
-                className="px-4 py-2.5 border border-[#E7E2D8] text-[#5C5650] hover:border-[#2C2A26] hover:text-[#2C2A26] font-body text-[11px] tracking-[0.18em] uppercase cursor-pointer transition-colors"
+                className="px-4 py-2.5 border border-[#DDD4C2] text-[#5C5650] hover:border-[#2C2A26] hover:text-[#2C2A26] font-body text-[11px] tracking-[0.18em] uppercase cursor-pointer transition-colors"
               >
                 Cancel
               </button>
@@ -1174,7 +1174,7 @@ export default function Editor() {
                 data-testid="thumb-edit-save"
                 onClick={saveSubThumbnail}
                 disabled={thumbSaving || !thumbEditUrl}
-                className="px-4 py-2.5 bg-[#606C38] text-white border border-[#606C38] hover:bg-[#4A5429] font-body text-[11px] tracking-[0.18em] uppercase cursor-pointer disabled:opacity-50"
+                className="px-4 py-2.5 bg-[#9CA47E] text-white border border-[#9CA47E] hover:bg-[#7E876A] font-body text-[11px] tracking-[0.18em] uppercase cursor-pointer disabled:opacity-50"
               >
                 {thumbSaving ? "Saving…" : "Save thumbnail"}
               </button>
@@ -1188,10 +1188,10 @@ export default function Editor() {
 
 function ToolBtn({ children, onClick, disabled, testid, active, accent, danger }) {
   let cls = "px-3 py-2 font-mono text-[10px] uppercase tracking-[0.18em] border-r border-[#333333]/15 last:border-r-0 inline-flex items-center gap-1.5 transition-colors ";
-  if (danger) cls += "text-[#606C38] hover:bg-[#606C38] hover:text-white ";
-  else if (accent) cls += "bg-[#606C38] text-white hover:bg-[#4A5429] ";
+  if (danger) cls += "text-[#9CA47E] hover:bg-[#9CA47E] hover:text-white ";
+  else if (accent) cls += "bg-[#9CA47E] text-white hover:bg-[#7E876A] ";
   else if (active) cls += "bg-[#333333] text-white ";
-  else cls += "bg-white text-[#333333] hover:bg-[#F5F5F3] ";
+  else cls += "bg-white text-[#333333] hover:bg-[#F2EDE3] ";
   return (
     <button data-testid={testid} disabled={disabled} onClick={onClick} className={cls}>
       {children}

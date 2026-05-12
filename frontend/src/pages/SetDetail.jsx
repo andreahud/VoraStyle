@@ -92,7 +92,7 @@ export default function SetDetail() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-8 py-12">
-      <Link to="/discover" className="font-mono text-xs uppercase tracking-widest inline-flex items-center gap-1 mb-6 hover:text-[#606C38]">
+      <Link to="/discover" className="font-mono text-xs uppercase tracking-widest inline-flex items-center gap-1 mb-6 hover:text-[#9CA47E]">
         <ArrowLeft className="w-3 h-3" /> Back to the journal
       </Link>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
@@ -145,9 +145,9 @@ export default function SetDetail() {
                   <div
                     data-testid={`set-attribution-chip-${i}`}
                     title={`Edited by @${it.variant_author_username}${it.variant_kind ? ` · ${it.variant_kind}` : ""}`}
-                    className="absolute -top-2 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 px-1.5 py-[2px] bg-white border border-[#606C38] font-mono text-[8px] uppercase tracking-[0.2em] whitespace-nowrap shadow-sm"
+                    className="absolute -top-2 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 px-1.5 py-[2px] bg-white border border-[#9CA47E] font-mono text-[8px] uppercase tracking-[0.2em] whitespace-nowrap shadow-sm"
                   >
-                    <span className="text-[#606C38]">◇</span>
+                    <span className="text-[#9CA47E]">◇</span>
                     <span className="text-[#333333]">@{it.variant_author_username}</span>
                   </div>
                 )}
@@ -185,7 +185,7 @@ export default function SetDetail() {
                 type="button"
                 data-testid="open-collection-drawer"
                 onClick={() => setDrawerOpen(true)}
-                className="inline-flex items-center gap-2 px-5 py-3 bg-[#606C38] hover:bg-[#4A5429] text-[#F5F5F3] font-mono text-[11px] uppercase tracking-[0.22em] transition-colors"
+                className="inline-flex items-center gap-2 px-5 py-3 bg-[#9CA47E] hover:bg-[#7E876A] text-[#F2EDE3] font-mono text-[11px] uppercase tracking-[0.22em] transition-colors"
               >
                 <ShoppingBag className="w-3.5 h-3.5" />
                 {sourceableCount > 0
@@ -197,7 +197,7 @@ export default function SetDetail() {
         </div>
 
         <div>
-          <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#606C38]">§ {set.category}</div>
+          <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#9CA47E]">§ {set.category}</div>
           <h1 className="font-heading text-4xl mt-3" data-testid="set-title">{set.title}</h1>
           {set.description && <p className="font-body text-[#595959] mt-3 leading-relaxed">{set.description}</p>}
 
@@ -206,19 +206,19 @@ export default function SetDetail() {
               {set.author?.username?.[0]?.toUpperCase()}
             </div>
             <div>
-              <div className="font-body text-sm group-hover:text-[#606C38]">@{set.author?.username}</div>
+              <div className="font-body text-sm group-hover:text-[#9CA47E]">@{set.author?.username}</div>
               <div className="font-mono text-[10px] uppercase tracking-widest text-[#595959]">Curator</div>
             </div>
           </Link>
 
           {set.tags?.length > 0 && (
             <div className="flex flex-wrap gap-2 mt-6">
-              {set.tags.map((t) => <span key={t} className="px-3 py-1 text-[10px] uppercase tracking-widest border border-[#E5E5E5] bg-[#F5F5F3] font-mono">{t}</span>)}
+              {set.tags.map((t) => <span key={t} className="px-3 py-1 text-[10px] uppercase tracking-widest border border-[#E5E5E5] bg-[#F2EDE3] font-mono">{t}</span>)}
             </div>
           )}
 
           <div className="flex gap-3 mt-8">
-            <Button data-testid="like-set" onClick={toggleLike} variant={set.liked_by_me ? "default" : "outline"} className={`rounded-none ${set.liked_by_me ? "bg-[#606C38] hover:bg-[#4A5429] text-white" : "border-[#333333] text-[#333333]"}`}>
+            <Button data-testid="like-set" onClick={toggleLike} variant={set.liked_by_me ? "default" : "outline"} className={`rounded-none ${set.liked_by_me ? "bg-[#9CA47E] hover:bg-[#7E876A] text-white" : "border-[#333333] text-[#333333]"}`}>
               <Heart className={`w-4 h-4 mr-2 ${set.liked_by_me ? "fill-current" : ""}`} /> {set.likes_count || 0}
             </Button>
             <Button variant="outline" className="rounded-none border-[#333333]">
@@ -265,17 +265,17 @@ export default function SetDetail() {
             className="flex-1 bg-[#333333]/45 backdrop-blur-[2px] cursor-default"
             data-testid="drawer-backdrop"
           />
-          <aside className="w-full sm:w-[420px] bg-[#F5F5F3] h-full overflow-y-auto shadow-2xl animate-in slide-in-from-right duration-300">
-            <div className="sticky top-0 bg-[#F5F5F3] border-b border-[#E7E3DC] px-6 py-5 flex items-center justify-between z-10">
+          <aside className="w-full sm:w-[420px] bg-[#F2EDE3] h-full overflow-y-auto shadow-2xl animate-in slide-in-from-right duration-300">
+            <div className="sticky top-0 bg-[#F2EDE3] border-b border-[#E7E3DC] px-6 py-5 flex items-center justify-between z-10">
               <div>
-                <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#606C38]">§ Provenance</div>
+                <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#9CA47E]">§ Provenance</div>
                 <h2 className="font-heading text-2xl text-[#333333] mt-1.5 leading-tight">Inside the composition</h2>
               </div>
               <button
                 type="button"
                 data-testid="drawer-close"
                 onClick={() => setDrawerOpen(false)}
-                className="w-8 h-8 inline-flex items-center justify-center text-[#5C5C5C] hover:text-[#333333] hover:bg-[#DCD6D0] cursor-pointer"
+                className="w-8 h-8 inline-flex items-center justify-center text-[#5C5C5C] hover:text-[#333333] hover:bg-[#CFC8B6] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -292,7 +292,7 @@ export default function SetDetail() {
                 </div>
               ) : products.length === 0 ? (
                 <div className="py-10 text-center" data-testid="drawer-empty-state">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#606C38] mb-2">◇ Atmospheric Composition</div>
+                  <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#9CA47E] mb-2">◇ Atmospheric Composition</div>
                   <p className="font-body text-[13px] text-[#5C5C5C] leading-relaxed max-w-xs mx-auto">
                     This spread was composed purely as an atmosphere — no individual pieces to source. Save the mood, palette, and light for your own studio.
                   </p>
@@ -316,7 +316,7 @@ export default function SetDetail() {
                         <div className="flex-1 min-w-0 flex flex-col justify-between">
                           <div>
                             {p.brand && (
-                              <div className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#606C38] truncate">{p.brand}</div>
+                              <div className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#9CA47E] truncate">{p.brand}</div>
                             )}
                             <div className="font-heading text-base text-[#333333] leading-tight truncate" data-testid={`drawer-item-title-${p.id}`}>
                               {p.title}
@@ -327,7 +327,7 @@ export default function SetDetail() {
                               {p.price || <span className="text-[#A0998E] italic">price unlisted</span>}
                             </span>
                             {p.source_url ? (
-                              <span data-testid={`drawer-item-source-${p.id}`} className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.2em] text-[#606C38] group-hover:text-[#4A5429]">
+                              <span data-testid={`drawer-item-source-${p.id}`} className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.2em] text-[#9CA47E] group-hover:text-[#7E876A]">
                                 Go to source <ExternalLink className="w-3 h-3" />
                               </span>
                             ) : (
@@ -344,7 +344,7 @@ export default function SetDetail() {
               {/* Palette echo inside the drawer — if attached */}
               {set.palette_attached && set.palette?.length > 0 && (
                 <div className="pt-4 border-t border-[#E7E3DC]" data-testid="drawer-palette">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#606C38] mb-2">§ Palette</div>
+                  <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#9CA47E] mb-2">§ Palette</div>
                   <div className="flex h-8">
                     {set.palette.map((c, i) => (
                       <div key={i} className="flex-1" style={{ backgroundColor: c }} title={c} />

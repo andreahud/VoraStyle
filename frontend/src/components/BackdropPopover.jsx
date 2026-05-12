@@ -106,7 +106,7 @@ export default function BackdropPopover({ open, currentUrl, onClose, onApply }) 
     >
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-1.5">
-          <Sparkles className="w-3.5 h-3.5 text-[#606C38]" />
+          <Sparkles className="w-3.5 h-3.5 text-[#9CA47E]" />
           <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#333333]">AI backdrop</span>
         </div>
         <button data-testid="backdrop-close" type="button" onClick={onClose} className="text-[#595959] hover:text-[#333333] cursor-pointer" disabled={busy}>
@@ -118,7 +118,7 @@ export default function BackdropPopover({ open, currentUrl, onClose, onApply }) 
       {busy ? (
         <div data-testid="backdrop-loading" className="py-2">
           <div className="flex items-center gap-2 mb-3">
-            <Loader2 className="w-4 h-4 text-[#606C38] animate-spin" />
+            <Loader2 className="w-4 h-4 text-[#9CA47E] animate-spin" />
             <div className="flex-1">
               <div className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#333333]">
                 {busyKey === "custom" ? "Painting your prompt" : `Painting · ${busyKey.replace(/_/g, " ")}`}
@@ -126,10 +126,10 @@ export default function BackdropPopover({ open, currentUrl, onClose, onApply }) 
               <div className="font-mono text-[9px] text-[#595959] mt-0.5">{elapsed.toFixed(1)}s elapsed · usually 8–25s</div>
             </div>
           </div>
-          <div className="h-1 bg-[#F5F5F3] overflow-hidden">
+          <div className="h-1 bg-[#F2EDE3] overflow-hidden">
             <div
               data-testid="backdrop-progress"
-              className="h-full bg-[#606C38] transition-[width] duration-200"
+              className="h-full bg-[#9CA47E] transition-[width] duration-200"
               style={{ width: `${progress}%` }}
             />
           </div>
@@ -147,7 +147,7 @@ export default function BackdropPopover({ open, currentUrl, onClose, onApply }) 
                 type="button"
                 data-testid={`backdrop-preset-${p.key}`}
                 onClick={() => generate(p.key, "")}
-                className={`${baseBtn} border-[#E5E5E5] text-[#333333] hover:border-[#606C38] hover:text-[#606C38] py-2`}
+                className={`${baseBtn} border-[#E5E5E5] text-[#333333] hover:border-[#9CA47E] hover:text-[#9CA47E] py-2`}
               >
                 {p.label}
               </button>
@@ -169,7 +169,7 @@ export default function BackdropPopover({ open, currentUrl, onClose, onApply }) 
               data-testid="backdrop-generate"
               disabled={!prompt.trim()}
               onClick={() => generate("", prompt)}
-              className={`${baseBtn} bg-[#606C38] text-white border-[#606C38] hover:bg-[#4A5429]`}
+              className={`${baseBtn} bg-[#9CA47E] text-white border-[#9CA47E] hover:bg-[#7E876A]`}
             >
               <Wand2 className="w-3 h-3" /> Make
             </button>
@@ -183,7 +183,7 @@ export default function BackdropPopover({ open, currentUrl, onClose, onApply }) 
                 type="button"
                 data-testid="backdrop-clear"
                 onClick={() => { onApply?.(""); onClose?.(); }}
-                className={`${baseBtn} border-[#E5E5E5] text-[#595959] hover:border-[#606C38] hover:text-[#606C38]`}
+                className={`${baseBtn} border-[#E5E5E5] text-[#595959] hover:border-[#9CA47E] hover:text-[#9CA47E]`}
               >
                 Clear
               </button>
@@ -191,7 +191,7 @@ export default function BackdropPopover({ open, currentUrl, onClose, onApply }) 
           )}
 
           {lastError && (
-            <div data-testid="backdrop-error" className="mt-3 px-2 py-2 border border-[#606C38] bg-[#FFF5F4] font-mono text-[10px] uppercase tracking-[0.18em] text-[#606C38] leading-relaxed">
+            <div data-testid="backdrop-error" className="mt-3 px-2 py-2 border border-[#9CA47E] bg-[#FFF5F4] font-mono text-[10px] uppercase tracking-[0.18em] text-[#9CA47E] leading-relaxed">
               ⚠ {lastError}
             </div>
           )}

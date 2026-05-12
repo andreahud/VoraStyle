@@ -6,7 +6,7 @@ import { ChevronRight, Chrome, MousePointer2, Plus, Sparkles, Lock, Globe, Zap, 
 const DOWNLOAD_URL = `${BACKEND_URL}/api/clipper/download`;
 
 const SectionLabel = ({ children }) => (
-  <div className="font-mono text-[11px] uppercase tracking-[0.3em] text-[#606C38] mb-3">{children}</div>
+  <div className="font-mono text-[11px] uppercase tracking-[0.3em] text-[#9CA47E] mb-3">{children}</div>
 );
 
 const codeBlock =
@@ -14,7 +14,7 @@ const codeBlock =
 
 export default function Clipper() {
   return (
-    <div className="bg-[#F5F5F3] text-[#333333] min-h-screen">
+    <div className="bg-[#F2EDE3] text-[#333333] min-h-screen">
       {/* Hero */}
       <section className="bg-white border-b border-[#EFEFEF]">
         <div className="max-w-[1100px] mx-auto px-6 py-16 grid grid-cols-12 gap-10 items-center">
@@ -33,7 +33,7 @@ export default function Clipper() {
                 data-testid="clipper-install-btn"
                 href={DOWNLOAD_URL}
                 download="vorastyle-clipper.zip"
-                className="inline-flex items-center gap-2 px-5 py-3 bg-[#606C38] hover:bg-[#4A5429] text-white font-mono text-[12px] uppercase tracking-[0.18em]"
+                className="inline-flex items-center gap-2 px-5 py-3 bg-[#9CA47E] hover:bg-[#7E876A] text-white font-mono text-[12px] uppercase tracking-[0.18em]"
               >
                 <Download className="w-3.5 h-3.5" /> Download Clipper (ZIP)
               </a>
@@ -52,17 +52,17 @@ export default function Clipper() {
               </Link>
             </div>
             <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959]">
-              <span className="inline-flex items-center gap-1.5"><Zap className="w-3 h-3 text-[#606C38]" /> One-click clip</span>
-              <span className="inline-flex items-center gap-1.5"><Lock className="w-3 h-3 text-[#606C38]" /> JWT auth</span>
-              <span className="inline-flex items-center gap-1.5"><Globe className="w-3 h-3 text-[#606C38]" /> Works on any URL</span>
+              <span className="inline-flex items-center gap-1.5"><Zap className="w-3 h-3 text-[#9CA47E]" /> One-click clip</span>
+              <span className="inline-flex items-center gap-1.5"><Lock className="w-3 h-3 text-[#9CA47E]" /> JWT auth</span>
+              <span className="inline-flex items-center gap-1.5"><Globe className="w-3 h-3 text-[#9CA47E]" /> Works on any URL</span>
             </div>
           </div>
 
           {/* Mock browser frame */}
           <div className="col-span-12 lg:col-span-5">
             <div className="relative bg-white border border-[#333333] shadow-sm">
-              <div className="flex items-center gap-2 px-3 py-2 bg-[#F5F5F3] border-b border-[#E5E5E5]">
-                <span className="w-2 h-2 rounded-full bg-[#606C38]" />
+              <div className="flex items-center gap-2 px-3 py-2 bg-[#F2EDE3] border-b border-[#E5E5E5]">
+                <span className="w-2 h-2 rounded-full bg-[#9CA47E]" />
                 <span className="w-2 h-2 rounded-full bg-[#333333]/30" />
                 <span className="w-2 h-2 rounded-full bg-[#333333]/30" />
                 <div className="ml-3 flex-1 font-mono text-[10px] text-[#595959] uppercase tracking-[0.18em] truncate">
@@ -72,7 +72,7 @@ export default function Clipper() {
                   <Plus className="w-2.5 h-2.5" /> Clipper
                 </div>
               </div>
-              <div className="aspect-[4/3] bg-[#F5F5F3] flex items-center justify-center relative overflow-hidden">
+              <div className="aspect-[4/3] bg-[#F2EDE3] flex items-center justify-center relative overflow-hidden">
                 <img
                   src="https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?w=600&auto=format"
                   alt=""
@@ -83,7 +83,7 @@ export default function Clipper() {
                 <div className="absolute top-1/2 left-1/2 -translate-y-1/2 -translate-x-2 bg-white border border-[#333333] shadow-md min-w-[220px]">
                   <div className="px-3 py-2 text-xs font-body border-b border-[#E5E5E5]">Save image as…</div>
                   <div className="px-3 py-2 text-xs font-body border-b border-[#E5E5E5]">Copy image</div>
-                  <div className="px-3 py-2 text-xs font-body bg-[#606C38] text-white inline-flex items-center gap-2 w-full">
+                  <div className="px-3 py-2 text-xs font-body bg-[#9CA47E] text-white inline-flex items-center gap-2 w-full">
                     <Sparkles className="w-3 h-3" /> Clip image to VoraStyle
                   </div>
                   <div className="px-3 py-2 text-xs font-body">Inspect</div>
@@ -106,7 +106,7 @@ export default function Clipper() {
             ["03", "Toolbar popup", "Open the extension popup, sign in once, hit \"Clip current page\" — uses og:image + page metadata."],
           ].map(([n, t, d]) => (
             <div key={n} className="bg-white border border-[#EFEFEF] p-6">
-              <div className="font-mono text-[11px] tracking-[0.2em] text-[#606C38]">{n}</div>
+              <div className="font-mono text-[11px] tracking-[0.2em] text-[#9CA47E]">{n}</div>
               <div className="font-heading text-2xl mt-3">{t}</div>
               <p className="font-body text-sm text-[#595959] mt-2 leading-relaxed">{d}</p>
             </div>
@@ -130,7 +130,7 @@ export default function Clipper() {
                 data-testid="install-download-2"
                 href={DOWNLOAD_URL}
                 download="vorastyle-clipper.zip"
-                className="mt-6 inline-flex items-center gap-2 px-5 py-3 bg-[#606C38] hover:bg-[#4A5429] text-white font-mono text-[12px] uppercase tracking-[0.18em]"
+                className="mt-6 inline-flex items-center gap-2 px-5 py-3 bg-[#9CA47E] hover:bg-[#7E876A] text-white font-mono text-[12px] uppercase tracking-[0.18em]"
               >
                 <Download className="w-3.5 h-3.5" /> Download ZIP
               </a>
@@ -151,13 +151,13 @@ export default function Clipper() {
                   n: "02",
                   icon: <FolderOpen className="w-4 h-4" />,
                   title: "Unzip the file",
-                  body: <>Double-click <code className="font-mono text-[12px] bg-[#F5F5F3] px-1.5">vorastyle-clipper.zip</code> to extract it. You'll get a folder with <code className="font-mono text-[12px] bg-[#F5F5F3] px-1.5">manifest.json</code>, <code className="font-mono text-[12px] bg-[#F5F5F3] px-1.5">background.js</code>, and friends inside.</>,
+                  body: <>Double-click <code className="font-mono text-[12px] bg-[#F2EDE3] px-1.5">vorastyle-clipper.zip</code> to extract it. You'll get a folder with <code className="font-mono text-[12px] bg-[#F2EDE3] px-1.5">manifest.json</code>, <code className="font-mono text-[12px] bg-[#F2EDE3] px-1.5">background.js</code>, and friends inside.</>,
                 },
                 {
                   n: "03",
                   icon: <Settings2 className="w-4 h-4" />,
                   title: "Open Chrome Extensions",
-                  body: <>In Chrome / Edge / Brave / Arc, paste <code className="font-mono text-[12px] bg-[#F5F5F3] px-1.5">chrome://extensions</code> into the address bar and press Enter.</>,
+                  body: <>In Chrome / Edge / Brave / Arc, paste <code className="font-mono text-[12px] bg-[#F2EDE3] px-1.5">chrome://extensions</code> into the address bar and press Enter.</>,
                 },
                 {
                   n: "04",
@@ -169,7 +169,7 @@ export default function Clipper() {
                   n: "05",
                   icon: <FolderOpen className="w-4 h-4" />,
                   title: "Load unpacked → pick the folder",
-                  body: <>Click <strong>Load unpacked</strong> (top-left), select the unzipped <code className="font-mono text-[12px] bg-[#F5F5F3] px-1.5">vorastyle-clipper</code> folder, and you're done. Pin the icon to your toolbar.</>,
+                  body: <>Click <strong>Load unpacked</strong> (top-left), select the unzipped <code className="font-mono text-[12px] bg-[#F2EDE3] px-1.5">vorastyle-clipper</code> folder, and you're done. Pin the icon to your toolbar.</>,
                 },
                 {
                   n: "06",
@@ -178,8 +178,8 @@ export default function Clipper() {
                   body: <>Click the toolbar icon → enter your VoraStyle email + password → right-click any image on any retailer → <em>Clip image to VoraStyle</em>.</>,
                 },
               ].map((s) => (
-                <div key={s.n} className="grid grid-cols-[64px_36px_1fr] items-start gap-4 bg-[#F5F5F3] border border-[#EFEFEF] p-4 sm:p-5">
-                  <div className="font-mono text-[#606C38] text-[12px] tracking-[0.2em] pt-0.5">{s.n}</div>
+                <div key={s.n} className="grid grid-cols-[64px_36px_1fr] items-start gap-4 bg-[#F2EDE3] border border-[#EFEFEF] p-4 sm:p-5">
+                  <div className="font-mono text-[#9CA47E] text-[12px] tracking-[0.2em] pt-0.5">{s.n}</div>
                   <div className="w-9 h-9 bg-white border border-[#333333] flex items-center justify-center text-[#333333]">
                     {s.icon}
                   </div>
@@ -191,7 +191,7 @@ export default function Clipper() {
               ))}
 
               <div className="bg-[#333333] text-white p-5 mt-4">
-                <div className="font-mono text-[10px] uppercase tracking-[0.25em] text-[#606C38]">⚠ Note</div>
+                <div className="font-mono text-[10px] uppercase tracking-[0.25em] text-[#9CA47E]">⚠ Note</div>
                 <div className="font-body text-sm mt-2 leading-relaxed">
                   Chrome will show a yellow "Developer mode extensions" banner — that's normal for unpacked extensions and goes away once we ship the public Web Store build. Source is plain JavaScript: feel free to inspect <code className="font-mono text-[12px] bg-white/10 px-1.5">background.js</code> before installing.
                 </div>
@@ -199,7 +199,7 @@ export default function Clipper() {
 
               {/* Support callout */}
               <div data-testid="clipper-support" className="mt-4 grid grid-cols-[44px_1fr_auto] items-center gap-4 bg-white border border-[#333333] p-5">
-                <div className="w-11 h-11 bg-[#606C38] text-white flex items-center justify-center">
+                <div className="w-11 h-11 bg-[#9CA47E] text-white flex items-center justify-center">
                   <LifeBuoy className="w-5 h-5" />
                 </div>
                 <div>
@@ -229,9 +229,9 @@ export default function Clipper() {
             <h2 className="font-heading text-4xl tracking-tight">Clean MV3, no surprises.</h2>
             <p className="font-body text-[#595959] mt-4 leading-relaxed">
               The extension is a Manifest V3 service-worker design. Sign in once → JWT lives in
-              <code className="font-mono text-[12px] bg-[#F5F5F3] px-1.5 py-0.5 mx-0.5">chrome.storage.local</code>
-              → every clip is a single <code className="font-mono text-[12px] bg-[#F5F5F3] px-1.5 py-0.5 mx-0.5">POST /api/products/clip-image</code>
-              with <code className="font-mono text-[12px] bg-[#F5F5F3] px-1.5 py-0.5 mx-0.5">Authorization: Bearer</code>.
+              <code className="font-mono text-[12px] bg-[#F2EDE3] px-1.5 py-0.5 mx-0.5">chrome.storage.local</code>
+              → every clip is a single <code className="font-mono text-[12px] bg-[#F2EDE3] px-1.5 py-0.5 mx-0.5">POST /api/products/clip-image</code>
+              with <code className="font-mono text-[12px] bg-[#F2EDE3] px-1.5 py-0.5 mx-0.5">Authorization: Bearer</code>.
               No analytics, no background tracking, no surprises.
             </p>
             <ul className="mt-6 space-y-2 font-body text-sm">
@@ -242,7 +242,7 @@ export default function Clipper() {
                 "Backend endpoint: POST /api/products/clip-image",
                 "Fallback: server-side scrape via /api/products/clip",
               ].map((f) => (
-                <li key={f} className="flex gap-3"><ChevronRight className="w-4 h-4 mt-0.5 text-[#606C38]" />{f}</li>
+                <li key={f} className="flex gap-3"><ChevronRight className="w-4 h-4 mt-0.5 text-[#9CA47E]" />{f}</li>
               ))}
             </ul>
           </div>
@@ -275,10 +275,10 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
         <h2 className="font-heading text-4xl tracking-tight">Two endpoints. Same library.</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-10">
           <div className="bg-white border border-[#EFEFEF] p-6">
-            <div className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#606C38]">Direct image clip</div>
+            <div className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#9CA47E]">Direct image clip</div>
             <div className="font-heading text-xl mt-2">POST /api/products/clip-image</div>
             <p className="font-body text-sm text-[#595959] mt-3 leading-relaxed">
-              Used by the extension when the user right-clicks an exact <code className="font-mono text-xs bg-[#F5F5F3] px-1">img</code> element.
+              Used by the extension when the user right-clicks an exact <code className="font-mono text-xs bg-[#F2EDE3] px-1">img</code> element.
               The extension already knows the image URL, so the backend just persists it with metadata.
             </p>
             <pre className={`${codeBlock} mt-4 text-[11px]`}>{`{
@@ -291,11 +291,11 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 }`}</pre>
           </div>
           <div className="bg-white border border-[#EFEFEF] p-6">
-            <div className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#606C38]">Server-side scrape</div>
+            <div className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#9CA47E]">Server-side scrape</div>
             <div className="font-heading text-xl mt-2">POST /api/products/clip</div>
             <p className="font-body text-sm text-[#595959] mt-3 leading-relaxed">
               Fallback when the page has no obvious product image. The backend fetches the page
-              and extracts <code className="font-mono text-xs bg-[#F5F5F3] px-1">og:image / og:title / og:price</code>.
+              and extracts <code className="font-mono text-xs bg-[#F2EDE3] px-1">og:image / og:title / og:price</code>.
               Also reachable from the in-app <em>Clip URL</em> dialog.
             </p>
             <pre className={`${codeBlock} mt-4 text-[11px]`}>{`{
@@ -317,7 +317,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
               ["Safari (macOS / iOS 17+)", "Wrap with Xcode", "safari-web-extension-converter. Same source, App Store distribution.", false],
             ].map(([n, status, body, ready], i) => (
               <div key={n} className={`p-6 ${i > 0 ? "md:border-l border-[#EFEFEF]" : ""} ${ready ? "bg-[#333333] text-white" : "bg-white"}`}>
-                <div className={`font-mono text-[11px] uppercase tracking-[0.2em] ${ready ? "text-[#606C38]" : "text-[#606C38]"}`}>{status}</div>
+                <div className={`font-mono text-[11px] uppercase tracking-[0.2em] ${ready ? "text-[#9CA47E]" : "text-[#9CA47E]"}`}>{status}</div>
                 <div className="font-heading text-2xl mt-2">{n}</div>
                 <p className={`font-body text-sm mt-3 leading-relaxed ${ready ? "text-white/70" : "text-[#595959]"}`}>{body}</p>
               </div>
@@ -334,7 +334,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
             <h2 className="font-heading text-4xl tracking-tight">No tracking. Clip on demand.</h2>
             <p className="font-body text-[#595959] mt-4 leading-relaxed">
               The extension only reads page metadata when <em>you</em> trigger a clip. Nothing is uploaded
-              automatically. Your token sits in <code className="font-mono text-xs bg-[#F5F5F3] px-1">chrome.storage.local</code>
+              automatically. Your token sits in <code className="font-mono text-xs bg-[#F2EDE3] px-1">chrome.storage.local</code>
               — extension-only, not exposed to the host page's JavaScript.
             </p>
           </div>
@@ -346,7 +346,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
               "Sign out wipes the local token + cached user.",
             ].map((p) => (
               <li key={p} className="flex gap-3 border-b border-[#EFEFEF] pb-3">
-                <ChevronRight className="w-4 h-4 mt-0.5 text-[#606C38]" />{p}
+                <ChevronRight className="w-4 h-4 mt-0.5 text-[#9CA47E]" />{p}
               </li>
             ))}
           </ul>
@@ -360,7 +360,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
             One install. <br />Every retailer<br /> becomes <span className="italic">your library</span>.
           </h2>
           <div className="flex flex-col gap-3 max-w-sm">
-            <a href={DOWNLOAD_URL} download="vorastyle-clipper.zip" className="px-5 py-4 bg-[#606C38] hover:bg-[#4A5429] text-white font-mono text-[12px] uppercase tracking-[0.18em] inline-flex items-center justify-center gap-2">
+            <a href={DOWNLOAD_URL} download="vorastyle-clipper.zip" className="px-5 py-4 bg-[#9CA47E] hover:bg-[#7E876A] text-white font-mono text-[12px] uppercase tracking-[0.18em] inline-flex items-center justify-center gap-2">
               <Download className="w-4 h-4" /> Download Clipper (ZIP)
             </a>
             <Link to="/editor" className="px-5 py-4 bg-transparent border border-white text-white hover:bg-white hover:text-[#333333] font-mono text-[12px] uppercase tracking-[0.18em] text-center transition-colors">

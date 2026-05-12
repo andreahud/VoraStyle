@@ -112,11 +112,11 @@ export default function Products() {
       <div className="border-b border-[#E5E5E5] pb-8 mb-8">
         <div className="flex items-end justify-between flex-wrap gap-4">
           <div>
-            <div className="font-mono text-xs uppercase tracking-[0.3em] text-[#606C38] mb-3">⌗ The Archive</div>
+            <div className="font-mono text-xs uppercase tracking-[0.3em] text-[#9CA47E] mb-3">⌗ The Archive</div>
             <h1 className="font-heading text-5xl sm:text-6xl tracking-tight">Gathered Pieces</h1>
             <p className="font-body text-[#595959] mt-3 max-w-xl">Every piece gathered by the collective. Compose them into your spaces.</p>
           </div>
-          <Button data-testid="products-create-set" onClick={() => nav("/editor")} className="rounded-none bg-[#606C38] hover:bg-[#4A5429] text-white px-6 py-6">
+          <Button data-testid="products-create-set" onClick={() => nav("/editor")} className="rounded-none bg-[#9CA47E] hover:bg-[#7E876A] text-white px-6 py-6">
             <Plus className="w-4 h-4 mr-2" /> Create a Set
           </Button>
         </div>
@@ -124,14 +124,14 @@ export default function Products() {
         {/* Browser extension promo */}
         <div className="mt-8 grid grid-cols-1 md:grid-cols-[1fr_auto] gap-6 items-center bg-[#333333] text-white p-5 sm:p-6 border border-[#333333]">
           <div>
-            <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#606C38] mb-2">◇ New · v0.2 · MV3</div>
+            <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#9CA47E] mb-2">◇ New · v0.2 · MV3</div>
             <h3 className="font-heading text-2xl sm:text-3xl tracking-tight">VoraStyle Clipper · browser extension</h3>
             <p className="font-body text-sm text-white/70 mt-2 max-w-2xl leading-relaxed">
               Right-click any image on any retailer, choose <em>Clip image to VoraStyle</em>, pick a chapter, and the piece lands in your archive — ready to drag onto a canvas.
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-2">
-            <a data-testid="clipper-install" href={`${process.env.REACT_APP_BACKEND_URL}/api/clipper/download`} download="vorastyle-clipper.zip" className="px-4 py-2.5 bg-[#606C38] hover:bg-[#4A5429] text-white font-mono text-[11px] uppercase tracking-[0.18em] inline-flex items-center justify-center gap-1.5">
+            <a data-testid="clipper-install" href={`${process.env.REACT_APP_BACKEND_URL}/api/clipper/download`} download="vorastyle-clipper.zip" className="px-4 py-2.5 bg-[#9CA47E] hover:bg-[#7E876A] text-white font-mono text-[11px] uppercase tracking-[0.18em] inline-flex items-center justify-center gap-1.5">
               ⬇ Download ZIP
             </a>
             <Link data-testid="clipper-docs" to="/clipper" className="px-4 py-2.5 bg-transparent border border-white text-white hover:bg-white hover:text-[#333333] font-mono text-[11px] uppercase tracking-[0.18em] inline-flex items-center justify-center transition-colors">
@@ -172,7 +172,7 @@ export default function Products() {
                   type="button"
                   data-testid="products-scope-all"
                   onClick={() => setScope("all")}
-                  className={`px-3 py-2 font-mono text-[10px] uppercase tracking-widest border-r border-[#E5E5E5] cursor-pointer transition-colors ${scope === "all" ? "bg-[#333333] text-white" : "bg-white text-[#333333] hover:bg-[#F5F5F3]"}`}
+                  className={`px-3 py-2 font-mono text-[10px] uppercase tracking-widest border-r border-[#E5E5E5] cursor-pointer transition-colors ${scope === "all" ? "bg-[#333333] text-white" : "bg-white text-[#333333] hover:bg-[#F2EDE3]"}`}
                 >
                   Everyone
                 </button>
@@ -180,7 +180,7 @@ export default function Products() {
                   type="button"
                   data-testid="products-scope-mine"
                   onClick={() => setScope("mine")}
-                  className={`px-3 py-2 font-mono text-[10px] uppercase tracking-widest cursor-pointer transition-colors ${scope === "mine" ? "bg-[#606C38] text-white" : "bg-white text-[#333333] hover:bg-[#F5F5F3]"}`}
+                  className={`px-3 py-2 font-mono text-[10px] uppercase tracking-widest cursor-pointer transition-colors ${scope === "mine" ? "bg-[#9CA47E] text-white" : "bg-white text-[#333333] hover:bg-[#F2EDE3]"}`}
                 >
                   My Archive
                 </button>
@@ -203,7 +203,7 @@ export default function Products() {
                     type="button"
                     data-testid={`products-subcat-${s.value}`}
                     onClick={() => setSub(s.value)}
-                    className={`shrink-0 px-3 py-2 font-mono text-[10px] uppercase tracking-widest border cursor-pointer transition-colors ${sub === s.value ? "bg-[#606C38] text-white border-[#606C38]" : "bg-white border-[#E5E5E5] text-[#595959] hover:border-[#606C38] hover:text-[#606C38]"}`}
+                    className={`shrink-0 px-3 py-2 font-mono text-[10px] uppercase tracking-widest border cursor-pointer transition-colors ${sub === s.value ? "bg-[#9CA47E] text-white border-[#9CA47E]" : "bg-white border-[#E5E5E5] text-[#595959] hover:border-[#9CA47E] hover:text-[#9CA47E]"}`}
                   >
                     {s.label}
                   </button>
@@ -268,7 +268,7 @@ export default function Products() {
             </Dialog>
             <label className="cursor-pointer">
               <input data-testid="products-upload" type="file" accept="image/*" multiple className="hidden" onChange={(e) => onUpload(e.target.files)} />
-              <span className="inline-flex items-center px-4 py-2.5 border border-[#333333] text-xs font-mono uppercase tracking-widest hover:bg-[#F5F5F3]">
+              <span className="inline-flex items-center px-4 py-2.5 border border-[#333333] text-xs font-mono uppercase tracking-widest hover:bg-[#F2EDE3]">
                 <Upload className="w-3.5 h-3.5 mr-2" /> Collect
               </span>
             </label>
@@ -290,7 +290,7 @@ export default function Products() {
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
           {products.map((p) => (
             <div key={p.id} data-testid={`product-tile-${p.id}`} className="group border border-[#E5E5E5] bg-white">
-              <div className="aspect-square bg-[#F5F5F3] overflow-hidden">
+              <div className="aspect-square bg-[#F2EDE3] overflow-hidden">
                 <img src={resolveImageUrl(p.image_url)} alt={p.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
               </div>
               <div className="p-3">

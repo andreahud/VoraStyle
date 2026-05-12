@@ -43,7 +43,7 @@ export default function Discover() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-8 py-12">
       <div className="border-b border-[#E5E5E5] pb-8 mb-10">
-        <div className="font-mono text-xs uppercase tracking-[0.3em] text-[#606C38] mb-3">§ Discover</div>
+        <div className="font-mono text-xs uppercase tracking-[0.3em] text-[#9CA47E] mb-3">§ Discover</div>
         <h1 className="font-heading text-5xl sm:text-6xl tracking-tight">Sets from the community</h1>
         <p className="font-body text-[#595959] mt-3 max-w-xl">Browse curated moods. Click any set to view, like or remix.</p>
 
@@ -98,7 +98,7 @@ export default function Discover() {
                   type="button"
                   data-testid={`discover-sub-${s.value}`}
                   onClick={() => setSub(s.value)}
-                  className={`shrink-0 px-3 py-1.5 font-mono text-[10px] uppercase tracking-widest border cursor-pointer transition-colors ${sub === s.value ? "bg-[#606C38] text-white border-[#606C38]" : "bg-white border-[#E5E5E5] text-[#595959] hover:border-[#606C38] hover:text-[#606C38]"}`}
+                  className={`shrink-0 px-3 py-1.5 font-mono text-[10px] uppercase tracking-widest border cursor-pointer transition-colors ${sub === s.value ? "bg-[#9CA47E] text-white border-[#9CA47E]" : "bg-white border-[#E5E5E5] text-[#595959] hover:border-[#9CA47E] hover:text-[#9CA47E]"}`}
                 >
                   {s.label}
                 </button>

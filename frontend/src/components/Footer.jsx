@@ -95,7 +95,7 @@ export default function Footer() {
           <a
             href={`mailto:${s.support_email}`}
             data-testid="footer-support-email"
-            className="inline-block mt-3 font-body text-sm text-[#333333] underline underline-offset-4 decoration-[#606C38] hover:text-[#606C38] break-all"
+            className="inline-block mt-3 font-body text-sm text-[#333333] underline underline-offset-4 decoration-[#9CA47E] hover:text-[#9CA47E] break-all"
           >
             {s.support_email}
           </a>
@@ -106,7 +106,7 @@ export default function Footer() {
         <div className="max-w-[1400px] mx-auto px-6 py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 font-mono text-[10px] uppercase tracking-[0.25em] text-[#595959]">
           <div data-testid="footer-copyright">{s.copyright_text}</div>
           <div className="flex items-center gap-2">
-            <span className="inline-block w-1.5 h-1.5 bg-[#606C38]" />
+            <span className="inline-block w-1.5 h-1.5 bg-[#9CA47E]" />
             <span data-testid="footer-version">{s.version_label}</span>
           </div>
         </div>
