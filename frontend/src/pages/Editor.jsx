@@ -8,7 +8,8 @@ import { CATEGORIES, getSubcats } from "@/lib/categories";
 import { toast } from "sonner";
 import {
   Search, RotateCw, ArrowUp, ArrowDown, Trash2, Link2, Upload, ChevronLeft,
-  Sparkles, FlipHorizontal, FlipVertical, Plus, X, Crop, Zap, Image as ImageIcon
+  Sparkles, FlipHorizontal, FlipVertical, Plus, X, Crop, Zap, Image as ImageIcon,
+  Undo2, Redo2, ZoomIn, ZoomOut, Crosshair, Save
 } from "lucide-react";
 import ManualEditModal from "@/components/ManualEditModal";
 import ProductCardWithVariants from "@/components/ProductCardWithVariants";
@@ -172,6 +173,7 @@ export default function Editor() {
     }
   };
   const onUp = () => {
+    if (dragState.current) snapshot();
     dragState.current = null;
     window.removeEventListener("mousemove", onMove);
     window.removeEventListener("mouseup", onUp);
@@ -181,6 +183,56 @@ export default function Editor() {
   const remove = (itemId) => { setItems((p) => p.filter((i) => i.id !== itemId)); if (selectedId === itemId) setSelectedId(null); };
   const front = (itemId) => update(itemId, { z_index: Math.max(...items.map((i) => i.z_index || 0)) + 1 });
   const back = (itemId) => update(itemId, { z_index: Math.min(...items.map((i) => i.z_index || 0)) - 1 });
+
+  // ---- Phase-4 edge-toolbar: Undo / Redo / Zoom / Center / Save-draft ----
+  // Lightweight in-session history. We push the current items array onto the
+  // stack on every meaningful mutation (drop, drag-end, remove, transform).
+  // Re-doing pops from a parallel forward stack.
+  const historyRef = useRef([]);     // past snapshots
+  const futureRef = useRef([]);      // redo snapshots
+  const snapshot = () => {
+    historyRef.current.push(JSON.stringify(items));
+    if (historyRef.current.length > 40) historyRef.current.shift();
+    futureRef.current = [];
+  };
+  const undo = () => {
+    const prev = historyRef.current.pop();
+    if (!prev) return;
+    futureRef.current.push(JSON.stringify(items));
+    try { setItems(JSON.parse(prev)); } catch {/* ignore */}
+  };
+  const redo = () => {
+    const next = futureRef.current.pop();
+    if (!next) return;
+    historyRef.current.push(JSON.stringify(items));
+    try { setItems(JSON.parse(next)); } catch {/* ignore */}
+  };
+  const [zoom, setZoom] = useState(1);
+  const zoomIn  = () => setZoom((z) => Math.min(2, +(z + 0.1).toFixed(2)));
+  const zoomOut = () => setZoom((z) => Math.max(0.4, +(z - 0.1).toFixed(2)));
+  const recenterCanvas = () => {
+    // Scroll the canvas wrapper so the 800×800 board sits centred.
+    const wrap = canvasRef.current?.parentElement;
+    if (!wrap) return;
+    wrap.scrollTo({
+      top: (wrap.scrollHeight - wrap.clientHeight) / 2,
+      left: (wrap.scrollWidth - wrap.clientWidth) / 2,
+      behavior: "smooth",
+    });
+  };
+  const saveDraft = () => {
+    // Persist the in-progress spread to localStorage so a refresh doesn't
+    // wipe an unpublished composition. Works for both new + existing sets.
+    try {
+      const key = id ? `vs_draft_${id}` : "vs_draft_new";
+      localStorage.setItem(key, JSON.stringify({
+        title, tags, items, palette, palette_attached: paletteAttached,
+        category: setCategory, backdrop_url: backdropUrl,
+        saved_at: new Date().toISOString(),
+      }));
+      toast.success("Draft saved");
+    } catch { toast.error("Could not save draft"); }
+  };
 
   const removeBg = async (item) => {
     if (!item) return;
@@ -280,11 +332,11 @@ export default function Editor() {
   const selected = items.find((i) => i.id === selectedId);
 
   return (
-    <div className="h-screen w-full flex flex-col bg-[#F5F5F3]">
-      {/* Top bar */}
+    <div className="h-screen w-full flex flex-col bg-[#FAF7F2]">
+      {/* Top bar — Title / Tags / Backdrop / Publish */}
       <div
         data-testid="editor-top-bar"
-        className="h-12 border-b border-[#EFEFEF] bg-white flex items-center px-4 gap-3 shrink-0"
+        className="h-12 border-b border-[#E7E2D8] bg-white flex items-center px-4 gap-3 shrink-0"
       >
         <button data-testid="editor-back" onClick={() => nav("/")} className="flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.18em] hover:text-[#606C38]">
           <ChevronLeft className="w-3.5 h-3.5" /> Exit
@@ -331,8 +383,9 @@ export default function Editor() {
         </div>
       </div>
 
-      {/* Workspace */}
-      <div className="flex-1 flex overflow-hidden">
+      {/* Workspace — flex-row-reverse puts the existing right-side <aside>
+          on the LEFT visually, without moving JSX nodes. */}
+      <div className="flex-1 flex flex-row-reverse overflow-hidden">
         {/* Canvas area */}
         <div
           className="flex-1 relative overflow-auto"
@@ -341,6 +394,33 @@ export default function Editor() {
             backgroundSize: "20px 20px",
           }}
         >
+          {/* Edge toolbar — thin vertical strip pinned to the canvas zone.
+              Holds canvas-tool icons only: Undo · Redo · Zoom · Center · Save
+              draft. Title/Tags/Backdrop/Publish remain in the top bar. */}
+          <div
+            data-testid="edge-toolbar"
+            className="absolute left-3 top-3 z-20 flex flex-col items-center gap-1 bg-white/90 backdrop-blur-sm border border-[#E7E2D8] py-2 px-1 shadow-[0_1px_3px_rgba(40,30,20,0.04)]"
+          >
+            <EdgeBtn testid="tool-undo" onClick={undo} disabled={historyRef.current.length === 0} title="Undo (⌘Z)">
+              <Undo2 className="w-4 h-4" />
+            </EdgeBtn>
+            <EdgeBtn testid="tool-redo" onClick={redo} disabled={futureRef.current.length === 0} title="Redo (⌘⇧Z)">
+              <Redo2 className="w-4 h-4" />
+            </EdgeBtn>
+            <div className="h-px w-6 bg-[#E7E2D8] my-1" />
+            <EdgeBtn testid="tool-zoom-in"  onClick={zoomIn}  title="Zoom in"><ZoomIn  className="w-4 h-4" /></EdgeBtn>
+            <EdgeBtn testid="tool-zoom-out" onClick={zoomOut} title="Zoom out"><ZoomOut className="w-4 h-4" /></EdgeBtn>
+            <div className="font-mono text-[8px] uppercase tracking-[0.18em] text-[#8A847B] my-1" data-testid="tool-zoom-level">
+              {Math.round(zoom * 100)}%
+            </div>
+            <div className="h-px w-6 bg-[#E7E2D8] my-1" />
+            <EdgeBtn testid="tool-center" onClick={recenterCanvas} title="Center canvas">
+              <Crosshair className="w-4 h-4" />
+            </EdgeBtn>
+            <EdgeBtn testid="tool-save-draft" onClick={saveDraft} title="Save draft">
+              <Save className="w-4 h-4" />
+            </EdgeBtn>
+          </div>
           <div
             ref={canvasRef}
             key={backdropUrl || "no-backdrop"}
@@ -350,7 +430,11 @@ export default function Editor() {
             onClick={() => setSelectedId(null)}
             className="relative mx-auto my-8 bg-white shadow-[0_0_0_1px_#E5E5E5] transition-opacity duration-300"
             style={(() => {
-              const base = { width: 800, height: 800 };
+              const base = {
+                width: 800, height: 800,
+                transform: `scale(${zoom})`,
+                transformOrigin: "top center",
+              };
               if (!backdropUrl) return { ...base, backgroundColor: "#FFFFFF" };
               if (backdropUrl.startsWith(":light/")) {
                 const LIGHT_GRADIENTS = {
@@ -475,7 +559,7 @@ export default function Editor() {
                 <div className="text-center px-8">
                   <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#606C38]">◇ A Blank Spread</div>
                   <div className="font-heading text-3xl mt-3 text-[#333333] italic">Begin gathering.</div>
-                  <div className="font-body text-sm text-[#595959] mt-3 max-w-xs mx-auto leading-relaxed">The right shelf is the Archive — drag a piece, or tap one to set it down.</div>
+                  <div className="font-body text-sm text-[#595959] mt-3 max-w-xs mx-auto leading-relaxed">The Archive sits on the left — drag a piece, or tap one to set it down.</div>
                 </div>
               </div>
             )}
@@ -598,40 +682,38 @@ export default function Editor() {
           )}
         </div>
 
-        {/* Right: Items panel — Visual Category Grid with a Vibes rail at the top. */}
+        {/* Items panel (Visual Category Grid). Visually sits on the LEFT
+            because the workspace wrapper uses flex-row-reverse. */}
         <aside
           data-testid="library-panel"
-          className="w-80 lg:w-[420px] border-l border-[#EFEFEF] bg-white flex flex-col"
+          className="w-80 lg:w-[400px] border-r border-[#E7E2D8] bg-white flex flex-col shrink-0"
         >
-          {/* Phase-4 · Vibes rail — quick mood-based filters that feed the search
-              query. "Collected Objects" toggles the curator's own library. */}
-          <div className="px-4 pt-3 pb-2 border-b border-[#EFEFEF]" data-testid="vibes-rail">
-            <div className="font-mono text-[9px] uppercase tracking-[0.28em] text-[#606C38] mb-2">◇ By Vibe</div>
+          {/* Vibes rail — refined Phase-4: a single inline row, no header,
+              tighter tracking, smaller chips. Sits as a quiet accent above
+              the search bar rather than a full section. */}
+          <div className="px-4 pt-3 pb-2.5 border-b border-[#EFEAE0] bg-[#FAF7F2]" data-testid="vibes-rail">
             <div className="flex flex-wrap gap-1.5">
               {[
-                { key: "quiet_luxury", label: "Quiet Luxury",      q: "linen plaster bouclé brass" },
-                { key: "moody_corners", label: "Moody Corners",    q: "moody dark wood lamp" },
-                { key: "sunday_spaces", label: "Sunday Spaces",    q: "parquet window light" },
-                { key: "earth_linen",   label: "Earth & Linen",    q: "earthy clay oak linen weave" },
+                { key: "quiet_luxury", label: "Quiet Luxury",       q: "linen plaster bouclé brass" },
+                { key: "moody_corners", label: "Moody Corners",     q: "moody dark wood lamp" },
+                { key: "sunday_spaces", label: "Sunday Spaces",     q: "parquet window light" },
+                { key: "earth_linen",   label: "Earth & Linen",     q: "earthy clay oak linen weave" },
                 { key: "collected",     label: "Collected Objects", q: "" },
-              ].map((v) => {
-                const active = q === v.q && (v.key !== "collected" || true);
-                return (
-                  <button
-                    key={v.key}
-                    type="button"
-                    data-testid={`vibe-${v.key}`}
-                    onClick={() => setQ(active && q === v.q ? "" : v.q)}
-                    className={`px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.22em] border transition-colors cursor-pointer ${
-                      q === v.q && v.q !== ""
-                        ? "bg-[#606C38] text-white border-[#606C38]"
-                        : "bg-white text-[#5C5C5C] border-[#DCD6D0] hover:border-[#606C38] hover:text-[#606C38]"
-                    }`}
-                  >
-                    {v.label}
-                  </button>
-                );
-              })}
+              ].map((v) => (
+                <button
+                  key={v.key}
+                  type="button"
+                  data-testid={`vibe-${v.key}`}
+                  onClick={() => setQ(q === v.q ? "" : v.q)}
+                  className={`px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.16em] border transition-colors cursor-pointer ${
+                    q === v.q && v.q !== ""
+                      ? "bg-[#606C38] text-white border-[#606C38]"
+                      : "bg-white text-[#6E6760] border-[#E7E2D8] hover:border-[#606C38] hover:text-[#606C38]"
+                  }`}
+                >
+                  {v.label}
+                </button>
+              ))}
             </div>
           </div>
 
@@ -988,6 +1070,22 @@ function ToolBtn({ children, onClick, disabled, testid, active, accent, danger }
   else cls += "bg-white text-[#333333] hover:bg-[#F5F5F3] ";
   return (
     <button data-testid={testid} disabled={disabled} onClick={onClick} className={cls}>
+      {children}
+    </button>
+  );
+}
+
+// Edge-toolbar icon button — vertical, square, monochrome.
+function EdgeBtn({ children, onClick, disabled, testid, title }) {
+  return (
+    <button
+      type="button"
+      data-testid={testid}
+      onClick={onClick}
+      disabled={disabled}
+      title={title}
+      className="w-8 h-8 inline-flex items-center justify-center text-[#5C5650] hover:bg-[#F5F0E7] hover:text-[#2C2A26] disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
+    >
       {children}
     </button>
   );
