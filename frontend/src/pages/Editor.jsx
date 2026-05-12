@@ -250,7 +250,7 @@ export default function Editor() {
   const saveSubThumbnail = async () => {
     if (!thumbEditSub) return;
     const url = thumbEditUrl.trim();
-    if (!url || !url.startsWith("http")) { toast.error("Paste an image URL (http…)"); return; }
+    if (!url || !url.startsWith("http")) { toast.error("Paste an image URL or upload a file"); return; }
     setThumbSaving(true);
     try {
       await api.patch(`/admin/categories/${thumbEditSub.id}`, { thumbnail_url: url });
@@ -262,6 +262,34 @@ export default function Editor() {
       setThumbEditUrl("");
     } catch (e) {
       toast.error(e?.response?.data?.detail || "Could not update thumbnail");
+    } finally { setThumbSaving(false); }
+  };
+
+  // Admin · upload a thumbnail image straight from the curator's machine.
+  // Routes through /api/images/upload (which validates type + 8MB cap) and
+  // stores the returned URL in thumbEditUrl — the existing Save button then
+  // commits it to the category.
+  const uploadSubThumbnail = async (file) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) { toast.error("Only image files (PNG / JPG / WEBP)"); return; }
+    setThumbSaving(true);
+    const t0 = Date.now();
+    toast.loading("Uploading…", { id: "thumb-upload" });
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const { data } = await api.post("/images/upload", fd, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      // /api/images/upload returns a path that's relative to the app's base.
+      // We resolve to a full absolute URL so /admin/categories validates it.
+      const abs = data.image_url.startsWith("http")
+        ? data.image_url
+        : `${process.env.REACT_APP_BACKEND_URL}${data.image_url}`;
+      setThumbEditUrl(abs);
+      toast.success(`Uploaded in ${((Date.now() - t0) / 1000).toFixed(1)}s — preview below, then Save.`, { id: "thumb-upload" });
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || "Upload failed", { id: "thumb-upload" });
     } finally { setThumbSaving(false); }
   };
 
@@ -1090,8 +1118,36 @@ export default function Editor() {
           </DialogHeader>
           <div className="space-y-3">
             <p className="font-body text-[12px] text-[#5C5650] leading-relaxed">
-              Paste a direct image URL (right-click any image on Unsplash, Pinterest, your own site → <em>Copy image address</em>).
+              Upload an image from your computer <em>or</em> paste a direct image URL (right-click any image on Unsplash, Pinterest, your own site → <em>Copy image address</em>).
             </p>
+
+            {/* Upload from computer */}
+            <label
+              data-testid="thumb-edit-upload-label"
+              className="flex items-center justify-center gap-2 px-4 py-3 border border-dashed border-[#606C38] text-[#606C38] hover:bg-[#FAF7F2] cursor-pointer font-body text-[11px] tracking-[0.18em] uppercase transition-colors"
+            >
+              <Upload className="w-4 h-4" />
+              {thumbSaving ? "Uploading…" : "Upload from your computer"}
+              <input
+                data-testid="thumb-edit-upload-input"
+                type="file"
+                accept="image/png,image/jpeg,image/jpg,image/webp"
+                className="hidden"
+                disabled={thumbSaving}
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) uploadSubThumbnail(f);
+                  e.target.value = "";  // reset so the same file can be re-selected
+                }}
+              />
+            </label>
+
+            <div className="flex items-center gap-2">
+              <div className="flex-1 h-px bg-[#E7E2D8]" />
+              <span className="font-mono text-[9px] uppercase tracking-[0.22em] text-[#8A847B]">or</span>
+              <div className="flex-1 h-px bg-[#E7E2D8]" />
+            </div>
+
             <Input
               data-testid="thumb-edit-url"
               placeholder="https://images.unsplash.com/photo-…"
@@ -1099,7 +1155,7 @@ export default function Editor() {
               onChange={(e) => setThumbEditUrl(e.target.value)}
               className="rounded-none border-[#E7E2D8] focus-visible:ring-0 font-body text-[13px]"
             />
-            {thumbEditUrl && thumbEditUrl.startsWith("http") && (
+            {thumbEditUrl && (thumbEditUrl.startsWith("http") || thumbEditUrl.startsWith("/")) && (
               <div className="aspect-square w-full border border-[#E7E2D8] bg-[#FAF7F2] overflow-hidden">
                 <img src={thumbEditUrl} alt="preview" className="w-full h-full object-cover" />
               </div>
