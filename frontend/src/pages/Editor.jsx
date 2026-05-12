@@ -25,8 +25,9 @@ export default function Editor() {
 
   const [products, setProducts] = useState([]);
   const [q, setQ] = useState("");
-  const [cat, setCat] = useState("all");
+  const [cat, setCat] = useState("interior");  // Phase-4: Home is the default tab
   const [sub, setSub] = useState("all");
+  const [mineMode, setMineMode] = useState(false); // "Mine" tab — curator's own pieces only
   const [taxonomy, setTaxonomy] = useState({ categories: [], subcategories: {} });
   const [items, setItems] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
@@ -90,13 +91,17 @@ export default function Editor() {
   const loadProducts = async () => {
     const params = new URLSearchParams();
     if (q) params.set("q", q);
-    if (cat !== "all") params.set("category", cat);
-    if (sub !== "all" && sub !== "__all__") params.set("subcategory", sub);
+    if (mineMode) {
+      params.set("mine", "true");
+    } else {
+      if (cat !== "all") params.set("category", cat);
+      if (sub !== "all" && sub !== "__all__") params.set("subcategory", sub);
+    }
     params.set("limit", "200");
     const { data } = await api.get(`/products?${params.toString()}`);
     setProducts(data);
   };
-  useEffect(() => { const t = setTimeout(loadProducts, 200); return () => clearTimeout(t); /* eslint-disable-line */ }, [q, cat, sub]);
+  useEffect(() => { const t = setTimeout(loadProducts, 200); return () => clearTimeout(t); /* eslint-disable-line */ }, [q, cat, sub, mineMode]);
 
   // delete via key
   useEffect(() => {
@@ -688,220 +693,194 @@ export default function Editor() {
           data-testid="library-panel"
           className="w-80 lg:w-[400px] border-r border-[#E7E2D8] bg-white flex flex-col shrink-0"
         >
-          {/* Vibes rail — refined Phase-4: a single inline row, no header,
-              tighter tracking, smaller chips. Sits as a quiet accent above
-              the search bar rather than a full section. */}
-          <div className="px-4 pt-3 pb-2.5 border-b border-[#EFEAE0] bg-[#FAF7F2]" data-testid="vibes-rail">
-            <div className="flex flex-wrap gap-1.5">
-              {[
-                { key: "quiet_luxury", label: "Quiet Luxury",       q: "linen plaster bouclé brass" },
-                { key: "moody_corners", label: "Moody Corners",     q: "moody dark wood lamp" },
-                { key: "sunday_spaces", label: "Sunday Spaces",     q: "parquet window light" },
-                { key: "earth_linen",   label: "Earth & Linen",     q: "earthy clay oak linen weave" },
-                { key: "collected",     label: "Collected Objects", q: "" },
-              ].map((v) => (
+          {/* ─── TABS ─────────────────────────────────────────────────
+              Home · Design Elements · Mine. Switches the panel between
+              the two top-level archives and the curator's own pieces.
+              Replaces both the old breadcrumb and the giant hero cards. */}
+          <div className="flex border-b border-[#E7E2D8] bg-white" data-testid="lib-tabs">
+            {topCats.map((c) => {
+              const active = cat === c.value;
+              return (
                 <button
-                  key={v.key}
+                  key={c.value}
                   type="button"
-                  data-testid={`vibe-${v.key}`}
-                  onClick={() => setQ(q === v.q ? "" : v.q)}
-                  className={`px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.16em] border transition-colors cursor-pointer ${
-                    q === v.q && v.q !== ""
-                      ? "bg-[#606C38] text-white border-[#606C38]"
-                      : "bg-white text-[#6E6760] border-[#E7E2D8] hover:border-[#606C38] hover:text-[#606C38]"
+                  data-testid={`lib-tab-${c.value}`}
+                  onClick={() => { setCat(c.value); setSub("all"); setMineMode(false); }}
+                  className={`flex-1 py-3.5 font-body text-[12px] tracking-[0.18em] uppercase transition-colors cursor-pointer border-b-2 ${
+                    active && !mineMode
+                      ? "text-[#2C2A26] border-[#606C38]"
+                      : "text-[#8A847B] border-transparent hover:text-[#2C2A26]"
                   }`}
                 >
-                  {v.label}
+                  {c.label}
                 </button>
-              ))}
-            </div>
+              );
+            })}
+            <button
+              type="button"
+              data-testid="lib-tab-mine"
+              onClick={() => { setMineMode(true); setSub("all"); }}
+              className={`flex-1 py-3.5 font-body text-[12px] tracking-[0.18em] uppercase transition-colors cursor-pointer border-b-2 ${
+                mineMode
+                  ? "text-[#2C2A26] border-[#606C38]"
+                  : "text-[#8A847B] border-transparent hover:text-[#2C2A26]"
+              }`}
+            >
+              Mine
+            </button>
           </div>
 
-          {/* Top header — contextual breadcrumb + search.
-              The Visual Category Grid below is the primary navigation: top → sub → items.
-              No more tab-bar or chip-row — the whole grid IS the picker. */}
-          <div className="flex items-center justify-between px-4 pt-4 pb-2 border-b border-[#EFEFEF]" data-testid="lib-breadcrumb">
-            {cat === "all" && q.trim() === "" ? (
-              <div className="font-mono text-[10px] uppercase tracking-[0.25em] text-[#333333]">◇ The Archive · pick a chapter</div>
-            ) : (
-              <button
-                type="button"
-                data-testid="lib-back"
-                onClick={() => { if (q) { setQ(""); } else if (sub !== "all" && sub !== "__all__") { setSub("all"); } else { setCat("all"); setSub("all"); } }}
-                className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.22em] text-[#595959] hover:text-[#333333] cursor-pointer"
-              >
-                <ChevronLeft className="w-3 h-3" />
-                {q ? "Clear search" : sub !== "all" && sub !== "__all__"
-                  ? `Back · ${(taxonomy.subcategories?.[cat] || []).find(s => s.value === sub)?.label || sub}`
-                  : `Back · ${(topCats.find(c => c.value === cat)?.label) || cat}`}
-              </button>
-            )}
-            <span className="font-mono text-[9px] uppercase tracking-[0.22em] text-[#A0A0A0]">
-              {q.trim() !== "" || (cat !== "all" && (sub !== "all" || sub === "__all__")) ? `${products.length} pieces` : `${topCats.length} chapters`}
-            </span>
-          </div>
-
-          <div className="p-4 border-b border-[#EFEFEF] space-y-3">
-            {/* Search */}
+          {/* ─── SEARCH BAR ─────────────────────────────────────────── */}
+          <div className="px-4 pt-4 pb-3 border-b border-[#EFEAE0] bg-[#FAF7F2]">
             <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#595959]" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#8A847B]" />
               <Input
                 data-testid="library-search"
-                placeholder={cat === "all" ? "Search the whole archive" : `Search ${topCats.find(c=>c.value===cat)?.label || cat}`}
+                placeholder={
+                  mineMode ? "Search your archive" :
+                  cat === "all" ? "Search the whole archive" :
+                  `Search ${topCats.find(c=>c.value===cat)?.label || cat}`
+                }
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                className="rounded-none border-[#E5E5E5] focus-visible:ring-0 focus-visible:border-[#333333] pl-9 h-10"
+                className="rounded-none border-[#E7E2D8] focus-visible:ring-0 focus-visible:border-[#606C38] pl-9 h-10 bg-white font-body text-[13px]"
               />
-            </div>
-
-            {/* Action row */}
-            <div className="flex gap-2">
-              <Dialog>
-                <DialogTrigger asChild>
-                  <button type="button" data-testid="open-clip" className={`${baseBtn} flex-1 border-[#333333] cursor-pointer hover:bg-[#333333] hover:text-white`}>
-                    <Link2 className="w-3 h-3" /> Clip URL
-                  </button>
-                </DialogTrigger>
-                <DialogContent className="rounded-none border-[#E5E5E5]">
-                  <DialogHeader>
-                    <DialogTitle className="font-heading text-2xl">Clip from URL</DialogTitle>
-                  </DialogHeader>
-                  <div className="space-y-3">
-                    <Input data-testid="clip-url-input" placeholder="https://…/product" value={clipUrl} onChange={(e) => setClipUrl(e.target.value)} className="rounded-none border-[#E5E5E5] focus-visible:ring-0" />
-                    <div className="grid grid-cols-2 gap-2">
-                      <select
-                        data-testid="clip-url-category"
-                        value={clipCat}
-                        onChange={(e) => { setClipCat(e.target.value); setClipSub(""); }}
-                        className="border border-[#E5E5E5] bg-white px-2 py-2 font-mono text-[10px] uppercase tracking-[0.18em] cursor-pointer"
-                      >
-                        {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
-                      </select>
-                      <select
-                        data-testid="clip-url-subcategory"
-                        value={clipSub}
-                        onChange={(e) => setClipSub(e.target.value)}
-                        className="border border-[#E5E5E5] bg-white px-2 py-2 font-mono text-[10px] uppercase tracking-[0.18em] cursor-pointer"
-                      >
-                        <option value="">— Chapter —</option>
-                        {getSubcats(clipCat).map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
-                      </select>
-                    </div>
-                    <button data-testid="clip-url-submit" onClick={clipFromUrl} disabled={clipping} className={`${baseBtn} w-full bg-[#333333] text-white border-[#333333] hover:bg-[#333] py-3`}>
-                      {clipping ? "Clipping…" : "Clip product"}
-                    </button>
-                    <p className="text-[10px] font-mono text-[#595959] leading-relaxed">For JS-only retailers (Talbots, Zara…), use the browser extension instead.</p>
-                  </div>
-                </DialogContent>
-              </Dialog>
-              <button data-testid="open-upload" onClick={() => { setUploadOpen(true); setUploadCat(cat !== "all" ? cat : "interior"); setUploadSub(sub !== "all" && sub !== "__all__" ? sub : ""); }} className={`${baseBtn} border-[#333333] hover:bg-[#333333] hover:text-white`}>
-                <Upload className="w-3 h-3" /> Collect
-              </button>
             </div>
           </div>
 
-          {/* Body — either the Visual Category Grid (default) or the items grid (after a sub-cat is picked or a search is typed). */}
-          {q.trim() === "" && (cat === "all" || sub === "all") ? (
-            <div className="overflow-y-auto p-3 flex-1" data-testid="visual-category-grid">
-              {cat === "all" ? (
-                // Step 1: 3 large top-category cards
-                <div className="grid grid-cols-1 gap-3">
-                  {topCats.map((c) => (
-                    <button
-                      key={c.value}
-                      type="button"
-                      data-testid={`vcat-top-${c.value}`}
-                      onClick={() => setCat(c.value)}
-                      className="group relative aspect-[16/9] overflow-hidden border border-[#EFEFEF] bg-[#F5F5F3] cursor-pointer hover:border-[#333333] transition-colors"
-                    >
-                      {c.thumbnail_url ? (
-                        <img
-                          src={resolveImageUrl(c.thumbnail_url)}
-                          alt={c.label}
-                          className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                        />
-                      ) : (
-                        <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#F5F5F3] to-[#EFEFEF]">
-                          <span className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#595959]">— blank —</span>
-                        </div>
-                      )}
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-transparent" />
-                      <div className="absolute left-3 bottom-3 right-3 text-left">
-                        <div className="font-heading text-2xl text-white tracking-tight">{c.label}</div>
-                        <div className="font-mono text-[9px] uppercase tracking-[0.3em] text-white/70 mt-0.5">
-                          {(taxonomy.subcategories?.[c.value] || []).length} chapters
-                        </div>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                // Step 2: subcategory tile grid for the chosen top
-                <>
+          {/* ─── BODY ───────────────────────────────────────────────
+              When a chapter is open (sub != all) OR there is an active
+              search query OR Mine tab is on → show pieces grid.
+              Otherwise → show the BROWSE thumbnail grid of chapters. */}
+          {(sub !== "all" || q.trim() !== "" || mineMode) ? (
+            <>
+              {/* Breadcrumb when drilled in */}
+              {!mineMode && (
+                <div className="flex items-center justify-between px-4 py-2.5 border-b border-[#EFEAE0] bg-white" data-testid="lib-breadcrumb">
                   <button
                     type="button"
-                    data-testid="vcat-back"
-                    onClick={() => { setCat("all"); setSub("all"); }}
-                    className="mb-3 inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.2em] text-[#595959] hover:text-[#333333] cursor-pointer"
+                    data-testid="lib-back"
+                    onClick={() => { setSub("all"); setQ(""); }}
+                    className="inline-flex items-center gap-1 font-body text-[11px] tracking-[0.16em] uppercase text-[#6E6760] hover:text-[#2C2A26] cursor-pointer transition-colors"
                   >
-                    <ChevronLeft className="w-3 h-3" /> Back
+                    <ChevronLeft className="w-3 h-3" />
+                    {q.trim() !== ""
+                      ? "Clear search"
+                      : `${topCats.find(c=>c.value===cat)?.label || ""} · ${(taxonomy.subcategories?.[cat] || []).find(s => s.value === sub)?.label || ""}`}
                   </button>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      data-testid="vcat-sub-all"
-                      onClick={() => setSub("__all__")}
-                      className="aspect-square border border-[#333333] bg-[#333333] text-white flex flex-col items-center justify-center cursor-pointer hover:bg-[#333] transition-colors"
-                    >
-                      <div className="font-heading text-xl tracking-tight">All</div>
-                      <div className="font-mono text-[9px] uppercase tracking-[0.25em] text-white/70 mt-1">pieces</div>
-                    </button>
-                    {(taxonomy.subcategories?.[cat] || []).map((s) => (
-                      <button
-                        key={s.value}
-                        type="button"
-                        data-testid={`vcat-sub-${s.value}`}
-                        onClick={() => setSub(s.value)}
-                        className="group relative aspect-square overflow-hidden border border-[#EFEFEF] bg-[#F5F5F3] cursor-pointer hover:border-[#333333] transition-colors"
-                      >
-                        {s.thumbnail_url ? (
-                          <img src={resolveImageUrl(s.thumbnail_url)} alt={s.label} className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform" />
-                        ) : (
-                          <div className="absolute inset-0 flex items-center justify-center" style={{
-                            background: `repeating-linear-gradient(135deg, #F5F5F3 0 8px, #F5F5F3 8px 16px)`,
-                          }}>
-                            <span className="font-heading text-2xl text-[#333333]/50">{s.label[0]}</span>
-                          </div>
-                        )}
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
-                        <div className="absolute left-2 bottom-2 right-2 text-left">
-                          <div className="font-heading text-sm text-white leading-tight tracking-tight">{s.label}</div>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                </>
+                  <span className="font-body text-[10px] tracking-[0.16em] uppercase text-[#8A847B]">
+                    {products.length} {products.length === 1 ? "piece" : "pieces"}
+                  </span>
+                </div>
               )}
-            </div>
-          ) : (
-          <>
-          <div className="overflow-y-auto p-3 grid grid-cols-2 gap-2 flex-1">
-            {products.map((p) => (
-              <ProductCardWithVariants
-                key={p.id}
-                product={p}
-                onAdd={(prod, variant) => addProduct(prod, variant)}
-              />
-            ))}
-            {products.length === 0 && (
-              <div className="col-span-2 text-center py-10 font-body text-sm text-[#595959]">
-                <X className="w-5 h-5 mx-auto mb-2" />
-                No gathered pieces match.
+
+              <div className="overflow-y-auto p-3 grid grid-cols-2 gap-2 flex-1" data-testid="pieces-grid">
+                {products.map((p) => (
+                  <ProductCardWithVariants
+                    key={p.id}
+                    product={p}
+                    onAdd={(prod, variant) => addProduct(prod, variant)}
+                  />
+                ))}
+                {products.length === 0 && (
+                  <div className="col-span-2 text-center py-10 font-body text-sm text-[#8A847B]">
+                    <X className="w-5 h-5 mx-auto mb-2 opacity-50" />
+                    No gathered pieces match.
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-          </>
+            </>
+          ) : (
+            // ─── BROWSE grid: 3-column thumbnail rail of chapters ───
+            <div className="overflow-y-auto flex-1" data-testid="visual-category-grid">
+              <div className="px-4 pt-4 pb-2">
+                <div className="font-heading italic text-[15px] text-[#2C2A26] tracking-tight">
+                  {cat === "interior" ? "Browse" : "Embellishments"}
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-2.5 px-4 pb-6">
+                {(taxonomy.subcategories?.[cat] || []).map((s) => (
+                  <button
+                    key={s.value}
+                    type="button"
+                    data-testid={`browse-sub-${s.value}`}
+                    onClick={() => setSub(s.value)}
+                    className="group flex flex-col items-center gap-1.5 cursor-pointer"
+                  >
+                    <div className="w-full aspect-square overflow-hidden bg-white border border-[#E7E2D8] group-hover:border-[#606C38] transition-colors">
+                      {s.thumbnail_url ? (
+                        <img
+                          src={resolveImageUrl(s.thumbnail_url)}
+                          alt={s.label}
+                          className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center bg-[#FAF7F2]">
+                          <span className="font-heading italic text-2xl text-[#C9C0B3]">{s.label[0]}</span>
+                        </div>
+                      )}
+                    </div>
+                    <div className="font-body text-[10.5px] tracking-[0.14em] text-[#5C5650] group-hover:text-[#2C2A26] transition-colors text-center leading-tight">
+                      {s.label}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
+
+          {/* ─── PINNED BOTTOM ACTIONS — Collect & Clip URL ─────────── */}
+          <div className="border-t border-[#E7E2D8] bg-white p-3 flex gap-2 shrink-0">
+            <button
+              data-testid="open-upload"
+              onClick={() => { setUploadOpen(true); setUploadCat(cat !== "all" ? cat : "interior"); setUploadSub(sub !== "all" && sub !== "__all__" ? sub : ""); }}
+              className="flex-1 inline-flex items-center justify-center gap-2 py-2.5 border border-[#2C2A26] bg-white hover:bg-[#2C2A26] hover:text-white font-body text-[11px] tracking-[0.18em] uppercase transition-colors cursor-pointer"
+            >
+              <Plus className="w-3 h-3" /> Collect
+            </button>
+            <Dialog>
+              <DialogTrigger asChild>
+                <button
+                  type="button"
+                  data-testid="open-clip"
+                  className="flex-1 inline-flex items-center justify-center gap-2 py-2.5 border border-[#2C2A26] bg-white hover:bg-[#2C2A26] hover:text-white font-body text-[11px] tracking-[0.18em] uppercase transition-colors cursor-pointer"
+                >
+                  <Link2 className="w-3 h-3" /> Clip URL
+                </button>
+              </DialogTrigger>
+              <DialogContent className="rounded-none border-[#E7E2D8]">
+                <DialogHeader>
+                  <DialogTitle className="font-heading text-2xl">Clip from URL</DialogTitle>
+                </DialogHeader>
+                <div className="space-y-3">
+                  <Input data-testid="clip-url-input" placeholder="https://…/product" value={clipUrl} onChange={(e) => setClipUrl(e.target.value)} className="rounded-none border-[#E7E2D8] focus-visible:ring-0" />
+                  <div className="grid grid-cols-2 gap-2">
+                    <select
+                      data-testid="clip-url-category"
+                      value={clipCat}
+                      onChange={(e) => { setClipCat(e.target.value); setClipSub(""); }}
+                      className="border border-[#E7E2D8] bg-white px-2 py-2 font-body text-[11px] tracking-[0.16em] uppercase cursor-pointer"
+                    >
+                      {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+                    </select>
+                    <select
+                      data-testid="clip-url-subcategory"
+                      value={clipSub}
+                      onChange={(e) => setClipSub(e.target.value)}
+                      className="border border-[#E7E2D8] bg-white px-2 py-2 font-body text-[11px] tracking-[0.16em] uppercase cursor-pointer"
+                    >
+                      <option value="">— Chapter —</option>
+                      {getSubcats(clipCat).map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
+                    </select>
+                  </div>
+                  <button data-testid="clip-url-submit" onClick={clipFromUrl} disabled={clipping} className="w-full py-3 bg-[#2C2A26] text-white border border-[#2C2A26] hover:bg-[#1F1D1A] font-body text-[11px] tracking-[0.18em] uppercase cursor-pointer disabled:opacity-50">
+                    {clipping ? "Clipping…" : "Clip product"}
+                  </button>
+                  <p className="text-[10px] font-body text-[#8A847B] leading-relaxed">For JS-only retailers (Talbots, Zara…), use the browser extension instead.</p>
+                </div>
+              </DialogContent>
+            </Dialog>
+          </div>
 
           {/* Selected item — Community edits rail (shows when curator selects a canvas item with variants) */}
           {selectedId && selectedVariants.length > 0 && (
