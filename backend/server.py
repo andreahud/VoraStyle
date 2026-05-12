@@ -351,15 +351,19 @@ FASHION_LEAK_TITLE_PATTERNS = [
 # Vetted, hand-audited interior thumbnails for every NEW Phase-3 sub-cat.
 # These are FORCED on every boot — overriding any cached/contaminated URL
 # in db.categories — so a fashion-leaked thumbnail can never come back.
+#
+# Curation rule: the image MUST visibly depict the chapter's subject — a
+# Seating tile shows a chair, a Lighting tile shows a lamp, etc. No
+# atmospheric room shots in primary subject slots.
 INTERIOR_SAFE_THUMBS = {
-    # interior subs
-    "spaces":      "https://images.unsplash.com/photo-1505691938895-1758d7feb511?w=800&auto=format&fit=crop",  # european-sunday parlour
-    "seating":     "https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?w=800&auto=format&fit=crop",  # bouclé armchair
-    "tables":      "https://images.unsplash.com/photo-1592078615290-033ee584e267?w=800&auto=format&fit=crop",  # marble dining table
-    "lighting":    "https://images.unsplash.com/photo-1493663284031-b7e3aefcae8e?w=800&auto=format&fit=crop",  # moody reading nook · lamp
-    "textiles":    "https://images.unsplash.com/photo-1540518614846-7eded433c457?w=800&auto=format&fit=crop",  # linen bedding
-    "atmospheres": "https://images.unsplash.com/photo-1567016526105-22da7c13161a?w=800&auto=format&fit=crop",  # earthy textures
+    # interior subs — each one literally shows the subject
+    "seating":     "https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?w=800&auto=format&fit=crop",  # tufted armchair (verified)
+    "lighting":    "https://images.unsplash.com/photo-1513506003901-1e6a229e2d15?w=800&auto=format&fit=crop",  # pendant lamp
+    "tables":      "https://images.unsplash.com/photo-1503602642458-232111445657?w=800&auto=format&fit=crop",  # wooden table top
+    "textiles":    "https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?w=800&auto=format&fit=crop",  # folded linen
+    "atmospheres": "https://images.unsplash.com/photo-1416339306562-f3d12fefd36f?w=800&auto=format&fit=crop",  # warm interior atmosphere
     "palettes":    "https://images.unsplash.com/photo-1513364776144-60967b0f800f?w=800&auto=format&fit=crop",  # plaster paint chips
+    "spaces":      "https://images.unsplash.com/photo-1505691938895-1758d7feb511?w=800&auto=format&fit=crop",  # empty parlour room
     # design_elements subs
     "people_print":      "https://images.unsplash.com/photo-1492551557933-34265f7af79e?w=800&auto=format&fit=crop",
     "text":              "https://images.unsplash.com/photo-1456081101716-74e3df2b00e8?w=800&auto=format&fit=crop",
@@ -1688,6 +1692,7 @@ async def admin_update_category(cat_id: str, body: CategoryPatchIn, _: dict = De
         patch["label"] = body.label.strip()[:60]
     if body.thumbnail_url is not None:
         patch["thumbnail_url"] = body.thumbnail_url
+        patch["thumb_locked_by_admin"] = True   # never overwritten by boot self-heal
     if body.sort_order is not None:
         patch["sort_order"] = int(body.sort_order)
     if not patch:
@@ -2240,13 +2245,41 @@ async def seed():
     # on a Studio/category tile even if it was uploaded by an admin or
     # carried over from a legacy doc. (2) Delete every product whose
     # image_url OR title matches the fashion-leak blacklist.
+    # ----- Phase-4 thumbnail self-heal. Only forces a fresh thumbnail on
+    # a sub-cat when its current URL is empty OR present in a known-bad
+    # legacy list. Admin-customised thumbnails (set via PATCH
+    # /api/admin/categories/{id}) are PRESERVED across restarts.
+    KNOWN_BAD_THUMB_FRAGMENTS = [
+        "1542291026-7eec264c27ff",  # red Nike shoe (legacy contamination)
+        "1567016526105-22da7c13161a",  # bar stool mis-labelled atmospheres
+        "1592078615290-033ee584e267",  # round black-chair table thumb
+        "1540518614846-7eded433c457",  # colorful bedroom mis-labelled textiles
+        "1493663284031-b7e3aefcae8e",  # grey sofa mis-labelled lighting
+    ]
     thumb_forced = 0
     for sub_val, safe_url in INTERIOR_SAFE_THUMBS.items():
-        r = await db.categories.update_many(
-            {"value": sub_val, "level": "sub", "thumbnail_url": {"$ne": safe_url}},
-            {"$set": {"thumbnail_url": safe_url}},
+        existing = await db.categories.find_one(
+            {"value": sub_val, "level": "sub"},
+            {"_id": 0, "thumbnail_url": 1, "thumb_locked_by_admin": 1},
         )
-        thumb_forced += r.modified_count
+        if not existing:
+            continue
+        # Respect admin overrides — once a human explicitly sets a thumbnail
+        # we never overwrite it from boot.
+        if existing.get("thumb_locked_by_admin"):
+            continue
+        cur = existing.get("thumbnail_url") or ""
+        needs_fix = (
+            not cur or
+            any(frag in cur for frag in KNOWN_BAD_THUMB_FRAGMENTS) or
+            any(frag in cur for frag in FASHION_LEAK_URL_PATTERNS)
+        )
+        if needs_fix and cur != safe_url:
+            await db.categories.update_one(
+                {"value": sub_val, "level": "sub"},
+                {"$set": {"thumbnail_url": safe_url}},
+            )
+            thumb_forced += 1
 
     leak_query = {"$or": [
         {"image_url": {"$regex": "|".join(FASHION_LEAK_URL_PATTERNS)}},

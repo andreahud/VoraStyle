@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import {
   Search, RotateCw, ArrowUp, ArrowDown, Trash2, Link2, Upload, ChevronLeft,
   Sparkles, FlipHorizontal, FlipVertical, Plus, X, Crop, Zap, Image as ImageIcon,
-  Undo2, Redo2, ZoomIn, ZoomOut, Crosshair, Save
+  Undo2, Redo2, ZoomIn, ZoomOut, Crosshair, Save, Settings
 } from "lucide-react";
 import ManualEditModal from "@/components/ManualEditModal";
 import ProductCardWithVariants from "@/components/ProductCardWithVariants";
@@ -28,6 +28,11 @@ export default function Editor() {
   const [cat, setCat] = useState("interior");  // Phase-4: Home is the default tab
   const [sub, setSub] = useState("all");
   const [mineMode, setMineMode] = useState(false); // "Mine" tab — curator's own pieces only
+  // Admin · inline thumbnail editor for sub-cats. Holds the sub being edited
+  // and the URL input. Only renders when the signed-in user is an admin.
+  const [thumbEditSub, setThumbEditSub] = useState(null);
+  const [thumbEditUrl, setThumbEditUrl] = useState("");
+  const [thumbSaving, setThumbSaving] = useState(false);
   const [taxonomy, setTaxonomy] = useState({ categories: [], subcategories: {} });
   const [items, setItems] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
@@ -237,6 +242,27 @@ export default function Editor() {
       }));
       toast.success("Draft saved");
     } catch { toast.error("Could not save draft"); }
+  };
+
+  // Admin · save a new thumbnail for a sub-category from inside the Studio.
+  // Hits the existing PATCH endpoint; refreshes taxonomy so the tile
+  // updates immediately without a page reload.
+  const saveSubThumbnail = async () => {
+    if (!thumbEditSub) return;
+    const url = thumbEditUrl.trim();
+    if (!url || !url.startsWith("http")) { toast.error("Paste an image URL (http…)"); return; }
+    setThumbSaving(true);
+    try {
+      await api.patch(`/admin/categories/${thumbEditSub.id}`, { thumbnail_url: url });
+      toast.success(`${thumbEditSub.label} thumbnail updated`);
+      // Refetch taxonomy so the tile updates without a page reload.
+      const { data } = await api.get("/categories");
+      setTaxonomy({ categories: data.categories || [], subcategories: data.subcategories || {} });
+      setThumbEditSub(null);
+      setThumbEditUrl("");
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || "Could not update thumbnail");
+    } finally { setThumbSaving(false); }
   };
 
   const removeBg = async (item) => {
@@ -800,30 +826,46 @@ export default function Editor() {
               </div>
               <div className="grid grid-cols-3 gap-2.5 px-4 pb-6">
                 {(taxonomy.subcategories?.[cat] || []).map((s) => (
-                  <button
-                    key={s.value}
-                    type="button"
-                    data-testid={`browse-sub-${s.value}`}
-                    onClick={() => setSub(s.value)}
-                    className="group flex flex-col items-center gap-1.5 cursor-pointer"
-                  >
-                    <div className="w-full aspect-square overflow-hidden bg-white border border-[#E7E2D8] group-hover:border-[#606C38] transition-colors">
-                      {s.thumbnail_url ? (
-                        <img
-                          src={resolveImageUrl(s.thumbnail_url)}
-                          alt={s.label}
-                          className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center bg-[#FAF7F2]">
-                          <span className="font-heading italic text-2xl text-[#C9C0B3]">{s.label[0]}</span>
-                        </div>
-                      )}
-                    </div>
-                    <div className="font-body text-[10.5px] tracking-[0.14em] text-[#5C5650] group-hover:text-[#2C2A26] transition-colors text-center leading-tight">
-                      {s.label}
-                    </div>
-                  </button>
+                  <div key={s.value} className="relative group/tile">
+                    <button
+                      type="button"
+                      data-testid={`browse-sub-${s.value}`}
+                      onClick={() => setSub(s.value)}
+                      className="group w-full flex flex-col items-center gap-1.5 cursor-pointer"
+                    >
+                      <div className="w-full aspect-square overflow-hidden bg-white border border-[#E7E2D8] group-hover:border-[#606C38] transition-colors">
+                        {s.thumbnail_url ? (
+                          <img
+                            src={resolveImageUrl(s.thumbnail_url)}
+                            alt={s.label}
+                            className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center bg-[#FAF7F2]">
+                            <span className="font-heading italic text-2xl text-[#C9C0B3]">{s.label[0]}</span>
+                          </div>
+                        )}
+                      </div>
+                      <div className="font-body text-[10.5px] tracking-[0.14em] text-[#5C5650] group-hover:text-[#2C2A26] transition-colors text-center leading-tight">
+                        {s.label}
+                      </div>
+                    </button>
+                    {user?.role === "admin" && (
+                      <button
+                        type="button"
+                        data-testid={`edit-thumb-${s.value}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setThumbEditSub(s);
+                          setThumbEditUrl(s.thumbnail_url || "");
+                        }}
+                        title="Edit thumbnail"
+                        className="absolute top-1.5 right-1.5 w-7 h-7 inline-flex items-center justify-center bg-white/95 border border-[#E7E2D8] text-[#5C5650] hover:text-[#606C38] hover:border-[#606C38] opacity-0 group-hover/tile:opacity-100 transition-opacity cursor-pointer"
+                      >
+                        <Settings className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                 ))}
               </div>
             </div>
@@ -1032,6 +1074,53 @@ export default function Editor() {
               </button>
               <button type="button" data-testid="upload-submit" onClick={onUpload} disabled={!uploadFiles.length || uploading} className={`${baseBtn} bg-[#606C38] text-white border-[#606C38] hover:bg-[#4A5429]`}>
                 {uploading ? "Collecting…" : `Collect ${uploadFiles.length || ""} to the Archive`}
+              </button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Admin · inline thumbnail editor (Studio) */}
+      <Dialog open={!!thumbEditSub} onOpenChange={(o) => { if (!o) { setThumbEditSub(null); setThumbEditUrl(""); } }}>
+        <DialogContent className="rounded-none border-[#E7E2D8] max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-heading text-xl">
+              Edit thumbnail · <span className="italic">{thumbEditSub?.label}</span>
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <p className="font-body text-[12px] text-[#5C5650] leading-relaxed">
+              Paste a direct image URL (right-click any image on Unsplash, Pinterest, your own site → <em>Copy image address</em>).
+            </p>
+            <Input
+              data-testid="thumb-edit-url"
+              placeholder="https://images.unsplash.com/photo-…"
+              value={thumbEditUrl}
+              onChange={(e) => setThumbEditUrl(e.target.value)}
+              className="rounded-none border-[#E7E2D8] focus-visible:ring-0 font-body text-[13px]"
+            />
+            {thumbEditUrl && thumbEditUrl.startsWith("http") && (
+              <div className="aspect-square w-full border border-[#E7E2D8] bg-[#FAF7F2] overflow-hidden">
+                <img src={thumbEditUrl} alt="preview" className="w-full h-full object-cover" />
+              </div>
+            )}
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                data-testid="thumb-edit-cancel"
+                onClick={() => { setThumbEditSub(null); setThumbEditUrl(""); }}
+                className="px-4 py-2.5 border border-[#E7E2D8] text-[#5C5650] hover:border-[#2C2A26] hover:text-[#2C2A26] font-body text-[11px] tracking-[0.18em] uppercase cursor-pointer transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                data-testid="thumb-edit-save"
+                onClick={saveSubThumbnail}
+                disabled={thumbSaving || !thumbEditUrl}
+                className="px-4 py-2.5 bg-[#606C38] text-white border border-[#606C38] hover:bg-[#4A5429] font-body text-[11px] tracking-[0.18em] uppercase cursor-pointer disabled:opacity-50"
+              >
+                {thumbSaving ? "Saving…" : "Save thumbnail"}
               </button>
             </div>
           </div>
